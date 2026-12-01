@@ -4,6 +4,9 @@ from pathlib import Path
 
 from git import Repo, cmd
 
+# Intentionally not on latest since it requires C++20
+SKIPPED_SUBMODULES = {"extern/taskflow"}
+
 
 def lsremote(url):
     """
@@ -24,6 +27,8 @@ def test_submodules():
     assert not repo.bare  # checking if repo is bare
 
     for module in repo.submodules:
+        if module.name in SKIPPED_SUBMODULES:
+            continue
         sub_repo = module.module()  # init class Repo for submodule
         assert not sub_repo.bare
         current_tag = next(
