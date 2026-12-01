@@ -30,21 +30,21 @@ static inline PyObject* default_process_impl(PyObject* sentence)
 template <typename CharT>
 RF_String default_process_func_impl(RF_String sentence)
 {
-    CharT* str = static_cast<CharT*>(sentence.data);
-
-    if (!sentence.dtor) {
-        CharT* temp_str = (CharT*)malloc(sentence.length * sizeof(CharT));
-        if (temp_str == NULL) {
-            throw std::bad_alloc();
-        }
-        std::copy(str, str + sentence.length, temp_str);
-        str = temp_str;
+    auto proc_str = default_process_copy(static_cast<CharT*>(sentence.data), sentence.length);
+    size_t alloc_size = std::max(proc_str.size(), static_cast<size_t>(1)) * sizeof(CharT);
+    CharT* str = static_cast<CharT*>(malloc(alloc_size));
+    if (str == NULL) {
+        if (sentence.dtor) sentence.dtor(&sentence);
+        throw std::bad_alloc();
     }
+
+    std::copy(proc_str.begin(), proc_str.end(), str);
+    if (sentence.dtor) sentence.dtor(&sentence);
 
     sentence.dtor = default_string_deinit;
     sentence.data = str;
     sentence.kind = sentence.kind;
-    sentence.length = default_process(str, sentence.length);
+    sentence.length = static_cast<int64_t>(proc_str.size());
 
     return sentence;
 }
