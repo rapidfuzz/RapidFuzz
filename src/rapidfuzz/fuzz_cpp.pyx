@@ -34,13 +34,16 @@ from libc.stdint cimport int64_t, uint32_t
 from libcpp cimport bool
 
 pandas_NA = None
+numpy_floating = None
 
 cdef inline void setupPandas() noexcept:
-    global pandas_NA
+    global pandas_NA, numpy_floating
     if pandas_NA is None:
         pandas = sys.modules.get('pandas')
         if hasattr(pandas, 'NA'):
             pandas_NA = pandas.NA
+    if numpy_floating is None:
+        numpy_floating = getattr(sys.modules.get('numpy'), 'floating', None)
 
 setupPandas()
 
