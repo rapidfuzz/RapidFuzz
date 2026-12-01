@@ -319,7 +319,7 @@ def extract_iter(
     score_cutoff: float | None = None,
     score_hint: float | None = None,
     scorer_kwargs: dict[str, Any] | None = None,
-) -> Generator[tuple[_StringType2, float, _KeyType], None, None]: ...
+) -> Generator[tuple[_StringType2, float, _KeyType]]: ...
 @overload
 def extract_iter(
     query: Sequence[Hashable] | None,
@@ -330,7 +330,7 @@ def extract_iter(
     score_cutoff: float | None = None,
     score_hint: float | None = None,
     scorer_kwargs: dict[str, Any] | None = None,
-) -> Generator[tuple[_StringType2, float, int], None, None]: ...
+) -> Generator[tuple[_StringType2, float, int]]: ...
 @overload
 def extract_iter(
     query: _UnprocessedType1 | None,
@@ -341,7 +341,7 @@ def extract_iter(
     score_cutoff: float | None = None,
     score_hint: float | None = None,
     scorer_kwargs: dict[str, Any] | None = None,
-) -> Generator[tuple[_UnprocessedType2, float, _KeyType], None, None]: ...
+) -> Generator[tuple[_UnprocessedType2, float, _KeyType]]: ...
 @overload
 def extract_iter(
     query: _UnprocessedType1 | None,
@@ -352,7 +352,7 @@ def extract_iter(
     score_cutoff: float | None = None,
     score_hint: float | None = None,
     scorer_kwargs: dict[str, Any] | None = None,
-) -> Generator[tuple[_UnprocessedType2, float, int], None, None]: ...
+) -> Generator[tuple[_UnprocessedType2, float, int]]: ...
 @overload
 def extract_iter(
     query: _StringType1 | None,
@@ -363,7 +363,7 @@ def extract_iter(
     score_cutoff: _ResultType | None = None,
     score_hint: _ResultType | None = None,
     scorer_kwargs: dict[str, Any] | None = None,
-) -> Generator[tuple[_StringType2, _ResultType, _KeyType], None, None]: ...
+) -> Generator[tuple[_StringType2, _ResultType, _KeyType]]: ...
 @overload
 def extract_iter(
     query: _StringType1 | None,
@@ -374,7 +374,7 @@ def extract_iter(
     score_cutoff: _ResultType | None = None,
     score_hint: _ResultType | None = None,
     scorer_kwargs: dict[str, Any] | None = None,
-) -> Generator[tuple[_StringType2, _ResultType, int], None, None]: ...
+) -> Generator[tuple[_StringType2, _ResultType, int]]: ...
 @overload
 def extract_iter(
     query: _UnprocessedType1 | None,
@@ -385,7 +385,7 @@ def extract_iter(
     score_cutoff: _ResultType | None = None,
     score_hint: _ResultType | None = None,
     scorer_kwargs: dict[str, Any] | None = None,
-) -> Generator[tuple[_UnprocessedType2, _ResultType, _KeyType], None, None]: ...
+) -> Generator[tuple[_UnprocessedType2, _ResultType, _KeyType]]: ...
 @overload
 def extract_iter(
     query: _UnprocessedType1 | None,
@@ -396,7 +396,7 @@ def extract_iter(
     score_cutoff: _ResultType | None = None,
     score_hint: _ResultType | None = None,
     scorer_kwargs: dict[str, Any] | None = None,
-) -> Generator[tuple[_UnprocessedType2, _ResultType, int], None, None]: ...
+) -> Generator[tuple[_UnprocessedType2, _ResultType, int]]: ...
 
 try:
     import numpy.typing as npt

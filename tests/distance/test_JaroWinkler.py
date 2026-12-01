@@ -16,10 +16,10 @@ def test_large_prefix_weight():
 
 
 def test_invalid_prefix_weight():
-    with pytest.raises(ValueError, match="prefix_weight has to be in the range 0.0 - 1.0"):
+    with pytest.raises(ValueError, match=r"prefix_weight has to be in the range 0\.0 - 1\.0"):
         JaroWinkler.similarity("milyarder", "milyarderlik", prefix_weight=-0.1)
 
-    with pytest.raises(ValueError, match="prefix_weight has to be in the range 0.0 - 1.0"):
+    with pytest.raises(ValueError, match=r"prefix_weight has to be in the range 0\.0 - 1\.0"):
         JaroWinkler.similarity("milyarder", "milyarderlik", prefix_weight=1.1)
 
 

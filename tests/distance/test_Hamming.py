@@ -43,14 +43,14 @@ def test_disable_padding():
     assert Hamming.distance("test", "test", pad=False) == 0
     assert Hamming.distance("aaaa", "bbbb", pad=False) == 4
 
-    with pytest.raises(ValueError, match="Sequences are not the same length."):
+    with pytest.raises(ValueError, match=r"Sequences are not the same length\."):
         Hamming.distance("aaaa", "aaaaa", catch_exceptions=True, pad=False)
 
     # todo
-    with pytest.raises(ValueError, match="Sequences are not the same length."):
+    with pytest.raises(ValueError, match=r"Sequences are not the same length\."):
         metrics_cpp.hamming_editops("aaaa", "aaaaa", pad=False)
 
-    with pytest.raises(ValueError, match="Sequences are not the same length."):
+    with pytest.raises(ValueError, match=r"Sequences are not the same length\."):
         metrics_py.hamming_editops("aaaa", "aaaaa", pad=False)
 
 

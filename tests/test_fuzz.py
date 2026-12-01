@@ -360,9 +360,9 @@ def test_simple_unicode_tests(scorer):
     "processor",
     [
         utils_cpp.default_process,
-        lambda s: utils_cpp.default_process(s),
+        lambda s: utils_cpp.default_process(s),  # noqa: PLW0108
         utils_py.default_process,
-        lambda s: utils_py.default_process(s),
+        lambda s: utils_py.default_process(s),  # noqa: PLW0108
     ],
 )
 @pytest.mark.parametrize("scorer", scorers)
