@@ -4,8 +4,9 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from math import isnan
-from typing import Any, Callable
+from typing import Any
 
 pandas_NA = None
 numpy_floating: type | None = None

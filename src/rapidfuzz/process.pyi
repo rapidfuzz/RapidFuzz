@@ -1,9 +1,16 @@
 from __future__ import annotations
 
-from collections.abc import Collection, Generator, Hashable, Iterable, Mapping, Sequence
+from collections.abc import (
+    Callable,
+    Collection,
+    Generator,
+    Hashable,
+    Iterable,
+    Mapping,
+    Sequence,
+)
 from typing import (
     Any,
-    Callable,
     Protocol,
     TypeVar,
     overload,
