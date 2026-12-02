@@ -1215,6 +1215,10 @@ def extract(query, choices, *, scorer=WRatio, processor=None, limit=5, score_cut
     cdef RF_ScorerFlags scorer_flags
     cdef int64_t c_limit
     cdef int64_t choices_len
+
+    if isinstance(limit, str) and limit == "best":
+        return _extract_iter_impl(query, choices, scorer, processor, score_cutoff, score_hint, scorer_kwargs, True)
+
     scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
 
     setupPandas()
@@ -1284,6 +1288,10 @@ def extract(query, choices, *, scorer=WRatio, processor=None, limit=5, score_cut
 SetFuncAttrs(extract, process_py.extract)
 
 def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=None, score_hint=None, scorer_kwargs=None):
+    yield from _extract_iter_impl(query, choices, scorer, processor, score_cutoff, score_hint, scorer_kwargs, False)
+
+
+def _extract_iter_impl(query, choices, scorer, processor, score_cutoff, score_hint, scorer_kwargs, bint best_only):
     cdef RF_Scorer* scorer_context = NULL
     cdef RF_ScorerFlags scorer_flags
     cdef RF_Preprocessor* processor_context = NULL
@@ -1601,8 +1609,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
     setupPandas()
 
     if is_none(query):
-        # finish generator
-        return
+        return []
 
     # preprocess the query
     if callable(processor):
@@ -1621,40 +1628,33 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         if PyCapsule_IsValid(processor_capsule, NULL):
             processor_context = <RF_Preprocessor*>PyCapsule_GetPointer(processor_capsule, NULL)
 
-        if hasattr(choices, "items"):
-            if scorer_flags.flags & RF_SCORER_FLAG_RESULT_F64:
-                yield from extract_iter_dict_f64()
-                return
-            elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
-                yield from extract_iter_dict_size_t()
-                return
-            elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_I64:
-                yield from extract_iter_dict_i64()
-                return
+        has_items = hasattr(choices, "items")
+        if scorer_flags.flags & RF_SCORER_FLAG_RESULT_F64:
+            matches = extract_iter_dict_f64() if has_items else extract_iter_list_f64()
+            lowest_score_worst = is_lowest_score_worst[double](&scorer_flags)
+        elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
+            matches = extract_iter_dict_size_t() if has_items else extract_iter_list_size_t()
+            lowest_score_worst = is_lowest_score_worst[size_t](&scorer_flags)
+        elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_I64:
+            matches = extract_iter_dict_i64() if has_items else extract_iter_list_i64()
+            lowest_score_worst = is_lowest_score_worst[int64_t](&scorer_flags)
         else:
-            if scorer_flags.flags & RF_SCORER_FLAG_RESULT_F64:
-                yield from extract_iter_list_f64()
-                return
-            elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
-                yield from extract_iter_list_size_t()
-                return
-            elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_I64:
-                yield from extract_iter_list_i64()
-                return
-
-        raise ValueError("scorer does not properly use the C-API")
-
-    worst_score, optimal_score = get_scorer_flags_py(scorer, scorer_kwargs)
-    # the scorer has to be called through Python
-    if score_cutoff is None:
-        score_cutoff = worst_score
-
-    scorer_kwargs["score_cutoff"] = score_cutoff
-
-    if hasattr(choices, "items"):
-        yield from py_extract_iter_dict(worst_score, optimal_score)
+            raise ValueError("scorer does not properly use the C-API")
     else:
-        yield from py_extract_iter_list(worst_score, optimal_score)
+        worst_score, optimal_score = get_scorer_flags_py(scorer, scorer_kwargs)
+        if score_cutoff is None:
+            score_cutoff = worst_score
+
+        scorer_kwargs["score_cutoff"] = score_cutoff
+        if hasattr(choices, "items"):
+            matches = py_extract_iter_dict(worst_score, optimal_score)
+        else:
+            matches = py_extract_iter_list(worst_score, optimal_score)
+        lowest_score_worst = optimal_score > worst_score
+
+    if best_only:
+        return process_py._select_best_matches(matches, lowest_score_worst)
+    return matches
 
 SetFuncAttrs(extract_iter, process_py.extract_iter)
 
