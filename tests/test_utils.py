@@ -23,7 +23,7 @@ def test_fullProcess():
         "á",
     ]
 
-    for string, proc_string in zip(mixed_strings, mixed_strings_proc):
+    for string, proc_string in zip(mixed_strings, mixed_strings_proc, strict=True):
         assert utils_cpp.default_process(string) == proc_string
         assert utils_py.default_process(string) == proc_string
 
