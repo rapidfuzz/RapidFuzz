@@ -23,7 +23,7 @@ def hamming_editops(s1, s2):
     assert str(ops1) == str(ops2)
     assert repr(ops1) == repr(ops2)
 
-    for op1, op2 in zip(ops1, ops2):
+    for op1, op2 in zip(ops1, ops2, strict=True):
         assert op1 == op2
         assert str(op1) == str(op2)
         assert repr(op1) == repr(op2)
@@ -43,14 +43,14 @@ def test_disable_padding():
     assert Hamming.distance("test", "test", pad=False) == 0
     assert Hamming.distance("aaaa", "bbbb", pad=False) == 4
 
-    with pytest.raises(ValueError, match="Sequences are not the same length."):
+    with pytest.raises(ValueError, match=r"Sequences are not the same length\."):
         Hamming.distance("aaaa", "aaaaa", catch_exceptions=True, pad=False)
 
     # todo
-    with pytest.raises(ValueError, match="Sequences are not the same length."):
+    with pytest.raises(ValueError, match=r"Sequences are not the same length\."):
         metrics_cpp.hamming_editops("aaaa", "aaaaa", pad=False)
 
-    with pytest.raises(ValueError, match="Sequences are not the same length."):
+    with pytest.raises(ValueError, match=r"Sequences are not the same length\."):
         metrics_py.hamming_editops("aaaa", "aaaaa", pad=False)
 
 

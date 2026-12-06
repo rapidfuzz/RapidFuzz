@@ -47,7 +47,7 @@ def conv_sequences(s1: Sequence[Hashable], s2: Sequence[Hashable]) -> tuple[Sequ
 
 def common_prefix(s1: Sequence[Hashable], s2: Sequence[Hashable]) -> int:
     prefix_len = 0
-    for ch1, ch2 in zip(s1, s2):
+    for ch1, ch2 in zip(s1, s2, strict=False):
         if ch1 != ch2:
             break
 
@@ -58,7 +58,7 @@ def common_prefix(s1: Sequence[Hashable], s2: Sequence[Hashable]) -> int:
 
 def common_suffix(s1: Sequence[Hashable], s2: Sequence[Hashable]) -> int:
     suffix_len = 0
-    for ch1, ch2 in zip(reversed(s1), reversed(s2)):
+    for ch1, ch2 in zip(reversed(s1), reversed(s2), strict=False):
         if ch1 != ch2:
             break
 

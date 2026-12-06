@@ -19,9 +19,7 @@ class MyClass:
 
 """
 
-scorer_test_int = (
-    scorer_test_boilerplate
-    + """
+scorer_test_int = scorer_test_boilerplate + """
 def test():
     _a: int = {scorer}("", "")
     _a = {scorer}("", 1)  # type: ignore [call-overload]
@@ -34,11 +32,8 @@ def test():
     _a = {scorer}(list(""), "", processor=string_preprocessor)  # type: ignore [arg-type]
     _a = {scorer}(MyClass(), MyClass(), processor=lambda x: x.a)
 """
-)
 
-scorer_test_float = (
-    scorer_test_boilerplate
-    + """
+scorer_test_float = scorer_test_boilerplate + """
 def test():
     _a: float = {scorer}("", "")
     _b: int = {scorer}("", "")  # type: ignore [assignment]
@@ -51,7 +46,6 @@ def test():
     _a = {scorer}(list(""), "", processor=string_preprocessor)  # type: ignore [arg-type]
     _a = {scorer}(MyClass(), MyClass(), processor=lambda x: x.a)
 """
-)
 
 
 def test_scorer(scorer, res_type):

@@ -88,7 +88,7 @@ def similarity(
 
     s1, s2 = conv_sequences(s1, s2)
     sim = 0
-    for ch1, ch2 in zip(reversed(s1), reversed(s2)):
+    for ch1, ch2 in zip(reversed(s1), reversed(s2), strict=False):
         if ch1 != ch2:
             break
         sim += 1

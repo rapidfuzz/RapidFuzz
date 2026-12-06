@@ -140,7 +140,7 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.14t"]
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-15-intel, macos-14]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-15-intel, macos-latest]
 
     steps:
       - uses: "actions/checkout@v7"
@@ -194,6 +194,12 @@ jobs:
   sde_tests:
     name: "Test sse2 code on Linux (gcc)"
     runs-on: ubuntu-latest
+    # SDE emulates the whole process (including ld.so / libc). Recent runner
+    # images ship a glibc that uses AVX internally, which cannot run on the
+    # emulated Nehalem CPU. Use a container with a conservative glibc instead.
+    container:
+      image: python:3.13-bookworm
+      options: --cap-add=SYS_PTRACE
     steps:
       - uses: "actions/checkout@v7"
         with:
@@ -203,10 +209,6 @@ jobs:
         with:
           repository: rapidfuzz/intel-sde
           path: sde
-
-      - uses: "actions/setup-python@v7"
-        with:
-          python-version: "3.13"
 
       - name: build
         run: |
@@ -218,4 +220,4 @@ jobs:
           pip install pytest hypothesis pandas mypy
 
       - name: Test on nehalem which does not support avx2
-        run: ./sde/sde -nhm -- pytest tests
+        run: ./sde/sde64 -nhm -- pytest tests

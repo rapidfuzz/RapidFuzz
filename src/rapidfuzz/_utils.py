@@ -4,18 +4,22 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from math import isnan
-from typing import Any, Callable
+from typing import Any
 
 pandas_NA = None
+numpy_floating: type | None = None
 
 
 def setupPandas() -> None:
-    global pandas_NA  # noqa: PLW0603
+    global pandas_NA, numpy_floating  # noqa: PLW0603
     if pandas_NA is None:
         pandas = sys.modules.get("pandas")
         if hasattr(pandas, "NA"):
             pandas_NA = pandas.NA
+    if numpy_floating is None:
+        numpy_floating = getattr(sys.modules.get("numpy"), "floating", None)
 
 
 setupPandas()
@@ -64,7 +68,10 @@ def is_none(s: Any) -> bool:
     if s is None or s is pandas_NA:
         return True
 
-    return isinstance(s, float) and isnan(s)
+    if isinstance(s, float):
+        return isnan(s)
+
+    return numpy_floating is not None and isinstance(s, numpy_floating) and bool(s != s)
 
 
 def add_scorer_attrs(func: Any, cached_scorer_call: dict[str, Callable[..., dict[str, Any]]]) -> None:
