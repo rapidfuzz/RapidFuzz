@@ -2,7 +2,7 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
-from rapidfuzz._common_py import conv_sequences, validate_score_cutoff_f64
+from rapidfuzz._common_py import conv_sequences, validate_score_cutoff
 from rapidfuzz._utils import is_none, setupPandas
 
 
@@ -87,10 +87,11 @@ def similarity(
     similarity : float
         similarity between s1 and s2 as a float between 0 and 1.0
     """
-    validate_score_cutoff_f64(score_cutoff, 0.0, 1.0)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
+
+    validate_score_cutoff(score_cutoff, 0.0, 1.0)
 
     if processor is not None:
         s1 = processor(s1)
@@ -179,7 +180,11 @@ def normalized_similarity(
     normalized similarity : float
         normalized similarity between s1 and s2 as a float between 0 and 1.0
     """
-    validate_score_cutoff_f64(score_cutoff, 0.0, 1.0)
+    setupPandas()
+    if is_none(s1) or is_none(s2):
+        return 0.0
+
+    validate_score_cutoff(score_cutoff, 0.0, 1.0)
     cutoff_distance = None if score_cutoff is None else min(1.0, 1.0 - score_cutoff + 0.00001)
     norm_dist = normalized_distance(s1, s2, processor=processor, score_cutoff=cutoff_distance)
     norm_sim = 1.0 - norm_dist
@@ -215,10 +220,11 @@ def distance(
     distance : float
         distance between s1 and s2 as a float between 1.0 and 0.0
     """
-    validate_score_cutoff_f64(score_cutoff, 1.0, 0.0)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 1.0
+
+    validate_score_cutoff(score_cutoff, 1.0, 0.0)
 
     if processor is not None:
         s1 = processor(s1)
@@ -259,6 +265,10 @@ def normalized_distance(
     normalized distance : float
         normalized distance between s1 and s2 as a float between 1.0 and 0.0
     """
-    validate_score_cutoff_f64(score_cutoff, 1.0, 0.0)
+    setupPandas()
+    if is_none(s1) or is_none(s2):
+        return 1.0
+
+    validate_score_cutoff(score_cutoff, 1.0, 0.0)
     norm_dist = distance(s1, s2, processor=processor, score_cutoff=score_cutoff)
     return norm_dist if (score_cutoff is None or norm_dist <= score_cutoff) else 1.0

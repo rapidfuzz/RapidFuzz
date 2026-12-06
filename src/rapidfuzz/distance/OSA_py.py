@@ -2,7 +2,9 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
-from rapidfuzz._common_py import conv_sequences, validate_score_cutoff_f64, validate_score_cutoff_size_t
+import math
+
+from rapidfuzz._common_py import conv_sequences, validate_score_cutoff
 from rapidfuzz._utils import is_none, setupPandas
 
 
@@ -89,7 +91,7 @@ def distance(
     >>> OSA.distance("CA", "ABC")
     3
     """
-    validate_score_cutoff_size_t(score_cutoff)
+    validate_score_cutoff(score_cutoff, 0, math.inf)
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -131,7 +133,7 @@ def similarity(
     similarity : int
         similarity between s1 and s2
     """
-    validate_score_cutoff_size_t(score_cutoff)
+    validate_score_cutoff(score_cutoff, 0, math.inf)
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -174,10 +176,11 @@ def normalized_distance(
     norm_dist : float
         normalized distance between s1 and s2 as a float between 0 and 1.0
     """
-    validate_score_cutoff_f64(score_cutoff, 1.0, 0.0)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 1.0
+
+    validate_score_cutoff(score_cutoff, 1.0, 0.0)
 
     if processor is not None:
         s1 = processor(s1)
@@ -221,10 +224,11 @@ def normalized_similarity(
     norm_sim : float
         normalized similarity between s1 and s2 as a float between 0 and 1.0
     """
-    validate_score_cutoff_f64(score_cutoff, 0.0, 1.0)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
+
+    validate_score_cutoff(score_cutoff, 0.0, 1.0)
 
     if processor is not None:
         s1 = processor(s1)
