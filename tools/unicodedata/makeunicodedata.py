@@ -41,7 +41,7 @@ SCRIPT = os.path.normpath(sys.argv[0])
 VERSION = "3.3"
 
 # Local cache location
-DATA_DIR = os.path.join('Tools', 'unicode', 'data')
+DATA_DIR = os.path.join('tools', 'unicode', 'data')
 
 # The Unicode Database
 # --------------------
@@ -172,10 +172,10 @@ def maketables(trace=0):
         print(len(list(filter(None, old_unicode.table))), "characters")
         merge_old_version(version, unicode, old_unicode)
 
-    makeunicodename(unicode, trace)
-    makeunicodedata(unicode, trace)
+    # makeunicodename(unicode, trace)
+    # makeunicodedata(unicode, trace)
     makeunicodetype(unicode, trace)
-    makestringprep()
+    # makestringprep()
 
 
 # --------------------------------------------------------------------
@@ -512,7 +512,8 @@ def makeunicodedata(unicode, trace):
 
 def makeunicodetype(unicode, trace):
 
-    FILE = "Objects/unicodetype_db.h"
+    # FILE = "Objects/unicodetype_db.h"
+    FILE = "src/rapidfuzz/unicodetype_db.h"  # rapidfuzz: overwrite the bundled db
 
     print("--- Preparing", FILE, "...")
 
