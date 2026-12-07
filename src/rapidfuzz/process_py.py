@@ -660,7 +660,7 @@ def cpdist(
 
     setupPandas()
 
-    for i, (query, choice) in enumerate(zip(queries, choices)):
+    for i, (query, choice) in enumerate(zip(queries, choices, strict=True)):
         proc_query = processor(query) if (processor is not None and not is_none(query)) else query
         proc_choice = processor(choice) if (processor is not None and not is_none(choice)) else choice
         score = scorer(

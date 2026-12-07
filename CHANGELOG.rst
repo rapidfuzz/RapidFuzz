@@ -1,16 +1,24 @@
 Changelog
 ---------
-[Unreleased]
-^^^^^^^^^^^^
+[unreleased]
+^^^^^^^^^^^^^^^^^^^^^
 Added
 ~~~~~
 * add ``utils.default_process_with_marks``, an opt-in processor that preserves Unicode
   marks used by scripts such as Sinhala, Tamil, and Devanagari (#515)
 
+Changed
+~~~~~~~
+* update to unicode 18 for default_process
+
+[3.14.7] - 2026-12-01
+^^^^^^^^^^^^^^^^^^^^^
 Fixed
 ~~~~~
 * keep the ``score_cutoff`` of normalized scorers in double precision: a score equal to the
   cutoff was rejected when the cutoff rounded up in single precision, e.g. 0.8 (#494)
+* fix some very minor rounding differences between the python and C++ implementation
+* Support bytes in pure Python edit script application
 
 [3.14.6] - 2026-08-30
 ^^^^^^^^^^^^^^^^^^^^^

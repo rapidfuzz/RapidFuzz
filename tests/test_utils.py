@@ -33,9 +33,22 @@ def test_fullProcess():
         "á",
     ]
 
-    for string, proc_string in zip(mixed_strings, mixed_strings_proc):
+    for string, proc_string in zip(mixed_strings, mixed_strings_proc, strict=True):
         assert utils_cpp.default_process(string) == proc_string
         assert utils_py.default_process(string) == proc_string
+
+
+def test_fullProcess_underscore():
+    """
+    An underscore is not alphanumeric, so it is replaced like any other punctuation
+    """
+    for string, proc_string in [("hello_world", "hello world"), ("__init__", "init"), ("a_B_c", "a b c")]:
+        assert utils_cpp.default_process(string) == proc_string
+        assert utils_py.default_process(string) == proc_string
+
+def test_fullProcess_unicode14():
+    assert utils_cpp.default_process("\U00010570") == "\U00010597"
+    assert utils_py.default_process("\U00010570") == "\U00010597"
 
 
 @pytest.mark.parametrize(

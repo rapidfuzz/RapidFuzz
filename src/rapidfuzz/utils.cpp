@@ -35,6 +35,8 @@ typedef struct {
     const unsigned short flags;
 } _PyUnicode_TypeRecord;
 
+typedef uint32_t Py_UCS4;
+
 #include "unicodetype_db.h"
 
 static inline const _PyUnicode_TypeRecord* gettyperecord(uint32_t code)

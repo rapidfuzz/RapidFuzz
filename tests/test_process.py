@@ -23,7 +23,7 @@ class process:
         res1 = process_cpp.extract_iter(*args, **kwargs)
         res2 = process_py.extract_iter(*args, **kwargs)
 
-        for elem1, elem2 in zip(res1, res2):
+        for elem1, elem2 in zip(res1, res2, strict=True):
             assert elem1 == elem2
             yield elem1
 
@@ -438,6 +438,20 @@ def test_numpy_nan_elements():
     assert best[0][2] == 1
     best = process.extract(np.nan, {0: np.nan, 1: "tes"}, processor=lambda s: s)
     assert best == []
+
+
+@pytest.mark.parametrize("dtype", ["float16", "float32", "float64", "longdouble"])
+@pytest.mark.parametrize("processor", [None, default_process])
+def test_numpy_scalar_nan_in_extraction(dtype, processor):
+    np = pytest.importorskip("numpy")
+    missing = np.dtype(dtype).type(np.nan)
+    choices = [missing, "test"]
+    match = ("test", 100, 1)
+
+    assert process.extractOne("test", choices, processor=processor) == match
+    assert process.extract("test", choices, processor=processor) == [match]
+    assert list(process.extract_iter("test", choices, processor=processor)) == [match]
+    assert process.extractOne(missing, choices, processor=processor) is None
 
 
 def test_pandas_nan_elements():
