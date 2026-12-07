@@ -1,7 +1,13 @@
 Changelog
 ---------
+[unreleased]
+^^^^^^^^^^^^^^^^^^^^^
+Changed
+~~~~~~~
+* update to unicode 18 for default_process
+
 [3.14.7] - 2026-12-01
-^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^
 Fixed
 ~~~~~
 * keep the ``score_cutoff`` of normalized scorers in double precision: a score equal to the

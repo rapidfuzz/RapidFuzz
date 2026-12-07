@@ -14,7 +14,8 @@
 
 exclude: |
     (?x)(
-        tools/sdist.patch
+        tools/sdist.patch|
+        tools/unicodedata/
     )
 
 repos:

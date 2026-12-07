@@ -23,7 +23,7 @@ def hamming_editops(s1, s2):
     assert str(ops1) == str(ops2)
     assert repr(ops1) == repr(ops2)
 
-    for op1, op2 in zip(ops1, ops2):
+    for op1, op2 in zip(ops1, ops2, strict=True):
         assert op1 == op2
         assert str(op1) == str(op2)
         assert repr(op1) == repr(op2)

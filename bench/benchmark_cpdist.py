@@ -67,7 +67,7 @@ def benchmark():
 
     def wrap_iterate(scorer):
         def func():
-            for query, choice in zip(words1, words2):
+            for query, choice in zip(words1, words2, strict=False):
                 scorer(query, choice)
 
         return func
