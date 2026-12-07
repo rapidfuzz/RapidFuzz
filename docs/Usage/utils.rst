@@ -25,9 +25,10 @@ Sinhala, Tamil, and Devanagari, as well as joining controls within words.
    )
    # [('කුරුණෑගල', 100.0, 1)]
 
-Both backends process strings in Python using the interpreter's Unicode
-character database. If your input may mix canonically equivalent spellings,
-normalize it separately.
+Like ``default_process``, the C++ implementation uses the Unicode database
+bundled with RapidFuzz, while the pure Python implementation uses the
+interpreter's :mod:`unicodedata`. If your input may mix canonically
+equivalent spellings, normalize it separately.
 
 Unicode normalization
 ---------------------

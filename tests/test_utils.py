@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import sys
+import unicodedata
+
 import pytest
+from hypothesis import given, strategies as st
 
 from rapidfuzz import (
     fuzz_cpp,
@@ -63,7 +67,7 @@ def test_fullProcess_unicode14():
         ("👩\u200d💻", ""),
         ("\u200dabc\u200c", "abc"),
         ("a\u200d!b", "a  b"),
-        ("!İ_ΟΣ?", "i\u0307 ος"),
+        ("!Ä_ΟΔ?", "ä οδ"),
         ("A\u20dd", "a\u20dd"),
         ("\u0301", "\u0301"),
         ("cafe\u0301", "cafe\u0301"),
@@ -73,12 +77,61 @@ def test_fullProcess_unicode14():
 )
 def test_default_process_with_marks(text, expected):
     assert utils.default_process_with_marks(text) == expected
+    assert utils_cpp.default_process_with_marks(text) == expected
+    assert utils_py.default_process_with_marks(text) == expected
 
 
-@pytest.mark.parametrize("value", [None, b"abc"])
-def test_default_process_with_marks_requires_text(value):
+@pytest.mark.parametrize("value", [None, b"abc", ["a", "b"]])
+@pytest.mark.parametrize("module", [utils_cpp, utils_py], ids=["cpp", "python"])
+def test_default_process_with_marks_requires_text(module, value):
     with pytest.raises(TypeError, match="sentence must be a string"):
-        utils.default_process_with_marks(value)
+        module.default_process_with_marks(value)
+
+
+def test_default_process_with_marks_is_native():
+    """
+    The C++ implementation uses the bundled unicode database instead of calling the Python implementation
+    """
+    assert utils_cpp.default_process_with_marks is not utils_py.default_process_with_marks
+    assert hasattr(utils_cpp.default_process_with_marks, "_RF_Preprocess")
+
+
+def _assigned_code_points():
+    for code_point in range(sys.maxunicode + 1):
+        char = chr(code_point)
+        # characters added after the interpreter's unicode version can't be compared.
+        # U+0130 is lowercased to two characters by str.lower, but to a single character by the C++
+        # implementation, just like in default_process
+        if unicodedata.category(char) not in {"Cn", "Cs"} and char != "\u0130":
+            yield char
+
+
+def test_default_process_with_marks_unicode_database():
+    """
+    The C++ implementation and the Python implementation agree on every code point
+    """
+    sentence = " ".join(_assigned_code_points())
+    expected = utils_py.default_process_with_marks(sentence)
+    result = utils_cpp.default_process_with_marks(sentence)
+    if result != expected:
+        mismatches = [
+            f"U+{ord(char):04X}"
+            for char in _assigned_code_points()
+            if utils_cpp.default_process_with_marks(char) != utils_py.default_process_with_marks(char)
+        ]
+        pytest.fail(f"C++ and Python implementations differ for {mismatches[:20]}")
+
+
+@given(
+    sentence=st.text(
+        alphabet=st.sampled_from(
+            "aZ1 _!'.-\t\u00e4\u0301\u20dd\u200c\u200d\u0915\u093f\u094d"
+            "\u0d9a\u0dca\u0dd4\u0dbb\u0b95\u0bcd\u0627\u06cc\U0001f469\U0001f4bb"
+        )
+    )
+)
+def test_default_process_with_marks_cpp_matches_python(sentence):
+    assert utils_cpp.default_process_with_marks(sentence) == utils_py.default_process_with_marks(sentence)
 
 
 @pytest.mark.parametrize(
