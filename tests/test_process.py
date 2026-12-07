@@ -851,3 +851,20 @@ def test_pairwise_processor_compatibility(module, method, processor, custom_scor
 
     result = getattr(module, method)(["A"], ["a"], processor=processor, scorer=scorer if custom_scorer else fuzz.ratio)
     assert result.item() == (100 if processor is str.lower else 0)
+
+
+@pytest.mark.parametrize("module", [process_py, process_cpp])
+@pytest.mark.parametrize("processor_type", [_FalseBoolProcessor, _EmptyProcessor, _NoTruthTestProcessor])
+@pytest.mark.parametrize("mapping", [False, True])
+def test_extract_processor_truth_value(module, processor_type, mapping):
+    choices = {"x": "A", "y": "b"} if mapping else ["A", "b"]
+    result = module.extract("a", choices, scorer=fuzz.ratio, processor=processor_type())
+    assert result[0][:2] == ("A", 100)
+
+
+@pytest.mark.parametrize("processor", [None, False, str.lower])
+@pytest.mark.parametrize("mapping", [False, True])
+def test_extract_processor_compatibility(processor, mapping):
+    choices = {"x": "A", "y": "b"} if mapping else ["A", "b"]
+    result = process_cpp.extract("a", choices, scorer=fuzz.ratio, processor=processor)
+    assert result[0][:2] == ("A", 100 if processor is str.lower else 0)

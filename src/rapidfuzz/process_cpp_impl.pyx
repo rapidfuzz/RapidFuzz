@@ -162,8 +162,8 @@ cdef inline vector[DictStringElem] preprocess_dict(queries, processor) except *:
     proc_queries.reserve(queries_len)
     cdef int64_t i
 
-    # No processor
-    if not processor:
+    # Preserve the legacy False sentinel without truth-testing callables.
+    if processor is None or processor is False:
         for i, (query_key, query) in enumerate(queries.items()):
             conv_sequence_with_none(query, &proc_str)
             if proc_str.data == NULL:
@@ -217,8 +217,8 @@ cdef inline vector[ListStringElem] preprocess_list(queries, processor) except *:
     proc_queries.reserve(queries_len)
     cdef int64_t i
 
-    # No processor
-    if not processor:
+    # Preserve the legacy False sentinel without truth-testing callables.
+    if processor is None or processor is False:
         for i, query in enumerate(queries):
             conv_sequence_with_none(query, &proc_str)
             if proc_str.data == NULL:
