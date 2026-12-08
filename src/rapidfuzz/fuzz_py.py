@@ -2,7 +2,9 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
+from array import array
 from math import ceil
+from sys import maxunicode
 
 from rapidfuzz._common_py import conv_sequences
 from rapidfuzz._utils import ScorerFlag, add_scorer_attrs, is_none, setupPandas
@@ -34,10 +36,14 @@ def _split_sequence(seq):
     if isinstance(seq, (str, bytes)):
         return seq.split()
 
+    if isinstance(seq, array) and seq.typecode in ("f", "d"):
+        seq = map(hash, seq)
+
     splitted_seq = [[]]
-    for x in seq:
-        ch = x if isinstance(x, str) else chr(x)
-        if ch.isspace():
+    for value in seq:
+        # Match the unsigned token ordering of the native implementation.
+        x = value if value >= 0 else value + (1 << 64)
+        if x <= maxunicode and chr(x).isspace():
             splitted_seq.append([])
         else:
             splitted_seq[-1].append(x)
@@ -53,10 +59,11 @@ def _join_splitted_sequence(seq_list):
     if isinstance(next(iter(seq_list)), bytes):
         return b" ".join(seq_list)
 
-    joined = []
+    # Keep these hashes intact when the scorer converts the joined sequence.
+    joined = array("Q")
     for seq in seq_list:
-        joined += seq
-        joined += [ord(" ")]
+        joined.extend(seq)
+        joined.append(ord(" "))
     return joined[:-1]
 
 
