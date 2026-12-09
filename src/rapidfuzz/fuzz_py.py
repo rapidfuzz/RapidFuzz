@@ -364,6 +364,8 @@ def _partial_ratio_search(s1, s2, processor, score_cutoff, impl):
         score_cutoff = 0
 
     if len(s1) == 0 and len(s2) == 0:
+        if score_cutoff > 100:
+            return None
         return ScoreAlignment(100.0, 0, 0, 0, 0)
 
     s1, s2 = conv_sequences(s1, s2)

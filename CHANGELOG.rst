@@ -2,12 +2,16 @@ Changelog
 ---------
 [3.15.0] -
 ^^^^^^^^^^^^^^^^^^^^^
+Fixed
+~~~~~
+* fixed some more edge cases handling differences between python and C++
+* match results for partial_ratio_alignment in C++ and python
+
 Changed
 ~~~~~~~
 * update to unicode 18 for default_process
 * improve performance of partial ratio by using Semi-local LCS (seaweed combing, Tiskin 2008)
   for longer sequences in C++ and always in python. This reduces the runtime from O(N³) to O(N²)
-* match results for partial_ratio_alignment in C++ and python
 
 [3.14.7] - 2026-12-01
 ^^^^^^^^^^^^^^^^^^^^^
