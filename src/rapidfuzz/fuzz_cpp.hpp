@@ -9,7 +9,7 @@ static inline double ratio_func(const RF_String& str1, const RF_String& str2, do
 }
 static inline bool RatioInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count, const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_similarity_init<rf::fuzz::experimental::MultiRatio, double>(self, str_count, str);
 #endif
@@ -29,7 +29,7 @@ static inline RF_UncachedScorerFunc UncachedRatioFuncInit()
 
 static inline bool RatioMultiStringSupport(const RF_Kwargs*)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     return true;
 #else
     return false;
@@ -75,7 +75,7 @@ static inline double token_sort_ratio_func(const RF_String& str1, const RF_Strin
 static inline bool TokenSortRatioInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                       const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_similarity_init<rf::fuzz::experimental::MultiTokenSortRatio, double>(self, str_count,
                                                                                           str);
@@ -236,7 +236,7 @@ static inline double QRatio_func(const RF_String& str1, const RF_String& str2, d
 }
 static inline bool QRatioInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count, const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_similarity_init<rf::fuzz::experimental::MultiQRatio, double>(self, str_count, str);
 #endif
