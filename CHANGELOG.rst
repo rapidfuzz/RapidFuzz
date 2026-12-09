@@ -15,6 +15,8 @@ Fixed
   score for two empty strings even when ``score_cutoff`` was above 100
 * ``default_process`` and ``default_process_with_marks`` in C++ now lowercase U+0130 to two characters
   and use the final sigma for U+03A3 at the end of a word, like ``str.lower`` in the pure Python fallback
+* ``array`` sequences of type ``f`` and ``d`` are now hashed in the pure Python fallback, like in C++.
+  Previously they never matched a list containing the same floats
 
 Changed
 ~~~~~~~

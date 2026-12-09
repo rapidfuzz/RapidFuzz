@@ -117,6 +117,14 @@ def test_partial_ratio():
     assert fuzz.partial_ratio("new york mets", "the wonderful new york mets") == 100
 
 
+@pytest.mark.parametrize("typecode", ["f", "d"])
+def test_float_array_is_hashed(typecode):
+    # float arrays are hashed like list elements, so both must compare equal
+    values = [1.5, 2.5, 3.5]
+    assert fuzz.ratio(array(typecode, values), values) == 100
+    assert fuzz.ratio(array(typecode, values), array(typecode, [1.5, 2.5, 4.5])) == pytest.approx(200 / 3)
+
+
 def test_token_sort_ratio():
     assert fuzz.token_sort_ratio("new york mets", "new york mets") == 100
 
