@@ -130,7 +130,10 @@ def _partial_ratio_impl(s1, s2, score_cutoff):
         block[ch1] = block_get(ch1, 0) | x
         x <<= 1
 
-    for i in range(1, len1):
+    # iterate from the longest prefix down, so an exact match (len1 == len2) is found immediately.
+    # For len2 > len1 the prefix of length len1 is already handled by the full windows below.
+    prefix_start = len1 - 1 if len2 > len1 else len1
+    for i in range(prefix_start, 0, -1):
         substr_last = s2[i - 1]
         if substr_last not in s1_char_set:
             continue
@@ -160,7 +163,9 @@ def _partial_ratio_impl(s1, s2, score_cutoff):
                 res.score = 100
                 return res
 
-    for i in range(len2 - len1, len2):
+    # for len1 == len2 the full string was already checked in the prefix loop
+    suffix_start = len2 - len1 if len2 > len1 else 1
+    for i in range(suffix_start, len2):
         substr_first = s2[i]
         if substr_first not in s1_char_set:
             continue
