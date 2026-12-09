@@ -2,13 +2,13 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
+from enum import Enum, auto
 from math import ceil
 
 from rapidfuzz._common_py import conv_sequences
 from rapidfuzz._utils import ScorerFlag, add_scorer_attrs, is_none, setupPandas
 from rapidfuzz.distance import ScoreAlignment
 from rapidfuzz.distance.Indel_py import (
-    _block_normalized_similarity as indel_block_normalized_similarity,
     distance as indel_distance,
     normalized_similarity as indel_normalized_similarity,
 )
@@ -113,75 +113,280 @@ def ratio(
     return score * 100
 
 
-def _partial_ratio_impl(s1, s2, score_cutoff):
+class _Section(Enum):
+    """sections of s2 that partial_ratio compares against s1"""
+
+    PREFIX = auto()  # s2[:length] with length < len(s1)
+    WINDOW = auto()  # s2[start:start + len(s1)]
+    SUFFIX = auto()  # s2[start:] with a length < len(s1)
+
+
+def _seaweed_lcs(s1, s2, update):
     """
-    implementation of partial_ratio. This assumes len(s1) <= len(s2).
+    Semi-local LCS (seaweed combing, Tiskin 2008) for all substrings of s2 that partial_ratio
+    considers. This assumes 0 < len(s1) <= len(s2). Runs in O(len1 * len2) time and
+    O(len1 + len2) memory. See fuzz_impl.hpp for a description of the algorithm.
     """
-    s1_char_set = set(s1)
     len1 = len(s1)
     len2 = len(s2)
 
-    res = ScoreAlignment(0, 0, len1, 0, len1)
+    # hstrand[len1 - 1 - i] is the strand leaving row i on the right,
+    # vstrand[j] is the strand leaving column j at the bottom
+    hstrand = list(range(len1))
+    vstrand = list(range(len1, len1 + len2))
 
-    block = {}
-    block_get = block.get
-    x = 1
-    for ch1 in s1:
-        block[ch1] = block_get(ch1, 0) | x
-        x <<= 1
+    for i, ch1 in enumerate(s1):
+        hs = hstrand[len1 - 1 - i]
+        for j, ch2 in enumerate(s2):
+            vs = vstrand[j]
+            # in a match cell the strands never cross. In a mismatch cell they cross
+            # unless they already crossed before
+            if ch1 == ch2 or hs > vs:
+                vstrand[j] = hs
+                hs = vs
+        hstrand[len1 - 1 - i] = hs
 
-    # iterate from the longest prefix down, so an exact match (len1 == len2) is found immediately.
-    # For len2 > len1 the prefix of length len1 is already handled by the full windows below.
-    prefix_start = len1 - 1 if len2 > len1 else len1
-    for i in range(prefix_start, 0, -1):
-        substr_last = s2[i - 1]
-        if substr_last not in s1_char_set:
-            continue
+    # end_col[s]: bottom column where the strand starting at top column s ends
+    # start_col[t]: top column where the strand ending at bottom column t started
+    # -1 if the strand enters/leaves through a side instead
+    end_col = [-1] * len2
+    start_col = [-1] * len2
+    for t, strand in enumerate(vstrand):
+        if strand >= len1:
+            start_col[t] = strand - len1
+            end_col[strand - len1] = t
 
-        # todo cache map
-        ls_ratio = indel_block_normalized_similarity(block, s1, s2[:i], score_cutoff=score_cutoff)
-        if ls_ratio > res.score:
-            res.score = score_cutoff = ls_ratio
-            res.dest_start = 0
-            res.dest_end = i
-            if res.score == 1:
-                res.score = 100
-                return res
+    # lcs(s1, s2[i:j]) = (j - i) - number of strands that start and end in the columns [i, j)
+    inside = 0
+    for k in range(len1):
+        e = end_col[k]
+        b = start_col[k]
+        inside += (0 <= e <= k) + (0 <= b <= k) - (e == k)
+        if k + 1 < len1:
+            update(k + 1 - inside, 0, k + 1, _Section.PREFIX)
+        else:
+            update(len1 - inside, 0, len1, _Section.WINDOW)
 
     for i in range(len2 - len1):
-        substr_last = s2[i + len1 - 1]
-        if substr_last not in s1_char_set:
-            continue
+        j = i + len1
+        e = end_col[i]
+        b = start_col[i]
+        inside -= (i <= e < j) + (i <= b < j) - (e == i)
+        e = end_col[j]
+        b = start_col[j]
+        inside += (i < e <= j) + (i < b <= j) - (e == j)
+        update(len1 - inside, i + 1, j + 1, _Section.WINDOW)
 
-        # todo cache map
-        ls_ratio = indel_block_normalized_similarity(block, s1, s2[i : i + len1], score_cutoff=score_cutoff)
+    for k in range(len2 - len1, len2 - 1):
+        e = end_col[k]
+        b = start_col[k]
+        inside -= (k <= e < len2) + (k <= b < len2) - (e == k)
+        update(len2 - k - 1 - inside, k + 1, len2, _Section.SUFFIX)
+
+
+def _indel_normalized_similarity_from_lcs(lcs, lensum, score_cutoff):
+    """
+    normalized indel similarity (in percent) calculated the same way as
+    CachedIndel::normalized_similarity does for a given LCS, including the handling of score_cutoff.
+    score_cutoff is in percent
+    """
+    score_cutoff /= 100
+    cutoff_score = min(1.0, 1.0 - score_cutoff + 0.00001)
+    cutoff_distance = ceil(lensum * cutoff_score)
+    dist = lensum - 2 * lcs
+    if dist > cutoff_distance:
+        dist = cutoff_distance + 1
+    norm_dist = dist / lensum if lensum else 0.0
+    if norm_dist > cutoff_score:
+        norm_dist = 1.0
+    norm_sim = 1.0 - norm_dist
+    return norm_sim * 100 if norm_sim >= score_cutoff else 0.0
+
+
+def _partial_ratio_impl(s1, s2, _score_cutoff):
+    """
+    implementation of partial_ratio. This assumes len(s1) <= len(s2).
+
+    The candidates come from a single seaweed combing pass and are compared while they are
+    produced. The first best one is returned. In contrast to _partial_ratio_alignment_impl this
+    does not try to find the same alignment as the C++ implementation, since only the score is
+    used. The score cutoff is not used (_score_cutoff).
+    """
+    len1 = len(s1)
+    res = ScoreAlignment(0, 0, len1, 0, len1)
+    if not len1:
+        return res
+
+    best_lcs = 0
+    best_len = len1
+    best_start = 0
+
+    def update(lcs, start, end, _section):
+        nonlocal best_lcs, best_len, best_start
+        # candidate a is better than candidate b if lcs_a / (len1 + len_a) > lcs_b / (len1 + len_b)
+        if lcs * (len1 + best_len) > best_lcs * (len1 + end - start):
+            best_lcs, best_len, best_start = lcs, end - start, start
+
+    _seaweed_lcs(s1, s2, update)
+
+    if best_lcs:
+        res.score = _indel_normalized_similarity_from_lcs(best_lcs, len1 + best_len, 0)
+        res.dest_start = best_start
+        res.dest_end = best_start + best_len
+    return res
+
+
+def _partial_ratio_alignment_impl(s1, s2, score_cutoff):
+    """
+    implementation of partial_ratio_alignment. This assumes len(s1) <= len(s2).
+    score_cutoff is in percent.
+
+    All scores come from a single seaweed combing pass. The candidates are then checked in
+    exactly the same order as in the C++ implementation, so that both implementations
+    return the same alignment when several alignments have the same score.
+    """
+    len1 = len(s1)
+    len2 = len(s2)
+    res = ScoreAlignment(0, 0, len1, 0, len1)
+    if not len1:
+        return res
+
+    # the C++ implementation does not check the candidates in the order they are produced in,
+    # so keep them until all of them are known
+    prefix_lcs = [0] * (len1 + 1)
+    window_lcs = [0] * (len2 - len1 + 1)
+    suffix_lcs = [0] * len2
+
+    def update(lcs, start, end, section):
+        if section is _Section.PREFIX:
+            prefix_lcs[end] = lcs
+        elif section is _Section.WINDOW:
+            window_lcs[start] = lcs
+        else:
+            suffix_lcs[start] = lcs
+
+    _seaweed_lcs(s1, s2, update)
+    # for len1 == len2 the full string is checked as a prefix
+    prefix_lcs[len1] = window_lcs[0]
+
+    if len2 > len1:
+        maximum = len1 * 2
+        norm_cutoff_sim = min(1.0, 1.0 - score_cutoff / 100 + 0.00001)
+        cutoff_dist = ceil(maximum * norm_cutoff_sim)
+        best_dist = None
+        # distance of the windows s2[i:i + len1], computed lazily like in the C++ implementation
+        scores = [None] * (len2 - len1)
+        windows = [(0, len2 - len1 - 1)]
+
+        while windows:
+            new_windows = []
+            for first, last in windows:
+                if scores[first] is None:
+                    scores[first] = maximum - 2 * window_lcs[first]
+                    if scores[first] < cutoff_dist:
+                        cutoff_dist = best_dist = scores[first]
+                        res.dest_start = first
+                        res.dest_end = first + len1
+                        if best_dist == 0:
+                            res.score = 100
+                            return res
+                if scores[last] is None:
+                    scores[last] = maximum - 2 * window_lcs[last]
+                    if scores[last] < cutoff_dist:
+                        cutoff_dist = best_dist = scores[last]
+                        res.dest_start = last
+                        res.dest_end = last + len1
+                        if best_dist == 0:
+                            res.score = 100
+                            return res
+
+                cell_diff = last - first
+                if cell_diff == 1:
+                    continue
+
+                # find the minimum score possible in the range first <-> last
+                known_edits = abs(scores[first] - scores[last])
+                # half of the cells that are not needed for known_edits can lead to a better score
+                max_score_improvement = (cell_diff - known_edits // 2) // 2 * 2
+                min_score = min(scores[first], scores[last]) - max_score_improvement
+                if min_score < cutoff_dist:
+                    center = cell_diff // 2
+                    new_windows.append((first, first + center))
+                    new_windows.append((first + center, last))
+
+            windows = new_windows
+
+        if best_dist is not None:
+            score = (1.0 - best_dist / maximum) * 100
+            if score >= score_cutoff:
+                score_cutoff = res.score = score
+
+    # iterate from the longest prefix down. For len2 > len1 the prefix of length len1
+    # was already handled by the window search
+    prefix_start = len1 - 1 if len2 > len1 else len1
+    for i in range(prefix_start, 0, -1):
+        ls_ratio = _indel_normalized_similarity_from_lcs(prefix_lcs[i], len1 + i, score_cutoff)
         if ls_ratio > res.score:
-            res.score = score_cutoff = ls_ratio
-            res.dest_start = i
-            res.dest_end = i + len1
-            if res.score == 1:
-                res.score = 100
+            score_cutoff = res.score = ls_ratio
+            res.dest_start = 0
+            res.dest_end = i
+            if res.score == 100:
                 return res
 
     # for len1 == len2 the full string was already checked in the prefix loop
     suffix_start = len2 - len1 if len2 > len1 else 1
     for i in range(suffix_start, len2):
-        substr_first = s2[i]
-        if substr_first not in s1_char_set:
-            continue
-
-        # todo cache map
-        ls_ratio = indel_block_normalized_similarity(block, s1, s2[i:], score_cutoff=score_cutoff)
+        lcs = window_lcs[i] if i == len2 - len1 else suffix_lcs[i]
+        ls_ratio = _indel_normalized_similarity_from_lcs(lcs, len1 + len2 - i, score_cutoff)
         if ls_ratio > res.score:
-            res.score = score_cutoff = ls_ratio
+            score_cutoff = res.score = ls_ratio
             res.dest_start = i
             res.dest_end = len2
-            if res.score == 1:
-                res.score = 100
+            if res.score == 100:
                 return res
 
-    res.score *= 100
     return res
+
+
+def _partial_ratio_search(s1, s2, processor, score_cutoff, impl):
+    setupPandas()
+    if is_none(s1) or is_none(s2):
+        return None
+
+    if processor is not None:
+        s1 = processor(s1)
+        s2 = processor(s2)
+
+    if score_cutoff is None:
+        score_cutoff = 0
+
+    if len(s1) == 0 and len(s2) == 0:
+        return ScoreAlignment(100.0, 0, 0, 0, 0)
+
+    s1, s2 = conv_sequences(s1, s2)
+    len1 = len(s1)
+    len2 = len(s2)
+    if len1 <= len2:
+        shorter = s1
+        longer = s2
+    else:
+        shorter = s2
+        longer = s1
+
+    res = impl(shorter, longer, score_cutoff)
+    if res.score != 100 and len1 == len2:
+        score_cutoff = max(score_cutoff, res.score)
+        res2 = impl(longer, shorter, score_cutoff)
+        if res2.score > res.score:
+            res = ScoreAlignment(res2.score, res2.dest_start, res2.dest_end, res2.src_start, res2.src_end)
+
+    if res.score < score_cutoff:
+        return None
+
+    if len1 <= len2:
+        return res
+
+    return ScoreAlignment(res.score, res.dest_start, res.dest_end, res.src_start, res.src_end)
 
 
 def partial_ratio(
@@ -255,7 +460,7 @@ def partial_ratio(
     >>> fuzz.partial_ratio("this is a test", "this is a test!")
     100.0
     """
-    alignment = partial_ratio_alignment(s1, s2, processor=processor, score_cutoff=score_cutoff)
+    alignment = _partial_ratio_search(s1, s2, processor, score_cutoff, _partial_ratio_impl)
     if alignment is None:
         return 0
 
@@ -306,43 +511,7 @@ def partial_ratio_alignment(
     >>> fuzz.ratio(s1[res.src_start:res.src_end], s2[res.dest_start:res.dest_end])
     83.33333333333334
     """
-    setupPandas()
-    if is_none(s1) or is_none(s2):
-        return None
-
-    if processor is not None:
-        s1 = processor(s1)
-        s2 = processor(s2)
-
-    if score_cutoff is None:
-        score_cutoff = 0
-
-    if len(s1) == 0 and len(s2) == 0:
-        return ScoreAlignment(100.0, 0, 0, 0, 0)
-    s1, s2 = conv_sequences(s1, s2)
-    len1 = len(s1)
-    len2 = len(s2)
-    if len1 <= len2:
-        shorter = s1
-        longer = s2
-    else:
-        shorter = s2
-        longer = s1
-
-    res = _partial_ratio_impl(shorter, longer, score_cutoff / 100)
-    if res.score != 100 and len1 == len2:
-        score_cutoff = max(score_cutoff, res.score)
-        res2 = _partial_ratio_impl(longer, shorter, score_cutoff / 100)
-        if res2.score > res.score:
-            res = ScoreAlignment(res2.score, res2.dest_start, res2.dest_end, res2.src_start, res2.src_end)
-
-    if res.score < score_cutoff:
-        return None
-
-    if len1 <= len2:
-        return res
-
-    return ScoreAlignment(res.score, res.dest_start, res.dest_end, res.src_start, res.src_end)
+    return _partial_ratio_search(s1, s2, processor, score_cutoff, _partial_ratio_alignment_impl)
 
 
 def token_sort_ratio(
