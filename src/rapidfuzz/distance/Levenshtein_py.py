@@ -2,7 +2,9 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
-from rapidfuzz._common_py import common_affix, conv_sequences
+import math
+
+from rapidfuzz._common_py import common_affix, conv_sequences, validate_score_cutoff
 from rapidfuzz._utils import is_none, setupPandas
 from rapidfuzz.distance import Indel_py as Indel
 from rapidfuzz.distance._initialize_py import Editop, Editops
@@ -45,10 +47,9 @@ def _uniform_distance(s1, s2):
     if not s1:
         return len(s2)
 
-    VP = (1 << len(s1)) - 1
+    mask = (1 << len(s1)) - 1
+    VP = mask
     VN = 0
-    currDist = len(s1)
-    mask = 1 << (len(s1) - 1)
 
     block = {}
     block_get = block.get
@@ -65,16 +66,15 @@ def _uniform_distance(s1, s2):
         # Step 2: Computing HP and HN
         HP = VN | ~(D0 | VP)
         HN = D0 & VP
-        # Step 3: Computing the value D[m,j]
-        currDist += (HP & mask) != 0
-        currDist -= (HN & mask) != 0
-        # Step 4: Computing Vp and VN
+        # Step 3: Computing VP and VN
+        # (masked so the vectors do not grow beyond len(s1) bits)
         HP = (HP << 1) | 1
         HN = HN << 1
-        VP = HN | ~(D0 | HP)
-        VN = HP & D0
+        VP = (HN | ~(D0 | HP)) & mask
+        VN = HP & D0 & mask
 
-    return currDist
+    # D[0,n] = n, the vertical differences of the last column give D[m,n]
+    return len(s2) + VP.bit_count() - VN.bit_count()
 
 
 def distance(
@@ -143,6 +143,7 @@ def distance(
     >>> Levenshtein.distance("lewenstein", "levenshtein", weights=(1,1,2))
     3
     """
+    validate_score_cutoff(score_cutoff, 0, math.inf)
     _ = score_hint
     if processor is not None:
         s1 = processor(s1)
@@ -207,6 +208,7 @@ def similarity(
     ValueError
         If unsupported weights are provided a ValueError is thrown
     """
+    validate_score_cutoff(score_cutoff, 0, math.inf)
     _ = score_hint
     if processor is not None:
         s1 = processor(s1)
@@ -271,6 +273,8 @@ def normalized_distance(
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 1.0
+
+    validate_score_cutoff(score_cutoff, 1.0, 0.0)
 
     if processor is not None:
         s1 = processor(s1)
@@ -359,6 +363,8 @@ def normalized_similarity(
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
+
+    validate_score_cutoff(score_cutoff, 0.0, 1.0)
 
     if processor is not None:
         s1 = processor(s1)

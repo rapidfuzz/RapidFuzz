@@ -1,15 +1,24 @@
 Changelog
 ---------
-[unreleased]
+[3.15.0] -
 ^^^^^^^^^^^^^^^^^^^^^
 Added
 ~~~~~
 * add ``utils.default_process_with_marks``, an opt-in processor that preserves Unicode
   marks used by scripts such as Sinhala, Tamil, and Devanagari (#515)
 
+Fixed
+~~~~~
+* fixed some more edge cases handling differences between python and C++
+* match results for partial_ratio_alignment in C++ and python
+* ``partial_ratio`` and ``partial_ratio_alignment`` in the pure Python fallback returned a perfect
+  score for two empty strings even when ``score_cutoff`` was above 100
+
 Changed
 ~~~~~~~
 * update to unicode 18 for default_process
+* improve performance of partial ratio by using Semi-local LCS (seaweed combing, Tiskin 2008)
+  for longer sequences in C++ and always in python. This reduces the runtime from O(N³) to O(N²)
 
 [3.14.7] - 2026-12-01
 ^^^^^^^^^^^^^^^^^^^^^

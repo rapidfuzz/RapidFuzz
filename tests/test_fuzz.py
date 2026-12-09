@@ -196,6 +196,46 @@ def test_issue138():
     assert pytest.approx(fuzz.partial_ratio(str1, str2)) == 99.22481
 
 
+@pytest.mark.parametrize("impl", [fuzz_cpp, fuzz_py])
+def test_partial_ratio_at_exact_score_cutoff(impl):
+    left, right = "aaaaba", "aab aaa bab"
+    alignment = impl.partial_ratio_alignment(left, right)
+    assert 0 < alignment.score < 100
+    assert impl.partial_ratio_alignment(left, right, score_cutoff=alignment.score) == alignment
+    assert impl.partial_ratio(left, right, score_cutoff=alignment.score) == alignment.score
+
+
+@pytest.mark.parametrize(
+    ("s1", "s2"),
+    [
+        # tie between prefixes
+        ("aabbbbab", "aaabaaba"),
+        ("abaaabab", "abbbbaba"),
+        # tie between windows
+        ("aa", "babb"),
+        ("aa", "babc"),
+        ("a", "bababa"),
+        ("a", "bababb"),
+        # tie between suffixes
+        ("aaacaa", "cabbcaa"),
+        ("aabaaa", "babbaba"),
+        # tie between candidates of equal length
+        ("ab", "aa"),
+        ("ab", "ba"),
+        # no common characters
+        ("b", "aaa"),
+        ("a", "bb"),
+    ],
+)
+def test_partial_ratio_alignment_ties(s1, s2):
+    """
+    When multiple alignments have the same score, the C++ and Python implementations
+    have to return the same one. The fuzz wrapper above checks this.
+    """
+    fuzz.partial_ratio_alignment(s1, s2)
+    fuzz.partial_ratio_alignment(s2, s1)
+
+
 def test_partial_ratio_alignment():
     a = "a certain string"
     s = "certain"
@@ -250,6 +290,16 @@ def test_score_cutoff_above_100(impl, scorer_name):
     assert scorer("abcd", "abcd") == 100.0
     assert scorer("abcd", "abcd", score_cutoff=100) == 100.0
     assert scorer("abcd", "abcd", score_cutoff=100.1) == 0.0
+    # two empty strings take an early exit, which must respect the cutoff as well
+    assert scorer("", "", score_cutoff=100.1) == 0.0
+
+
+def test_partial_ratio_alignment_score_cutoff_above_100():
+    """
+    a score_cutoff above 100 can never be reached, not even by two empty strings
+    """
+    assert fuzz.partial_ratio_alignment("abcd", "abcd", score_cutoff=100.1) is None
+    assert fuzz.partial_ratio_alignment("", "", score_cutoff=100.1) is None
 
 
 def test_issue231():

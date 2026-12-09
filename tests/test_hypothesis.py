@@ -11,6 +11,7 @@ from hypothesis import assume, given, settings
 from rapidfuzz import fuzz, process, utils_cpp, utils_py
 from rapidfuzz.distance import Levenshtein_py, metrics_cpp
 from tests.distance.common import Indel, JaroWinkler, Levenshtein
+from tests.test_fuzz import fuzz as fuzz_backends
 
 
 def isclose(a, b, rel_tol=1e-09, abs_tol=0.0):
@@ -303,6 +304,54 @@ def test_partial_ratio_short_needle(s1, s2):
     test partial_ratio for short needles (needle <= 64)
     """
     assert isclose(fuzz.partial_ratio(s1, s2), partial_ratio_short_needle(s1, s2))
+
+
+# a small alphabet makes partial matches (and ties between alignments) much more likely
+_small_alphabet_text = st.text(alphabet=st.sampled_from("abc"), max_size=150)
+
+
+@given(s1=_small_alphabet_text, s2=_small_alphabet_text)
+@settings(max_examples=200, deadline=None)
+def test_partial_ratio_naive(s1, s2):
+    """
+    test partial_ratio for all needle lengths (including > 64) against a naive implementation
+    """
+    # fuzz_backends checks that the C++ and Python implementations agree
+    assert isclose(fuzz_backends.partial_ratio(s1, s2), partial_ratio_short_needle(s1, s2))
+
+
+@given(s1=st.text(alphabet=st.sampled_from("abc"), min_size=65, max_size=150), s2=_small_alphabet_text)
+@settings(max_examples=100, deadline=None)
+def test_partial_ratio_long_needle_naive(s1, s2):
+    """
+    test partial_ratio with needles > 64 characters against a naive implementation
+    """
+    # fuzz_backends checks that the C++ and Python implementations agree
+    assert isclose(fuzz_backends.partial_ratio(s1, s2), partial_ratio_short_needle(s1, s2))
+
+
+@given(s1=_small_alphabet_text, s2=_small_alphabet_text, score_cutoff=st.sampled_from([0, 50, 80, 100]))
+@settings(max_examples=200, deadline=None)
+def test_partial_ratio_alignment_naive(s1, s2, score_cutoff):
+    """
+    the returned alignment has to reproduce the score, and the score has to match the naive
+    implementation (or the result is None when it is below the score_cutoff)
+    """
+    expected = partial_ratio_short_needle(s1, s2)
+    # fuzz_backends checks that the C++ and Python implementations return the same alignment.
+    # This includes inputs where multiple alignments have the same score.
+    res = fuzz_backends.partial_ratio_alignment(s1, s2, score_cutoff=score_cutoff)
+    if expected < score_cutoff:
+        assert res is None
+        return
+
+    assert res is not None
+    assert isclose(res.score, expected)
+    assert 0 <= res.src_start <= res.src_end <= len(s1)
+    assert 0 <= res.dest_start <= res.dest_end <= len(s2)
+    # for an empty string there is no meaningful alignment
+    if s1 and s2:
+        assert isclose(fuzz.ratio(s1[res.src_start : res.src_end], s2[res.dest_start : res.dest_end]), res.score)
 
 
 @given(s1=st.text(), s2=st.text())

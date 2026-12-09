@@ -2,7 +2,7 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
-from rapidfuzz._common_py import conv_sequences
+from rapidfuzz._common_py import conv_sequences, validate_score_cutoff
 from rapidfuzz._utils import is_none, setupPandas
 from rapidfuzz.distance import Jaro_py as Jaro
 
@@ -48,6 +48,8 @@ def similarity(
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
+
+    validate_score_cutoff(score_cutoff, 0.0, 1.0)
 
     if processor is not None:
         s1 = processor(s1)
@@ -127,6 +129,11 @@ def normalized_similarity(
     ValueError
         If prefix_weight is invalid
     """
+    setupPandas()
+    if is_none(s1) or is_none(s2):
+        return 0.0
+
+    validate_score_cutoff(score_cutoff, 0.0, 1.0)
     cutoff_distance = None if score_cutoff is None else min(1.0, 1.0 - score_cutoff + 0.00001)
     norm_dist = normalized_distance(
         s1, s2, prefix_weight=prefix_weight, processor=processor, score_cutoff=cutoff_distance
@@ -177,6 +184,8 @@ def distance(
     if is_none(s1) or is_none(s2):
         return 1.0
 
+    validate_score_cutoff(score_cutoff, 1.0, 0.0)
+
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -225,6 +234,11 @@ def normalized_distance(
     ValueError
         If prefix_weight is invalid
     """
+    setupPandas()
+    if is_none(s1) or is_none(s2):
+        return 1.0
+
+    validate_score_cutoff(score_cutoff, 1.0, 0.0)
     norm_dist = distance(
         s1,
         s2,

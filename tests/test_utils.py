@@ -50,6 +50,7 @@ def test_fullProcess_underscore():
         assert utils_cpp.default_process(string) == proc_string
         assert utils_py.default_process(string) == proc_string
 
+
 def test_fullProcess_unicode14():
     assert utils_cpp.default_process("\U00010570") == "\U00010597"
     assert utils_py.default_process("\U00010570") == "\U00010597"
