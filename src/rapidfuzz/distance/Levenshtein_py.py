@@ -45,10 +45,9 @@ def _uniform_distance(s1, s2):
     if not s1:
         return len(s2)
 
-    VP = (1 << len(s1)) - 1
+    mask = (1 << len(s1)) - 1
+    VP = mask
     VN = 0
-    currDist = len(s1)
-    mask = 1 << (len(s1) - 1)
 
     block = {}
     block_get = block.get
@@ -65,16 +64,15 @@ def _uniform_distance(s1, s2):
         # Step 2: Computing HP and HN
         HP = VN | ~(D0 | VP)
         HN = D0 & VP
-        # Step 3: Computing the value D[m,j]
-        currDist += (HP & mask) != 0
-        currDist -= (HN & mask) != 0
-        # Step 4: Computing Vp and VN
+        # Step 3: Computing VP and VN
+        # (masked so the vectors do not grow beyond len(s1) bits)
         HP = (HP << 1) | 1
         HN = HN << 1
-        VP = HN | ~(D0 | HP)
-        VN = HP & D0
+        VP = (HN | ~(D0 | HP)) & mask
+        VN = HP & D0 & mask
 
-    return currDist
+    # D[0,n] = n, the vertical differences of the last column give D[m,n]
+    return len(s2) + VP.bit_count() - VN.bit_count()
 
 
 def distance(
