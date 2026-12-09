@@ -101,9 +101,7 @@ def _assigned_code_points():
     for code_point in range(sys.maxunicode + 1):
         char = chr(code_point)
         # characters added after the interpreter's unicode version can't be compared.
-        # U+0130 is lowercased to two characters by str.lower, but to a single character by the C++
-        # implementation, just like in default_process
-        if unicodedata.category(char) not in {"Cn", "Cs"} and char != "\u0130":
+        if unicodedata.category(char) not in {"Cn", "Cs"}:
             yield char
 
 
@@ -161,3 +159,9 @@ def test_mark_preserving_processor_keeps_sinhala_conjunct_together(process_backe
         query, [query, "රී ලංකාව"], processor=utils.default_process_with_marks, score_cutoff=90
     )
     assert matches == [(query, 100.0, 0)]
+
+
+@pytest.mark.parametrize("string", ["ΑΣ", "ΑΣ Α", "Σ", "ΑΣ.", "İ", "aİb", "ΑΊΣ", " ΑΣ "])
+def test_final_sigma_and_dotted_i(string):
+    for func in ("default_process", "default_process_with_marks"):
+        assert getattr(utils_cpp, func)(string) == getattr(utils_py, func)(string)

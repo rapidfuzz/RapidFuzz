@@ -60,19 +60,10 @@ constexpr static bool is_mark(const unsigned short flags)
 
 static inline uint32_t to_lower(uint32_t ch, const _PyUnicode_TypeRecord* ctype)
 {
-    /* todo capital sigma not handled
-     * see Python implementation
-     */
-    if (ctype->flags & EXTENDED_CASE_MASK) {
-        int index = ctype->lower & 0xFFFF;
-        /*int n = ctype->lower >> 24;
-        int i;
-        for (i = 0; i < n; i++)
-            res[i] = _PyUnicode_ExtendedCase[index + i];*/
-        /* for now ignore extended cases. The only existing
-         * on is U+0130 anyways */
-        return _PyUnicode_ExtendedCase[index];
-    }
+    /* capital sigma (final sigma) and U+0130 (the only extended lowercase case) are handled
+     * in default_process_copy / default_process_with_marks_copy. Here only the first
+     * character of the extended case is used. */
+    if (ctype->flags & EXTENDED_CASE_MASK) return _PyUnicode_ExtendedCase[ctype->lower & 0xFFFF];
     return ch + static_cast<uint32_t>(ctype->lower);
 }
 
@@ -100,4 +91,13 @@ bool UnicodeIsAlphaOrMark(uint32_t ch)
 {
     const unsigned short flags = gettyperecord(ch)->flags;
     return (flags & ALPHA_MASK) || is_mark(flags);
+}
+
+uint32_t UnicodeCaseFlags(uint32_t ch)
+{
+    const unsigned short flags = gettyperecord(ch)->flags;
+    uint32_t result = 0;
+    if (flags & CASED_MASK) result |= UNICODE_CASED;
+    if (flags & CASE_IGNORABLE_MASK) result |= UNICODE_CASE_IGNORABLE;
+    return result;
 }

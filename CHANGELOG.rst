@@ -13,6 +13,8 @@ Fixed
 * match results for partial_ratio_alignment in C++ and python
 * ``partial_ratio`` and ``partial_ratio_alignment`` in the pure Python fallback returned a perfect
   score for two empty strings even when ``score_cutoff`` was above 100
+* ``default_process`` and ``default_process_with_marks`` in C++ now lowercase U+0130 to two characters
+  and use the final sigma for U+03A3 at the end of a word, like ``str.lower`` in the pure Python fallback
 
 Changed
 ~~~~~~~

@@ -31,20 +31,45 @@ template <typename CharT>
 RF_String default_process_func_impl(RF_String sentence)
 {
     CharT* str = static_cast<CharT*>(sentence.data);
+    int64_t length = sentence.length;
 
     if (!sentence.dtor) {
-        CharT* temp_str = (CharT*)malloc(sentence.length * sizeof(CharT));
+        CharT* temp_str = (CharT*)malloc(std::max<int64_t>(length, 1) * sizeof(CharT));
         if (temp_str == NULL) {
             throw std::bad_alloc();
         }
-        std::copy(str, str + sentence.length, temp_str);
+        std::copy(str, str + length, temp_str);
         str = temp_str;
+    }
+
+    size_t expansions;
+    length = default_process(str, length, expansions);
+
+    if (expansions != 0) {
+        /* U+0130 is lowercased to two characters, so the string has to grow */
+        const size_t new_size = (static_cast<size_t>(length) + expansions) * sizeof(CharT);
+        CharT* new_str;
+        if (sentence.dtor) {
+            /* the buffer is owned by someone else, so it must be released by its dtor and not be realloced */
+            new_str = (CharT*)malloc(new_size);
+            if (new_str != NULL) std::copy(str, str + length, new_str);
+            sentence.dtor(&sentence);
+        }
+        else {
+            /* str is a temporary copy */
+            new_str = (CharT*)realloc(str, new_size);
+            if (new_str == NULL) free(str);
+        }
+        if (new_str == NULL) throw std::bad_alloc();
+        str = new_str;
+        detail::expand_dotted_i(str, length, expansions);
+        length += static_cast<int64_t>(expansions);
     }
 
     sentence.dtor = default_string_deinit;
     sentence.data = str;
     sentence.kind = sentence.kind;
-    sentence.length = default_process(str, sentence.length);
+    sentence.length = length;
 
     return sentence;
 }
@@ -91,19 +116,44 @@ template <typename CharT>
 RF_String default_process_with_marks_func_impl(RF_String sentence)
 {
     CharT* str = static_cast<CharT*>(sentence.data);
+    int64_t length = sentence.length;
 
     if (!sentence.dtor) {
-        CharT* temp_str = (CharT*)malloc(sentence.length * sizeof(CharT));
+        CharT* temp_str = (CharT*)malloc(std::max<int64_t>(length, 1) * sizeof(CharT));
         if (temp_str == NULL) {
             throw std::bad_alloc();
         }
-        std::copy(str, str + sentence.length, temp_str);
+        std::copy(str, str + length, temp_str);
         str = temp_str;
+    }
+
+    size_t expansions;
+    length = default_process_with_marks(str, length, expansions);
+
+    if (expansions != 0) {
+        /* U+0130 is lowercased to two characters, so the string has to grow */
+        const size_t new_size = (static_cast<size_t>(length) + expansions) * sizeof(CharT);
+        CharT* new_str;
+        if (sentence.dtor) {
+            /* the buffer is owned by someone else, so it must be released by its dtor and not be realloced */
+            new_str = (CharT*)malloc(new_size);
+            if (new_str != NULL) std::copy(str, str + length, new_str);
+            sentence.dtor(&sentence);
+        }
+        else {
+            /* str is a temporary copy */
+            new_str = (CharT*)realloc(str, new_size);
+            if (new_str == NULL) free(str);
+        }
+        if (new_str == NULL) throw std::bad_alloc();
+        str = new_str;
+        detail::expand_dotted_i(str, length, expansions);
+        length += static_cast<int64_t>(expansions);
     }
 
     sentence.dtor = default_string_deinit;
     sentence.data = str;
-    sentence.length = default_process_with_marks(str, sentence.length);
+    sentence.length = length;
 
     return sentence;
 }
