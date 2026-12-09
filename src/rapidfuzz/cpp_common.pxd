@@ -354,11 +354,11 @@ cdef inline double get_score_cutoff_f64(score_cutoff, double worst_score, double
         if optimal_score > worst_score:
             # e.g. 0.0 - 100.0
             if c_score_cutoff < worst_score or c_score_cutoff > optimal_score:
-                raise TypeError("score_cutoff has to be in the range of %s - %s" % (worst_score, optimal_score))
+                raise ValueError("score_cutoff has to be in the range of %s - %s" % (worst_score, optimal_score))
         else:
             # e.g. DBL_MAX - 0
             if c_score_cutoff > worst_score or c_score_cutoff < optimal_score:
-                raise TypeError(f"score_cutoff has to be in the range of {optimal_score} - {worst_score}")
+                raise ValueError(f"score_cutoff has to be in the range of {optimal_score} - {worst_score}")
 
     return c_score_cutoff
 
@@ -369,11 +369,11 @@ cdef inline int64_t get_score_cutoff_i64(score_cutoff, int64_t worst_score, int6
         if optimal_score > worst_score:
             # e.g. 0.0 - 100.0
             if c_score_cutoff < worst_score or c_score_cutoff > optimal_score:
-                raise TypeError(f"score_cutoff has to be in the range of {worst_score} - {optimal_score}")
+                raise ValueError(f"score_cutoff has to be in the range of {worst_score} - {optimal_score}")
         else:
             # e.g. DBL_MAX - 0
             if c_score_cutoff > worst_score or c_score_cutoff < optimal_score:
-                raise TypeError(f"score_cutoff has to be in the range of {optimal_score} - {worst_score}")
+                raise ValueError(f"score_cutoff has to be in the range of {optimal_score} - {worst_score}")
 
     return c_score_cutoff
 
@@ -388,11 +388,11 @@ cdef inline size_t get_score_cutoff_size_t(score_cutoff, size_t worst_score, siz
         if optimal_score > worst_score:
             # e.g. 0.0 - 100.0
             if c_score_cutoff < worst_score or c_score_cutoff > optimal_score:
-                raise TypeError(f"score_cutoff has to be in the range of {worst_score} - {optimal_score}")
+                raise ValueError(f"score_cutoff has to be in the range of {worst_score} - {optimal_score}")
         else:
             # e.g. DBL_MAX - 0
             if c_score_cutoff > worst_score or c_score_cutoff < optimal_score:
-                raise TypeError(f"score_cutoff has to be in the range of {optimal_score} - {worst_score}")
+                raise ValueError(f"score_cutoff has to be in the range of {optimal_score} - {worst_score}")
 
     return <size_t>c_score_cutoff
 
