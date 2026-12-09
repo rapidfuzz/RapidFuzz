@@ -2,6 +2,11 @@ Changelog
 ---------
 [3.15.0] -
 ^^^^^^^^^^^^^^^^^^^^^
+Added
+~~~~~
+* add ``utils.default_process_with_marks``, an opt-in processor that preserves Unicode
+  marks used by scripts such as Sinhala, Tamil, and Devanagari (#515)
+
 Fixed
 ~~~~~
 * fixed some more edge cases handling differences between python and C++

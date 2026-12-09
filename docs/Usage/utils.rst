@@ -5,6 +5,11 @@ default_process
 ---------------
 .. autofunction:: rapidfuzz.utils.default_process
 
+
+default_process_with_marks
+--------------------------
+.. autofunction:: rapidfuzz.utils.default_process_with_marks
+
 Unicode normalization
 ---------------------
 Visually identical strings can use different Unicode representations. For

@@ -145,6 +145,8 @@ NUMERIC_MASK = 0x800
 CASE_IGNORABLE_MASK = 0x1000
 CASED_MASK = 0x2000
 EXTENDED_CASE_MASK = 0x4000
+# rapidfuzz: general category Mn, Mc or Me (used by default_process_with_marks)
+MARK_MASK = 0x8000
 
 # Maps the range names in UnicodeData.txt to prefixes for
 # derived names specified by rule NR2.
@@ -537,6 +539,8 @@ def makeunicodetype(unicode, trace):
             flags = 0
             if category in ["Lm", "Lt", "Lu", "Ll", "Lo"]:
                 flags |= ALPHA_MASK
+            if category in ["Mn", "Mc", "Me"]:
+                flags |= MARK_MASK
             if "Lowercase" in properties:
                 flags |= LOWER_MASK
             if 'Line_Break' in properties or bidirectional == "B":
