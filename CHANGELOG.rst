@@ -1,5 +1,23 @@
 Changelog
 ---------
+[3.15.0] -
+^^^^^^^^^^^^^^^^^^^^^
+Changed
+~~~~~~~
+* update to unicode 18 for default_process
+* improve performance of partial ratio by using Semi-local LCS (seaweed combing, Tiskin 2008)
+  for longer sequences in C++ and always in python. This reduces the runtime from O(N³) to O(N²)
+* match results for partial_ratio_alignment in C++ and python
+
+[3.14.7] - 2026-12-01
+^^^^^^^^^^^^^^^^^^^^^
+Fixed
+~~~~~
+* keep the ``score_cutoff`` of normalized scorers in double precision: a score equal to the
+  cutoff was rejected when the cutoff rounded up in single precision, e.g. 0.8 (#494)
+* fix some very minor rounding differences between the python and C++ implementation
+* Support bytes in pure Python edit script application
+
 [3.14.6] - 2026-08-30
 ^^^^^^^^^^^^^^^^^^^^^
 Fixed

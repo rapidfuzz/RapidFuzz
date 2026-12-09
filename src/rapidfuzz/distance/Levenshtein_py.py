@@ -26,7 +26,7 @@ def _levenshtein_maximum(s1, s2, weights):
 def _uniform_generic(s1, s2, weights):
     len1 = len(s1)
     insert, delete, replace = weights
-    cache = list(range(0, (len1 + 1) * delete, delete))
+    cache = [i * delete for i in range(len1 + 1)]
 
     for ch2 in s2:
         temp = cache[0]
@@ -45,10 +45,9 @@ def _uniform_distance(s1, s2):
     if not s1:
         return len(s2)
 
-    VP = (1 << len(s1)) - 1
+    mask = (1 << len(s1)) - 1
+    VP = mask
     VN = 0
-    currDist = len(s1)
-    mask = 1 << (len(s1) - 1)
 
     block = {}
     block_get = block.get
@@ -65,16 +64,15 @@ def _uniform_distance(s1, s2):
         # Step 2: Computing HP and HN
         HP = VN | ~(D0 | VP)
         HN = D0 & VP
-        # Step 3: Computing the value D[m,j]
-        currDist += (HP & mask) != 0
-        currDist -= (HN & mask) != 0
-        # Step 4: Computing Vp and VN
+        # Step 3: Computing VP and VN
+        # (masked so the vectors do not grow beyond len(s1) bits)
         HP = (HP << 1) | 1
         HN = HN << 1
-        VP = HN | ~(D0 | HP)
-        VN = HP & D0
+        VP = (HN | ~(D0 | HP)) & mask
+        VN = HP & D0 & mask
 
-    return currDist
+    # D[0,n] = n, the vertical differences of the last column give D[m,n]
+    return len(s2) + VP.bit_count() - VN.bit_count()
 
 
 def distance(
@@ -280,8 +278,8 @@ def normalized_distance(
     weights = weights or (1, 1, 1)
     maximum = _levenshtein_maximum(s1, s2, weights)
     dist = distance(s1, s2, weights=weights)
-    norm_dist = dist / maximum if maximum else 0
-    return norm_dist if (score_cutoff is None or norm_dist <= score_cutoff) else 1
+    norm_dist = dist / maximum if maximum else 0.0
+    return norm_dist if (score_cutoff is None or norm_dist <= score_cutoff) else 1.0
 
 
 def normalized_similarity(
@@ -368,7 +366,7 @@ def normalized_similarity(
     weights = weights or (1, 1, 1)
     norm_dist = normalized_distance(s1, s2, weights=weights)
     norm_sim = 1.0 - norm_dist
-    return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0
+    return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0.0
 
 
 def _matrix(s1, s2):

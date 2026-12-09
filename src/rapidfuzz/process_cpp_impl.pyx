@@ -53,13 +53,16 @@ from rapidfuzz cimport (
 )
 
 pandas_NA = None
+numpy_floating = None
 
 cdef inline void setupPandas() noexcept:
-    global pandas_NA
+    global pandas_NA, numpy_floating
     if pandas_NA is None:
         pandas = sys.modules.get('pandas')
         if hasattr(pandas, 'NA'):
             pandas_NA = pandas.NA
+    if numpy_floating is None:
+        numpy_floating = getattr(sys.modules.get('numpy'), 'floating', None)
 
 setupPandas()
 
@@ -159,8 +162,8 @@ cdef inline vector[DictStringElem] preprocess_dict(queries, processor) except *:
     proc_queries.reserve(queries_len)
     cdef int64_t i
 
-    # No processor
-    if not processor:
+    # Preserve the legacy False sentinel without truth-testing callables.
+    if processor is None or processor is False:
         for i, (query_key, query) in enumerate(queries.items()):
             conv_sequence_with_none(query, &proc_str)
             if proc_str.data == NULL:
@@ -214,8 +217,8 @@ cdef inline vector[ListStringElem] preprocess_list(queries, processor) except *:
     proc_queries.reserve(queries_len)
     cdef int64_t i
 
-    # No processor
-    if not processor:
+    # Preserve the legacy False sentinel without truth-testing callables.
+    if processor is None or processor is False:
         for i, query in enumerate(queries):
             conv_sequence_with_none(query, &proc_str)
             if proc_str.data == NULL:
@@ -1671,8 +1674,8 @@ cdef inline vector[PyObjectWrapper] preprocess_py(queries, processor) except *:
     cdef int64_t queries_len = <int64_t>len(queries)
     proc_queries.reserve(queries_len)
 
-    # processor None/False
-    if not processor:
+    # Preserve the legacy False sentinel without truth-testing callables.
+    if processor is None or processor is False:
         for query in queries:
             proc_queries.emplace_back(<PyObject*>query)
     # processor has to be called through python
@@ -1691,8 +1694,8 @@ cdef inline vector[RF_StringWrapper] preprocess(const RF_ScorerFlags* scorer_fla
     flags = scorer_flags.flags
     proc_queries.reserve(queries_len)
 
-    # No processor
-    if not processor:
+    # Preserve the legacy False sentinel without truth-testing callables.
+    if processor is None or processor is False:
         for query in queries:
             conv_sequence_with_none(query, &proc_str)
             if proc_str.data == NULL:

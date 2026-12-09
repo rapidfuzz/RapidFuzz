@@ -196,6 +196,37 @@ def test_issue138():
     assert pytest.approx(fuzz.partial_ratio(str1, str2)) == 99.22481
 
 
+@pytest.mark.parametrize(
+    ("s1", "s2"),
+    [
+        # tie between prefixes
+        ("aabbbbab", "aaabaaba"),
+        ("abaaabab", "abbbbaba"),
+        # tie between windows
+        ("aa", "babb"),
+        ("aa", "babc"),
+        ("a", "bababa"),
+        ("a", "bababb"),
+        # tie between suffixes
+        ("aaacaa", "cabbcaa"),
+        ("aabaaa", "babbaba"),
+        # tie between candidates of equal length
+        ("ab", "aa"),
+        ("ab", "ba"),
+        # no common characters
+        ("b", "aaa"),
+        ("a", "bb"),
+    ],
+)
+def test_partial_ratio_alignment_ties(s1, s2):
+    """
+    When multiple alignments have the same score, the C++ and Python implementations
+    have to return the same one. The fuzz wrapper above checks this.
+    """
+    fuzz.partial_ratio_alignment(s1, s2)
+    fuzz.partial_ratio_alignment(s2, s1)
+
+
 def test_partial_ratio_alignment():
     a = "a certain string"
     s = "certain"
@@ -360,9 +391,9 @@ def test_simple_unicode_tests(scorer):
     "processor",
     [
         utils_cpp.default_process,
-        lambda s: utils_cpp.default_process(s),
+        lambda s: utils_cpp.default_process(s),  # noqa: PLW0108
         utils_py.default_process,
-        lambda s: utils_py.default_process(s),
+        lambda s: utils_py.default_process(s),  # noqa: PLW0108
     ],
 )
 @pytest.mark.parametrize("scorer", scorers)

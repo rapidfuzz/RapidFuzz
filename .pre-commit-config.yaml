@@ -14,13 +14,14 @@
 
 exclude: |
     (?x)(
-        tools/sdist.patch
+        tools/sdist.patch|
+        tools/unicodedata/
     )
 
 repos:
 # Standard hooks
 - repo: https://github.com/pre-commit/pre-commit-hooks
-  rev: "v5.0.0"
+  rev: "v6.0.0"
   hooks:
   - id: check-added-large-files
   - id: check-case-conflict
@@ -37,26 +38,26 @@ repos:
 
 # Black, the code formatter, natively supports pre-commit
 - repo: https://github.com/psf/black-pre-commit-mirror
-  rev: "25.1.0" # Keep in sync with blacken-docs
+  rev: "26.10.1" # Keep in sync with blacken-docs
   hooks:
   - id: black
 
 # Also code format the docs
 - repo: https://github.com/asottile/blacken-docs
-  rev: "1.19.1"
+  rev: "1.21.0"
   hooks:
   - id: blacken-docs
     additional_dependencies:
-    - black==24.2.0 # keep in sync with black hook
+    - black==26.10.1 # keep in sync with black hook
 
 # Changes tabs to spaces
 - repo: https://github.com/Lucas-C/pre-commit-hooks
-  rev: "v1.5.5"
+  rev: "v1.5.6"
   hooks:
   - id: remove-tabs
 
 - repo: https://github.com/sirosen/texthooks
-  rev: "0.6.8"
+  rev: "1.0.0"
   hooks:
   - id: fix-ligatures
   - id: fix-smartquotes
@@ -73,19 +74,19 @@ repos:
 
 # PyLint has native support - not always usable, but works for us
 - repo: https://github.com/PyCQA/pylint
-  rev: "v3.3.6"
+  rev: "v4.1.5"
   hooks:
   - id: pylint
     files: ^pybind11
 
 # CMake formatting
-- repo: https://github.com/cheshirekow/cmake-format-precommit
-  rev: "v0.6.13"
-  hooks:
-  - id: cmake-format
-    additional_dependencies: [pyyaml]
-    types: [file]
-    files: (\.cmake|CMakeLists.txt)(.in)?$
+#- repo: https://github.com/cheshirekow/cmake-format-precommit
+#  rev: "v0.6.13"
+#  hooks:
+#  - id: cmake-format
+#    additional_dependencies: [pyyaml]
+#    types: [file]
+#    files: (\.cmake|CMakeLists.txt)(.in)?$
 
 # Check static types with mypy
 #- repo: https://github.com/pre-commit/mirrors-mypy
@@ -98,7 +99,7 @@ repos:
 
 # Checks the manifest for missing files (native support)
 - repo: https://github.com/mgedmin/check-manifest
-  rev: "0.50"
+  rev: "0.51"
   hooks:
   - id: check-manifest
     # This is a slow hook, so only run this if --hook-stage manual is passed
@@ -106,14 +107,14 @@ repos:
     additional_dependencies: [cmake, ninja]
 
 - repo: https://github.com/charliermarsh/ruff-pre-commit
-  rev: v0.11.5
+  rev: v0.17.6
   hooks:
   - id: ruff
     args: ["--fix", "--show-fixes"]
 
 # Check for spelling
 - repo: https://github.com/codespell-project/codespell
-  rev: "v2.4.1"
+  rev: "v2.4.3"
   hooks:
   - id: codespell
     exclude: ".*/test_.*.py"
@@ -121,7 +122,7 @@ repos:
 
 # Check for common shell mistakes
 - repo: https://github.com/shellcheck-py/shellcheck-py
-  rev: "v0.10.0.1"
+  rev: "v0.11.0.1-1"
   hooks:
   - id: shellcheck
 
@@ -136,7 +137,7 @@ repos:
 
 # Clang format the codebase automatically
 - repo: https://github.com/pre-commit/mirrors-clang-format
-  rev: "v20.1.0"
+  rev: "v23.1.5"
   hooks:
   - id: clang-format
     types_or: [c++, c]

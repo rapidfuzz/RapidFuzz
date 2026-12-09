@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Sequence
-from typing import Callable, TypeVar, overload
+from collections.abc import Callable, Hashable, Sequence
+from typing import TypeVar, overload
 
 _UnprocessedType1 = TypeVar("_UnprocessedType1")
 _UnprocessedType2 = TypeVar("_UnprocessedType2")

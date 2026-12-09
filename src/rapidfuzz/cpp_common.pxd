@@ -29,6 +29,7 @@ from rapidfuzz cimport (
 # each module still has to define them on it's own
 from array import array
 pandas_NA = None
+numpy_floating = None
 
 cdef extern from "rapidfuzz/details/types.hpp" namespace "rapidfuzz" nogil:
     cdef enum class EditType:
@@ -313,10 +314,10 @@ cdef inline bool is_none(s) noexcept:
     if s is None or s is pandas_NA:
         return True
 
-    if isinstance(s, float) and isnan(<double>s):
-        return True
+    if isinstance(s, float):
+        return isnan(<double>s)
 
-    return False
+    return numpy_floating is not None and isinstance(s, numpy_floating) and s != s
 
 # todo we will probably want to clean up the various methods of
 # converting strings. This has to be done carefully, since especially with preprocessor functions
@@ -345,8 +346,8 @@ cdef inline RF_String conv_sequence(seq) except *:
 
     return move(c_seq)
 
-cdef inline double get_score_cutoff_f64(score_cutoff, float worst_score, float optimal_score) except *:
-    cdef float c_score_cutoff = worst_score
+cdef inline double get_score_cutoff_f64(score_cutoff, double worst_score, double optimal_score) except *:
+    cdef double c_score_cutoff = worst_score
 
     if score_cutoff is not None:
         c_score_cutoff = score_cutoff

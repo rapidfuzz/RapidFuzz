@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import platform
 import sys
 from array import array
 
@@ -133,3 +134,23 @@ def test_custom_hashable(scorer):
         )
         != 1.0
     )
+
+
+# 32-bit x86 may use x87 math with excess precision, so a score exactly equal to
+# the cutoff can differ by an ulp and be rejected. This is not worth working around.
+IS_X87 = platform.machine().lower() in ("i386", "i486", "i586", "i686", "x86")
+
+
+@pytest.mark.skipif(IS_X87, reason="x87 excess floating point precision")
+@pytest.mark.parametrize("scorer", all_scorer_modules)
+def test_score_cutoff_equal_to_score(scorer):
+    """
+    A normalized score equal to score_cutoff passes the cutoff: the cutoff
+    keeps double precision (0.8 would round up to 0.800000011920929 in a
+    single-precision float, and reject a similarity of exactly 0.8)
+    """
+    for s1, s2 in [("abcde", "abcdZ"), ("abcdefghijklmnopqrstuvwxy", "abcdefghijklmnopqrstVWXYZ")]:
+        sim = scorer.normalized_similarity(s1, s2)
+        assert scorer.normalized_similarity(s1, s2, score_cutoff=sim) == sim
+        dist = scorer.normalized_distance(s1, s2)
+        assert scorer.normalized_distance(s1, s2, score_cutoff=dist) == dist
