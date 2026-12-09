@@ -877,6 +877,7 @@ def test_python_matrix_nonfinite_integral_scorer(func, score, error):
     with pytest.raises(error):
         func(["ab"], ["ac"], scorer=scorer, dtype=np.int32)
 
+
 class _FalseBoolProcessor:
     def __call__(self, value):
         return value.lower()

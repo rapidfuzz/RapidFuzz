@@ -196,6 +196,15 @@ def test_issue138():
     assert pytest.approx(fuzz.partial_ratio(str1, str2)) == 99.22481
 
 
+@pytest.mark.parametrize("impl", [fuzz_cpp, fuzz_py])
+def test_partial_ratio_at_exact_score_cutoff(impl):
+    left, right = "aaaaba", "aab aaa bab"
+    alignment = impl.partial_ratio_alignment(left, right)
+    assert 0 < alignment.score < 100
+    assert impl.partial_ratio_alignment(left, right, score_cutoff=alignment.score) == alignment
+    assert impl.partial_ratio(left, right, score_cutoff=alignment.score) == alignment.score
+
+
 @pytest.mark.parametrize(
     ("s1", "s2"),
     [
