@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import heapq
+from operator import gt, lt
 
 from rapidfuzz._utils import ScorerFlag, is_none, setupPandas
 from rapidfuzz.fuzz import WRatio, ratio
@@ -16,6 +17,18 @@ def _get_scorer_flags_py(scorer, scorer_kwargs):
         flags = params["get_scorer_flags"](**scorer_kwargs)
         return (flags["worst_score"], flags["optimal_score"])
     return (0, 100)
+
+
+def _select_best_matches(matches, lowest_score_worst):
+    is_better = gt if lowest_score_worst else lt
+    best_matches = []
+    for match in matches:
+        score = match[1]
+        if not best_matches or is_better(score, best_matches[0][1]):
+            best_matches = [match]
+        elif score == best_matches[0][1]:
+            best_matches.append(match)
+    return best_matches
 
 
 def extract_iter(
@@ -331,9 +344,9 @@ def extract(
     processor : Callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
-    limit : int, optional
-        maximum amount of results to return. None can be passed to disable this behavior.
-        Default is 5.
+    limit : int or {"best"} or None, optional
+        Maximum number of results to return. Use ``None`` to return all matches or
+        ``"best"`` to return every match with the best score. Default is 5.
     score_cutoff : Any, optional
         Optional argument for a score threshold. When an edit distance is used this represents the maximum
         edit distance and matches with a `distance > score_cutoff` are ignored. When a
@@ -405,6 +418,9 @@ def extract(
 
     if limit is None:
         return sorted(result_iter, key=lambda i: i[1], reverse=lowest_score_worst)
+
+    if isinstance(limit, str) and limit == "best":
+        return _select_best_matches(result_iter, lowest_score_worst)
 
     if lowest_score_worst:
         return heapq.nlargest(limit, result_iter, key=lambda i: i[1])

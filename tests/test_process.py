@@ -542,6 +542,30 @@ def test_extract_limits():
     assert bests == [("test", 0, 1), ("te", 2, 0)]
 
 
+@pytest.mark.parametrize(
+    ("scorer", "best_score", "rejecting_cutoff"),
+    [(Levenshtein.distance, 1, 0), (fuzz.ratio, 50.0, 60.0)],
+)
+def test_extract_all_best_scores(scorer, best_score, rejecting_cutoff):
+    choices = {"worse": "ββ", "second": "é犬", "missing": None, "first": "à猫"}
+
+    assert process.extract("é猫", choices, scorer=scorer, limit="best") == [
+        ("é犬", best_score, "second"),
+        ("à猫", best_score, "first"),
+    ]
+    assert process.extract("é猫", choices, scorer=scorer, limit="best", score_cutoff=rejecting_cutoff) == []
+
+
+@pytest.mark.parametrize("extract", [process_cpp.extract, process_py.extract], ids=["cpp", "python"])
+def test_extract_all_best_scores_with_iterator(extract):
+    choices = iter(["É", "x", "é"])
+
+    assert extract("é", choices, scorer=fuzz.ratio, processor=str.casefold, limit="best") == [
+        ("É", 100.0, 0),
+        ("é", 100.0, 2),
+    ]
+
+
 def test_empty_strings():
     choices = [
         "",
