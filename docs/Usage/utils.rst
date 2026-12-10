@@ -59,3 +59,41 @@ compose accents where possible before filtering. Search results contain
 the original choices. Edit and alignment positions obtained with a
 processor refer to the processed strings, whose lengths and positions can
 differ from the originals.
+
+Matching romanized text
+-----------------------
+
+Names written in a non-Latin script can be compared with their romanized
+spelling by converting them to Latin letters first. Use a romanization
+function as ``processor``. RapidFuzz applies it to both strings, so the
+function must pass Latin text through unchanged. Which function to use
+depends on the script and language, so install a converter that suits your
+data. The examples below use two for Chinese and Japanese.
+
+For Mandarin Chinese, ``pypinyin`` (``python -m pip install pypinyin``)
+produces toneless pinyin by default:
+
+.. code-block:: pycon
+
+   >>> from pypinyin import lazy_pinyin
+   >>> from rapidfuzz import fuzz
+   >>> def mandarin(text):
+   ...     return "".join(lazy_pinyin(text)).casefold()
+   >>> fuzz.ratio("北京", "Beijing", processor=mandarin)
+   100.0
+
+For Japanese, ``pykakasi`` (``python -m pip install pykakasi``) provides a
+Hepburn romanization in the ``hepburn`` field. It writes long vowels out, so
+東京 becomes ``toukyou`` and the common spelling ``Tokyo`` scores lower:
+
+.. code-block:: pycon
+
+   >>> from pykakasi import kakasi
+   >>> from rapidfuzz import fuzz
+   >>> converter = kakasi()
+   >>> def japanese(text):
+   ...     return "".join(part["hepburn"] for part in converter.convert(text)).casefold()
+   >>> fuzz.ratio("東京", "Toukyou", processor=japanese)
+   100.0
+   >>> round(fuzz.ratio("東京", "Tokyo", processor=japanese), 1)
+   83.3
