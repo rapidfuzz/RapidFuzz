@@ -52,8 +52,11 @@ RF_String default_process_func_impl(RF_String sentence)
         if (sentence.dtor) {
             /* the buffer is owned by someone else, so it must be released by its dtor and not be realloced */
             new_str = (CharT*)malloc(new_size);
-            if (new_str != NULL) std::copy(str, str + length, new_str);
-            sentence.dtor(&sentence);
+            /* on failure the caller still owns the buffer and releases it, so do not call the dtor here */
+            if (new_str != NULL) {
+                std::copy(str, str + length, new_str);
+                sentence.dtor(&sentence);
+            }
         }
         else {
             /* str is a temporary copy */
@@ -137,8 +140,11 @@ RF_String default_process_with_marks_func_impl(RF_String sentence)
         if (sentence.dtor) {
             /* the buffer is owned by someone else, so it must be released by its dtor and not be realloced */
             new_str = (CharT*)malloc(new_size);
-            if (new_str != NULL) std::copy(str, str + length, new_str);
-            sentence.dtor(&sentence);
+            /* on failure the caller still owns the buffer and releases it, so do not call the dtor here */
+            if (new_str != NULL) {
+                std::copy(str, str + length, new_str);
+                sentence.dtor(&sentence);
+            }
         }
         else {
             /* str is a temporary copy */
