@@ -17,12 +17,18 @@ Fixed
   and use the final sigma for U+03A3 at the end of a word, like ``str.lower`` in the pure Python fallback
 * ``array`` sequences of type ``f`` and ``d`` are now hashed in the pure Python fallback, like in C++.
   Previously they never matched a list containing the same floats
+* fix ukkonen band in LCSseq
+* fix out of bounds access in ``CachedLevenshtein::distance`` when ``score_hint`` was smaller than the length difference of the two strings
 
 Changed
 ~~~~~~~
 * update to unicode 18 for default_process
 * improve performance of partial ratio by using Semi-local LCS (seaweed combing, Tiskin 2008)
   for longer sequences in C++ and always in python. This reduces the runtime from O(N³) to O(N²)
+* use hirschbergs algorithm for ``Indel.editops`` / ``LCS.editops``,
+  which reduces the memory usage and is significantly faster for long strings that are similar
+* implement simd backend for arm neon
+
 
 [3.14.7] - 2026-12-01
 ^^^^^^^^^^^^^^^^^^^^^
