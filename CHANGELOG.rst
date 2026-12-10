@@ -31,6 +31,7 @@ Changed
 * use hirschbergs algorithm for ``Indel.editops`` / ``LCS.editops``,
   which reduces the memory usage and is significantly faster for long strings that are similar
 * implement simd backend for arm neon
+* implement ukkonen band for unrestricted damerau levenshtein
 
 
 [3.14.7] - 2026-12-01
