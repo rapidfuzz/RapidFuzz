@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 from array import array
+from math import nextafter
 
 import pytest
 
@@ -111,6 +112,14 @@ scorers = [
 def test_no_processor():
     assert fuzz.ratio("new york mets", "new york mets") == 100
     assert fuzz.ratio("new york mets", "new YORK mets") != 100
+
+
+@pytest.mark.parametrize(("query", "choice"), [("voice", "voices!"), ("cat", "category")])
+def test_ratio_at_exact_score_cutoff(query, choice):
+    score = fuzz_py.ratio(query, choice)
+    assert 0 < score < 100
+    assert fuzz_py.ratio(query, choice, score_cutoff=score) == score
+    assert fuzz_py.ratio(query, choice, score_cutoff=nextafter(score, 100)) == 0
 
 
 def test_partial_ratio():

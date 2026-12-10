@@ -106,14 +106,11 @@ def ratio(
     if is_none(s1) or is_none(s2):
         return 0
 
-    if score_cutoff is not None:
-        if score_cutoff > 100:
-            return 0
+    if score_cutoff is not None and score_cutoff > 100:
+        return 0
 
-        score_cutoff = max(score_cutoff, 0) / 100
-
-    score = indel_normalized_similarity(s1, s2, processor=processor, score_cutoff=score_cutoff)
-    return score * 100
+    score = indel_normalized_similarity(s1, s2, processor=processor) * 100
+    return score if score_cutoff is None or score >= score_cutoff else 0.0
 
 
 class _Section(Enum):
