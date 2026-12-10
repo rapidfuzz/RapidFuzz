@@ -650,8 +650,8 @@ def cpdist(
     Returns
     -------
     ndarray
-        Returns a matrix of size (n x 1) of dtype with the distance/similarity between each pair
-        of the two collections of inputs.
+        A one-dimensional array of shape ``(n,)``, where ``n`` is the number of pairs.
+        Element ``i`` is the distance or similarity between ``queries[i]`` and ``choices[i]``.
     """
     import numpy as np
 
