@@ -792,8 +792,14 @@ class Opcodes:
 
         for op in self._opcodes:
             if op.tag == "equal":
+                if op.src_end > len(source_string):
+                    msg = "opcodes do not fit the source string"
+                    raise IndexError(msg)
                 res_str += source_string[op.src_start : op.src_end]
             elif op.tag in {"replace", "insert"}:
+                if op.dest_end > len(destination_string):
+                    msg = "opcodes do not fit the destination string"
+                    raise IndexError(msg)
                 res_str += destination_string[op.dest_start : op.dest_end]
 
         return res_str

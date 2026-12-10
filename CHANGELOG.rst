@@ -18,7 +18,10 @@ Fixed
 * ``array`` sequences of type ``f`` and ``d`` are now hashed in the pure Python fallback, like in C++.
   Previously they never matched a list containing the same floats
 * fix ukkonen band in LCSseq
-* fix out of bounds access in ``CachedLevenshtein::distance`` when ``score_hint`` was smaller than the length difference of the two strings
+* fix out of bounds access in ``CachedLevenshtein::distance`` when ``score_hint``
+  was smaller than the length difference of the two strings
+* ``Editops``/``Opcodes`` apply now throw an IndexError instead of reading/writing out of bounds
+  when manually created operations do not fit the passed strings
 
 Changed
 ~~~~~~~

@@ -512,3 +512,44 @@ def test_apply_all_byte_values(module, kind):
     if kind == "Opcodes":
         edits = edits.as_opcodes()
     assert edits.apply(source, destination) == destination.decode("latin-1")
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+def test_apply_result_longer_than_inputs(module):
+    """
+    every position is valid for the string lengths, but each insert is followed
+    by a match, so the result is longer than both inputs combined
+    """
+    n = 1000
+    edits = module.Editops([("insert", i, 0) for i in range(n)], n, 1)
+    assert edits.apply("a" * n, "b") == "ba" * n
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+@pytest.mark.parametrize(
+    ("operations", "src_len", "dest_len"),
+    [
+        ([("insert", 0, 5)], 0, 10),
+        ([("replace", 50, 0)], 100, 100),
+        ([("delete", 50, 0)], 100, 100),
+    ],
+)
+def test_editops_apply_out_of_range(module, operations, src_len, dest_len):
+    edits = module.Editops(operations, src_len, dest_len)
+    with pytest.raises(IndexError):
+        edits.apply("a", "b")
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+@pytest.mark.parametrize(
+    ("operations", "src_len", "dest_len"),
+    [
+        ([("equal", 0, 100, 0, 100)], 100, 100),
+        ([("insert", 0, 0, 0, 100)], 0, 100),
+        ([("replace", 0, 100, 0, 100)], 100, 100),
+    ],
+)
+def test_opcodes_apply_out_of_range(module, operations, src_len, dest_len):
+    edits = module.Opcodes(operations, src_len, dest_len)
+    with pytest.raises(IndexError):
+        edits.apply("a", "b")
