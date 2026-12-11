@@ -65,7 +65,6 @@ while RapidFuzz has a time complexity of ``O([N/64]M)``.
 .. image:: img/indel_levenshtein.svg
     :align: center
 
-
 Implementation Notes
 ^^^^^^^^^^^^^^^^^^^^
 Depending on the used input parameters, different optimized implementation are used
@@ -77,15 +76,18 @@ Uniform
 The implementation for the uniform Levenshtein distance has a worst-case
 performance of ``O([N/64]M)``. It uses the following optimized implementations:
 
-- if score_cutoff is 0 the similarity can be calculated using a direct comparison,
-  since no difference between the strings is allowed.  The time complexity of
+- If ``score_cutoff`` is 0 the distance can be calculated using a direct comparison,
+  since no difference between the strings is allowed. The time complexity of
   this algorithm is ``O(N)``.
+
+- If ``score_cutoff`` is smaller than the length difference of the two strings the
+  result can be returned directly, since at least this many insertions/deletions are required.
 
 - A common prefix/suffix of the two compared strings does not affect
   the Levenshtein distance, so the affix is removed before calculating the
-  similarity.
+  distance.
 
-- If score_cutoff is ≤ 3 the mbleven algorithm is used. This algorithm
+- If ``score_cutoff`` is ≤ 3 the mbleven algorithm is used. This algorithm
   checks all possible edit operations that are possible under
   the threshold ``score_cutoff``. The time complexity of this algorithm is ``O(N)``.
 
@@ -94,12 +96,26 @@ performance of ``O([N/64]M)``. It uses the following optimized implementations:
   parallel. The algorithm is described by :cite:t:`2003:hyrroe`. The time complexity of this
   algorithm is ``O(N)``.
 
-- If the length of the shorter string is ≥ 64 after removing the common affix
-  a blockwise implementation of Hyyrös' algorithm is used, which calculates
-  the Levenshtein distance in parallel (64 characters at a time).
-  The algorithm is described by :cite:t:`2003:hyrroe`. The time complexity of this
-  algorithm is ``O([N/64]M)``.
+- If the band that has to be calculated is at most 64 wide (``2 * score_cutoff + 1 <= 64``)
+  only the diagonal band, that can still lead to a distance of at most ``score_cutoff`` is
+  calculated (Ukkonen band, :cite:t:`1985:ukkonen`). Since this fits into a single machine word
+  the time complexity of this algorithm is ``O(M)``.
 
+- Otherwise a blockwise implementation of Hyyrös' algorithm is used, which calculates
+  the Levenshtein distance in parallel (64 characters at a time).
+  The algorithm is described by :cite:t:`2003:hyrroe`. Only the blocks inside of the Ukkonen band
+  :cite:`1985:ukkonen` are calculated, which depends on ``score_cutoff``.
+  The time complexity of this algorithm is ``O([min(N, score_cutoff)/64]M)``.
+
+- The width of the band is based on ``score_cutoff`` (which never exceeds the length of the longer string).
+  When a ``score_hint`` is passed that is smaller than ``score_cutoff``, the calculation starts with a band for
+  a distance of ``score_hint`` (at least 31) and doubles the band until the resulting distance fits into it.
+  For similar strings the runtime is then proportional to the actual distance, since the total work of the
+  repeated passes stays within a constant factor of the last one. Without a ``score_hint`` no
+  repeated passes are done.
+
+- ``process.cdist``/``process.extract`` (see `process <../process.html>`__) calculate the distance of multiple strings in parallel
+  using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).
 
 Indel
 ~~~~~
@@ -109,6 +125,22 @@ can be found in `here <Indel.html>`__.
 
 Generic
 ~~~~~~~
-The implementation for other weights is based on Wagner-Fischer.
-It has a performance of ``O(N * M)`` and has a memory usage of ``O(N)``.
-Further details can be found in :cite:t:`1974:WagFisch`.
+- If the weight of insertions and deletions is 0, the distance is always 0.
+
+- If the weight of insertions and deletions is equal and the weight of a replacement
+  is at least the sum of them, a replacement is never used. In this case the Indel distance
+  multiplied with the weight of an insertion is calculated.
+
+- Other weights are calculated using the algorithm by Wagner and Fischer :cite:t:`1974:WagFisch`.
+  It has a time complexity of ``O(N * M)`` and a memory usage of ``O(N)``.
+  ``score_cutoff`` is only used to return early, when the length difference alone already exceeds it.
+
+Editops / Opcodes
+~~~~~~~~~~~~~~~~~
+The alignment is recovered from the bit-vectors of Hyyrös' algorithm. When this matrix
+would become large (more than 1 MiB) Hirschberg's algorithm :cite:`1975:hirschberg` is used, which splits the
+second string in the middle, finds the best crossing point in the first string, and solves the two halves recursively. This reduces the memory usage
+from ``O(NM/64)`` to ``O(N)``, while the time complexity stays the same.
+The Ukkonen band is used for these calculations as well. When a ``score_hint`` is passed that is
+small compared to the length of the strings, the distance is calculated first, so only the band
+required for it has to be calculated for the alignment.

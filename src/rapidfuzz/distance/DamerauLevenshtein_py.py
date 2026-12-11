@@ -433,7 +433,7 @@ def editops(
     References
     ----------
     .. [1] Zhao, Chunchun & Sahni, Sartaj. "Linear space string correction algorithm
-           using the Damerau-Levenshtein distance." BMC Bioinformatics (2019).
+           using the Damerau-Levenshtein distance." BMC Bioinformatics (2020).
 
     Examples
     --------
