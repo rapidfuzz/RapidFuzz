@@ -6,28 +6,16 @@ from __future__ import annotations
 import contextlib
 import os
 
-from rapidfuzz._feature_detector import AVX2, SSE2, supports
+from rapidfuzz._feature_detector import X86_64_V3, supports
 
 __all__ = ["cdist", "cpdist", "extract", "extractOne", "extract_iter"]
 
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
 if _impl == "cpp":
     _imported = False
-    if supports(AVX2):
+    if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
-            from rapidfuzz.process_cpp_avx2 import (  # pyright: ignore[reportMissingImports]
-                cdist,
-                cpdist,
-                extract,
-                extract_iter,
-                extractOne,
-            )
-
-            _imported = True
-
-    if not _imported and supports(SSE2):
-        with contextlib.suppress(ImportError):
-            from rapidfuzz.process_cpp_sse2 import (  # pyright: ignore[reportMissingImports]
+            from rapidfuzz.process_cpp_x86_64_v3 import (  # pyright: ignore[reportMissingImports]
                 cdist,
                 cpdist,
                 extract,
@@ -49,21 +37,9 @@ elif _impl == "python":
     from rapidfuzz.process_py import cdist, cpdist, extract, extract_iter, extractOne
 else:
     _imported = False
-    if supports(AVX2):
+    if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
-            from rapidfuzz.process_cpp_avx2 import (  # pyright: ignore[reportMissingImports]
-                cdist,
-                cpdist,
-                extract,
-                extract_iter,
-                extractOne,
-            )
-
-            _imported = True
-
-    if not _imported and supports(SSE2):
-        with contextlib.suppress(ImportError):
-            from rapidfuzz.process_cpp_sse2 import (  # pyright: ignore[reportMissingImports]
+            from rapidfuzz.process_cpp_x86_64_v3 import (  # pyright: ignore[reportMissingImports]
                 cdist,
                 cpdist,
                 extract,

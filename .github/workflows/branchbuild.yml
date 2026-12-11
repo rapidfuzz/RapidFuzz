@@ -190,9 +190,9 @@ jobs:
           cxfreeze --script script.py --target-dir cxfreezeDist
           ./cxfreezeDist/script
 
-  # validate sse2 code on gcc
+  # validate the baseline (non x86-64-v3) code path on gcc
   sde_tests:
-    name: "Test sse2 code on Linux (gcc)"
+    name: "Test baseline code on Linux (gcc)"
     runs-on: ubuntu-latest
     # SDE emulates the whole process (including ld.so / libc). Recent runner
     # images ship a glibc that uses AVX internally, which cannot run on the
@@ -219,5 +219,5 @@ jobs:
           python -m pip install --upgrade pip
           pip install pytest hypothesis pandas mypy
 
-      - name: Test on nehalem which does not support avx2
+      - name: Test on nehalem which does not support x86-64-v3
         run: ./sde/sde64 -nhm -- pytest tests

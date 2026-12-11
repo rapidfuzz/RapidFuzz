@@ -79,9 +79,38 @@ include(FetchContent)
 include(CheckCPUArch)
 
 check_cpu_arch_x64(RAPIDFUZZ_ARCH_X64)
-check_cpu_arch_x86(RAPIDFUZZ_ARCH_X86)
 
 set(RF_BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+include(CheckCXXCompilerFlag)
+function(rf_set_x86_64_v3_flags target)
+  if(MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    # MSVC has no separate switches for BMI / LZCNT / POPCNT. /arch:AVX2 is
+    # the highest level it offers, which covers AVX2 + FMA + F16C
+    target_compile_options(${target} PRIVATE /arch:AVX2)
+  elseif(MSVC)
+    # clang-cl
+    target_compile_options(${target} PRIVATE /clang:-march=x86-64-v3)
+  else()
+    check_cxx_compiler_flag("-march=x86-64-v3" RF_HAS_MARCH_X86_64_V3)
+    if(RF_HAS_MARCH_X86_64_V3)
+      target_compile_options(${target} PRIVATE -march=x86-64-v3)
+    else()
+      # GCC < 11 / Clang < 12 do not know the x86-64-v3 level
+      target_compile_options(
+        ${target}
+        PRIVATE -msse4.2
+                -mavx2
+                -mfma
+                -mf16c
+                -mmovbe
+                -mpopcnt
+                -mbmi
+                -mbmi2
+                -mlzcnt)
+    endif()
+  endif()
+endfunction()
 
 find_package(Taskflow 4.1.0 QUIET)
 if(NOT Taskflow_FOUND)

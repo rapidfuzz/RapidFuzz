@@ -35,6 +35,7 @@ Changed
 * implement simd backend for arm neon
 * implement ukkonen band for unrestricted damerau levenshtein
 * add Transpositions to Editops and Opcodes
+* use x64-v3 instead of pure avx2 target
 
 
 [3.14.7] - 2026-12-01
