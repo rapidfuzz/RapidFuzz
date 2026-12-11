@@ -20,6 +20,14 @@ normalized_similarity
 ~~~~~~~~~~~~~~~~~~~~~
 .. autofunction:: rapidfuzz.distance.DamerauLevenshtein.normalized_similarity
 
+editops
+~~~~~~~
+.. autofunction:: rapidfuzz.distance.DamerauLevenshtein.editops
+
+opcodes
+~~~~~~~
+.. autofunction:: rapidfuzz.distance.DamerauLevenshtein.opcodes
+
 Performance
 ^^^^^^^^^^^
 The following image shows a benchmark of the Damerau Levenshtein distance in

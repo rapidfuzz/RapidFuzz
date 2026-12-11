@@ -151,6 +151,8 @@ generate(
         "damerau_levenshtein_similarity": "similarity",
         "damerau_levenshtein_normalized_distance": "normalized_distance",
         "damerau_levenshtein_normalized_similarity": "normalized_similarity",
+        "damerau_levenshtein_editops": "editops",
+        "damerau_levenshtein_opcodes": "opcodes",
     },
 )
 

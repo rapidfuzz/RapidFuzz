@@ -18,8 +18,10 @@ from rapidfuzz._utils import (
 # DamerauLevenshtein
 from rapidfuzz.distance.DamerauLevenshtein_py import (
     distance as damerau_levenshtein_distance,
+    editops as damerau_levenshtein_editops,
     normalized_distance as damerau_levenshtein_normalized_distance,
     normalized_similarity as damerau_levenshtein_normalized_similarity,
+    opcodes as damerau_levenshtein_opcodes,
     similarity as damerau_levenshtein_similarity,
 )
 
@@ -177,8 +179,10 @@ add_scorer_attrs(damerau_levenshtein_normalized_similarity, norm_sim_attr)
 
 __all__ += [
     "damerau_levenshtein_distance",
+    "damerau_levenshtein_editops",
     "damerau_levenshtein_normalized_distance",
     "damerau_levenshtein_normalized_similarity",
+    "damerau_levenshtein_opcodes",
     "damerau_levenshtein_similarity",
 ]
 

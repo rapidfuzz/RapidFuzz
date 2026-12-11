@@ -169,7 +169,7 @@ static inline size_t damerau_levenshtein_distance_func(const RF_String& str1, co
                                                        size_t score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
-        return rf::experimental::damerau_levenshtein_distance(s1, s2, score_cutoff);
+        return rf::damerau_levenshtein_distance(s1, s2, score_cutoff);
     });
 }
 
@@ -187,20 +187,20 @@ static inline RF_UncachedScorerFunc UncachedDamerauLevenshteinDistanceFuncInit()
 static inline bool DamerauLevenshteinDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                   const RF_String* str)
 {
-    return distance_init<rf::experimental::CachedDamerauLevenshtein, size_t>(self, str_count, str);
+    return distance_init<rf::CachedDamerauLevenshtein, size_t>(self, str_count, str);
 }
 
 static inline double damerau_levenshtein_normalized_distance_func(const RF_String& str1,
                                                                   const RF_String& str2, double score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
-        return rf::experimental::damerau_levenshtein_normalized_distance(s1, s2, score_cutoff);
+        return rf::damerau_levenshtein_normalized_distance(s1, s2, score_cutoff);
     });
 }
 static inline bool DamerauLevenshteinNormalizedDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*,
                                                             int64_t str_count, const RF_String* str)
 {
-    return normalized_distance_init<rf::experimental::CachedDamerauLevenshtein, double>(self, str_count, str);
+    return normalized_distance_init<rf::CachedDamerauLevenshtein, double>(self, str_count, str);
 }
 static inline RF_UncachedScorerFunc UncachedDamerauLevenshteinNormalizedDistanceFuncInit()
 {
@@ -217,14 +217,14 @@ static inline size_t damerau_levenshtein_similarity_func(const RF_String& str1, 
                                                          size_t score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
-        return rf::experimental::damerau_levenshtein_similarity(s1, s2, score_cutoff);
+        return rf::damerau_levenshtein_similarity(s1, s2, score_cutoff);
     });
 }
 
 static inline bool DamerauLevenshteinSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                     const RF_String* str)
 {
-    return similarity_init<rf::experimental::CachedDamerauLevenshtein, size_t>(self, str_count, str);
+    return similarity_init<rf::CachedDamerauLevenshtein, size_t>(self, str_count, str);
 }
 
 static inline RF_UncachedScorerFunc UncachedDamerauLevenshteinSimilarityFuncInit()
@@ -243,13 +243,13 @@ static inline double damerau_levenshtein_normalized_similarity_func(const RF_Str
                                                                     double score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
-        return rf::experimental::damerau_levenshtein_normalized_similarity(s1, s2, score_cutoff);
+        return rf::damerau_levenshtein_normalized_similarity(s1, s2, score_cutoff);
     });
 }
 static inline bool DamerauLevenshteinNormalizedSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*,
                                                               int64_t str_count, const RF_String* str)
 {
-    return normalized_similarity_init<rf::experimental::CachedDamerauLevenshtein, double>(self, str_count,
+    return normalized_similarity_init<rf::CachedDamerauLevenshtein, double>(self, str_count,
                                                                                           str);
 }
 
@@ -632,6 +632,13 @@ static inline rf::Editops levenshtein_editops_func(const RF_String& str1, const 
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
         return rf::levenshtein_editops(s1, s2, score_hint);
+    });
+}
+
+static inline rf::Editops damerau_levenshtein_editops_func(const RF_String& str1, const RF_String& str2)
+{
+    return visitor(str1, str2, [](auto s1, auto s2) {
+        return rf::damerau_levenshtein_editops(s1, s2);
     });
 }
 

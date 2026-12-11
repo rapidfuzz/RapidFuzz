@@ -8,7 +8,14 @@ import os
 
 from rapidfuzz._feature_detector import AVX2, SSE2, supports
 
-__all__ = ["distance", "normalized_distance", "normalized_similarity", "similarity"]
+__all__ = [
+    "distance",
+    "editops",
+    "normalized_distance",
+    "normalized_similarity",
+    "opcodes",
+    "similarity",
+]
 
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
 if _impl == "cpp":
@@ -17,8 +24,10 @@ if _impl == "cpp":
         with contextlib.suppress(ImportError):
             from rapidfuzz.distance.metrics_cpp_avx2 import (  # pyright: ignore[reportMissingImports]
                 damerau_levenshtein_distance as distance,
+                damerau_levenshtein_editops as editops,
                 damerau_levenshtein_normalized_distance as normalized_distance,
                 damerau_levenshtein_normalized_similarity as normalized_similarity,
+                damerau_levenshtein_opcodes as opcodes,
                 damerau_levenshtein_similarity as similarity,
             )
 
@@ -28,8 +37,10 @@ if _impl == "cpp":
         with contextlib.suppress(ImportError):
             from rapidfuzz.distance.metrics_cpp_sse2 import (  # pyright: ignore[reportMissingImports]
                 damerau_levenshtein_distance as distance,
+                damerau_levenshtein_editops as editops,
                 damerau_levenshtein_normalized_distance as normalized_distance,
                 damerau_levenshtein_normalized_similarity as normalized_similarity,
+                damerau_levenshtein_opcodes as opcodes,
                 damerau_levenshtein_similarity as similarity,
             )
 
@@ -38,15 +49,19 @@ if _impl == "cpp":
     if not _imported:
         from rapidfuzz.distance.metrics_cpp import (  # pyright: ignore[reportMissingImports]
             damerau_levenshtein_distance as distance,
+            damerau_levenshtein_editops as editops,
             damerau_levenshtein_normalized_distance as normalized_distance,
             damerau_levenshtein_normalized_similarity as normalized_similarity,
+            damerau_levenshtein_opcodes as opcodes,
             damerau_levenshtein_similarity as similarity,
         )
 elif _impl == "python":
     from rapidfuzz.distance.metrics_py import (
         damerau_levenshtein_distance as distance,
+        damerau_levenshtein_editops as editops,
         damerau_levenshtein_normalized_distance as normalized_distance,
         damerau_levenshtein_normalized_similarity as normalized_similarity,
+        damerau_levenshtein_opcodes as opcodes,
         damerau_levenshtein_similarity as similarity,
     )
 else:
@@ -55,8 +70,10 @@ else:
         with contextlib.suppress(ImportError):
             from rapidfuzz.distance.metrics_cpp_avx2 import (  # pyright: ignore[reportMissingImports]
                 damerau_levenshtein_distance as distance,
+                damerau_levenshtein_editops as editops,
                 damerau_levenshtein_normalized_distance as normalized_distance,
                 damerau_levenshtein_normalized_similarity as normalized_similarity,
+                damerau_levenshtein_opcodes as opcodes,
                 damerau_levenshtein_similarity as similarity,
             )
 
@@ -66,8 +83,10 @@ else:
         with contextlib.suppress(ImportError):
             from rapidfuzz.distance.metrics_cpp_sse2 import (  # pyright: ignore[reportMissingImports]
                 damerau_levenshtein_distance as distance,
+                damerau_levenshtein_editops as editops,
                 damerau_levenshtein_normalized_distance as normalized_distance,
                 damerau_levenshtein_normalized_similarity as normalized_similarity,
+                damerau_levenshtein_opcodes as opcodes,
                 damerau_levenshtein_similarity as similarity,
             )
 
@@ -77,8 +96,10 @@ else:
         with contextlib.suppress(ImportError):
             from rapidfuzz.distance.metrics_cpp import (  # pyright: ignore[reportMissingImports]
                 damerau_levenshtein_distance as distance,
+                damerau_levenshtein_editops as editops,
                 damerau_levenshtein_normalized_distance as normalized_distance,
                 damerau_levenshtein_normalized_similarity as normalized_similarity,
+                damerau_levenshtein_opcodes as opcodes,
                 damerau_levenshtein_similarity as similarity,
             )
 
@@ -87,7 +108,9 @@ else:
     if not _imported:
         from rapidfuzz.distance.metrics_py import (
             damerau_levenshtein_distance as distance,
+            damerau_levenshtein_editops as editops,
             damerau_levenshtein_normalized_distance as normalized_distance,
             damerau_levenshtein_normalized_similarity as normalized_similarity,
+            damerau_levenshtein_opcodes as opcodes,
             damerau_levenshtein_similarity as similarity,
         )
