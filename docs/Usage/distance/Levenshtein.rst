@@ -116,6 +116,8 @@ performance of ``O([N/64]M)``. It uses the following optimized implementations:
 
 - ``process.cdist``/``process.extract`` (see `process <../process.html>`__) calculate the distance of multiple strings in parallel
   using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).
+  This is supported for uniform weights (e.g. ``(1,1,1)`` or ``(2,2,2)``) and for weights where a replacement
+  is at least the sum of an insertion and a deletion (e.g. ``(1,1,2)``).
 
 Indel
 ~~~~~
@@ -127,9 +129,11 @@ Generic
 ~~~~~~~
 - If the weight of insertions and deletions is 0, the distance is always 0.
 
-- If the weight of insertions and deletions is equal and the weight of a replacement
-  is at least the sum of them, a replacement is never used. In this case the Indel distance
-  multiplied with the weight of an insertion is calculated.
+- If the weight of a replacement is at least the sum of the weights of an insertion and a deletion,
+  a replacement is never used. In this case the distance only depends on the length of the longest
+  common subsequence (LCS), which is calculated using a bit-parallel algorithm (see `LCSseq <LCSseq.html>`__):
+  ``delete_weight * (len(s1) - LCS) + insert_weight * (len(s2) - LCS)``.
+  For ``weights=(1,1,2)`` this is the Indel distance.
 
 - Other weights are calculated using the algorithm by Wagner and Fischer :cite:t:`1974:WagFisch`.
   It has a time complexity of ``O(N * M)`` and a memory usage of ``O(N)``.

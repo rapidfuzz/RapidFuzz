@@ -6,7 +6,7 @@ import math
 
 from rapidfuzz._common_py import common_affix, conv_sequences, validate_score_cutoff
 from rapidfuzz._utils import is_none, setupPandas
-from rapidfuzz.distance import Indel_py as Indel
+from rapidfuzz.distance import LCSseq_py as LCSseq
 from rapidfuzz.distance._initialize_py import Editop, Editops
 
 
@@ -152,8 +152,11 @@ def distance(
     s1, s2 = conv_sequences(s1, s2)
     if weights is None or weights == (1, 1, 1):
         dist = _uniform_distance(s1, s2)
-    elif weights == (1, 1, 2):
-        dist = Indel.distance(s1, s2)
+    elif weights[2] >= weights[0] + weights[1]:
+        # substitutions are never optimal, so only the LCS matters
+        insert, delete, _ = weights
+        lcs = LCSseq.similarity(s1, s2)
+        dist = delete * (len(s1) - lcs) + insert * (len(s2) - lcs)
     else:
         dist = _uniform_generic(s1, s2, weights)
 
