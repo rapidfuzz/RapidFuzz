@@ -36,12 +36,15 @@ cdef extern from "rapidfuzz/details/types.hpp" namespace "rapidfuzz" nogil:
         None    = 0,
         Replace = 1,
         Insert  = 2,
-        Delete  = 3
+        Delete  = 3,
+        Transpose = 4
 
     ctypedef struct RfEditOp "rapidfuzz::EditOp":
         EditType type
         size_t src_pos
         size_t dest_pos
+        size_t src_pos2
+        size_t dest_pos2
 
     cdef cppclass RfScoreAlignment "rapidfuzz::ScoreAlignment"[T]:
         T score

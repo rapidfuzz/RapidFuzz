@@ -553,3 +553,187 @@ def test_opcodes_apply_out_of_range(module, operations, src_len, dest_len):
     edits = module.Opcodes(operations, src_len, dest_len)
     with pytest.raises(IndexError):
         edits.apply("a", "b")
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+@pytest.mark.parametrize(
+    ("src", "dest", "ops", "opcodes"),
+    [
+        ("ab", "ba", [("transpose", 0, 0, 1, 1)], [("transpose", 0, 2, 0, 2)]),
+        (
+            "axb",
+            "ba",
+            [("transpose", 0, 0, 2, 1), ("delete", 1, 1)],
+            [("transpose", 0, 3, 0, 2)],
+        ),
+        (
+            "ab",
+            "bxa",
+            [("transpose", 0, 0, 1, 2), ("insert", 1, 1)],
+            [("transpose", 0, 2, 0, 3)],
+        ),
+        (
+            "zabq",
+            "zbaq",
+            [("transpose", 1, 1, 2, 2)],
+            [("equal", 0, 1, 0, 1), ("transpose", 1, 3, 1, 3), ("equal", 3, 4, 3, 4)],
+        ),
+    ],
+)
+def test_transpose_conversions(module, src, dest, ops, opcodes):
+    editops = module.Editops(ops, len(src), len(dest))
+    assert editops.as_list() == [tuple(op) for op in ops]
+    assert [len(op) for op in editops] == [len(op) for op in ops]
+    assert editops.apply(src, dest) == dest
+
+    converted = editops.as_opcodes()
+    assert converted.as_list() == opcodes
+    assert converted.apply(src, dest) == dest
+    assert converted.as_editops() == editops
+    assert module.Opcodes(opcodes, len(src), len(dest)).as_editops() == editops
+
+    # inverse describes how to get back
+    inv = editops.inverse()
+    assert inv.src_len == len(dest)
+    assert inv.dest_len == len(src)
+    assert inv.inverse() == editops
+    assert converted.inverse().inverse() == converted
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+def test_transpose_editop_access(module):
+    ops = module.Editops([("replace", 0, 0), ("transpose", 1, 1, 2, 2), ("delete", 4, 3)], 5, 4)
+    op = ops[1]
+    assert (op.tag, op.src_pos, op.dest_pos, op.src_pos2, op.dest_pos2) == ("transpose", 1, 1, 2, 2)
+    assert len(op) == 5
+    assert len(ops[0]) == 3
+    assert op == ("transpose", 1, 1, 2, 2)
+    assert op != ("transpose", 1, 1, 2, 3)
+    assert op != ("replace", 1, 1)
+    assert list(op) == ["transpose", 1, 1, 2, 2]
+    assert op[3] == 2
+    assert op[-1] == 2
+    with pytest.raises(IndexError):
+        op[5]
+    with pytest.raises(IndexError):
+        ops[0][3]
+    assert "src_pos2=2" in repr(op)
+    assert "src_pos2" not in repr(ops[0])
+    assert [tuple(x) for x in ops] == [("replace", 0, 0), ("transpose", 1, 1, 2, 2), ("delete", 4, 3)]
+    assert ops[1:2].as_list() == [("transpose", 1, 1, 2, 2)]
+
+    assert module.Editop("transpose", 1, 1, 2, 2) == op
+    with pytest.raises(TypeError):
+        module.Editop("transpose", 1, 1)
+    with pytest.raises(TypeError):
+        module.Editop("replace", 1, 1, 2, 2)
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+def test_transpose_list_ambiguity(module):
+    """a list that only contains transpositions is Editops for Editops and Opcodes for Opcodes"""
+    lst = [("transpose", 0, 0, 1, 1)]
+    assert module.Editops(lst, 2, 2).as_list() == lst
+    assert module.Opcodes([("transpose", 0, 2, 0, 2)], 2, 2).as_list() == [("transpose", 0, 2, 0, 2)]
+    # 5-tuples with other tags are still opcodes
+    ops = module.Editops([("replace", 0, 1, 0, 1), ("transpose", 1, 3, 1, 3)], 3, 3)
+    assert ops.as_list() == [("replace", 0, 0), ("transpose", 1, 1, 2, 2)]
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+@pytest.mark.parametrize(
+    "ops",
+    [
+        # 3 element transpose / 5 element non transpose
+        [("transpose", 0, 0)],
+        [("replace", 0, 0, 1, 1), ("replace", 1, 1)],
+        # pos2 before / equal to pos
+        [("transpose", 1, 0, 1, 1)],
+        [("transpose", 0, 1, 1, 1)],
+        # outside of the strings
+        [("transpose", 0, 0, 3, 1)],
+        [("transpose", 0, 0, 1, 3)],
+        # overlapping transpositions
+        [("transpose", 0, 0, 2, 2), ("transpose", 1, 1, 3, 3)],
+        [("transpose", 0, 0, 1, 1), ("transpose", 1, 1, 2, 2)],
+    ],
+)
+def test_transpose_invalid_editops(module, ops):
+    with pytest.raises((TypeError, ValueError)):
+        module.Editops(ops, 3, 3)
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+@pytest.mark.parametrize(
+    "ops",
+    [
+        # only a single character
+        [("transpose", 0, 1, 0, 1)],
+        # characters in between are inserted and deleted
+        [("transpose", 0, 3, 0, 3)],
+        # transposition in the source without one in the destination
+        [("transpose", 0, 2, 0, 1), ("equal", 2, 3, 1, 2)],
+    ],
+)
+def test_transpose_invalid_opcodes(module, ops):
+    with pytest.raises(ValueError):  # noqa: PT011
+        module.Opcodes(ops, 3, 3)
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+def test_transpose_opcodes_without_inbetween_ops(module):
+    # transposition is not merged with its neighbours
+    ops = module.Opcodes(
+        [("transpose", 0, 2, 0, 2), ("transpose", 2, 4, 2, 4)],
+        4,
+        4,
+    )
+    assert ops.as_list() == [("transpose", 0, 2, 0, 2), ("transpose", 2, 4, 2, 4)]
+    assert ops.apply("abcd", "badc") == "badc"
+
+    # in between operations are missing
+    editops = module.Editops([("transpose", 0, 0, 2, 1)], 3, 2)
+    with pytest.raises(ValueError):  # noqa: PT011
+        editops.as_opcodes()
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+def test_transpose_matching_blocks(module):
+    ops = module.Editops(
+        [("replace", 1, 1), ("transpose", 3, 3, 5, 4), ("delete", 4, 4), ("delete", 6, 5)],
+        8,
+        6,
+    )
+    assert ops.as_matching_blocks() == ops.as_opcodes().as_matching_blocks()
+    assert [tuple(b) for b in ops.as_matching_blocks()] == [(0, 0, 1), (2, 2, 1), (7, 5, 1), (8, 6, 0)]
+
+    ops = module.Editops([("transpose", 0, 0, 1, 1)], 3, 3)
+    assert [tuple(b) for b in ops.as_matching_blocks()] == [(2, 2, 1), (3, 3, 0)]
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+def test_transpose_apply_in_place(module):
+    # the characters between the transposed ones are kept, when they are not removed
+    ops = module.Editops([("transpose", 0, 0, 2, 2)], 3, 3)
+    assert ops.apply("abc", "cba") == "cba"
+    ops = module.Editops([("transpose", 0, 0, 2, 2), ("replace", 1, 1)], 3, 3)
+    assert ops.apply("abc", "cxa") == "cxa"
+    with pytest.raises(IndexError):
+        module.Editops([("transpose", 0, 0, 5, 5)], 6, 6).apply("abc", "abcdef")
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+def test_transpose_remove_subsequence(module):
+    ops = module.Editops(
+        [("insert", 0, 0), ("transpose", 1, 1, 3, 3), ("delete", 2, 2), ("delete", 4, 4)],
+        5,
+        4,
+    )
+    # removing the deletes / inserts around a transposition rebases its positions
+    result = ops.remove_subsequence(ops[0:1])
+    assert result.as_list() == [("transpose", 2, 1, 4, 3), ("delete", 3, 2), ("delete", 5, 4)]
+    result = ops.remove_subsequence(ops[2:3])
+    assert result.as_list() == [("insert", 0, 0), ("transpose", 1, 1, 2, 3), ("delete", 3, 4)]
+    result = ops.remove_subsequence(ops[1:2])
+    assert result.as_list() == [("insert", 0, 0), ("delete", 2, 2), ("delete", 4, 4)]
+    assert ops.remove_subsequence(ops).as_list() == []

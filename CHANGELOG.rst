@@ -32,6 +32,7 @@ Changed
   which reduces the memory usage and is significantly faster for long strings that are similar
 * implement simd backend for arm neon
 * implement ukkonen band for unrestricted damerau levenshtein
+* add Transpositions to Editops and Opcodes
 
 
 [3.14.7] - 2026-12-01
