@@ -101,6 +101,15 @@ performance of ``O([N/64]M)``. It uses the following optimized implementations:
   calculated (Ukkonen band, :cite:t:`1985:ukkonen`). Since this fits into a single machine word
   the time complexity of this algorithm is ``O(M)``.
 
+- If the strings are long (at least 256 characters), stored as contiguous arrays of the same character type and
+  ``score_cutoff`` is small compared to their length (about 0.7% of the longer string for 1 byte characters and
+  1.25% for wider characters), the diagonal transition algorithm of :cite:t:`1989:landauvishkin` is used
+  (equivalent to the wavefront algorithm :cite:t:`2021:wfa`). For every number of edits it stores the furthest point
+  that can be reached on each diagonal and follows matching characters directly. A forward search from the start and
+  a reverse search from the end are advanced alternately until they meet, which halves the number of diagonals that
+  have to be searched :cite:`2023:biwfa`. The time complexity of this algorithm is ``O(N + score_cutoff²)`` when the
+  differences are spread out and ``O(N * score_cutoff)`` in the worst case.
+
 - Otherwise a blockwise implementation of Hyyrös' algorithm is used, which calculates
   the Levenshtein distance in parallel (64 characters at a time).
   The algorithm is described by :cite:t:`2003:hyrroe`. Only the blocks inside of the Ukkonen band

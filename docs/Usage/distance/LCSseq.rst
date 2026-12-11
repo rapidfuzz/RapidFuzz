@@ -51,6 +51,15 @@ different optimized implementations are used:
   Hyyrös' LCS algorithm is used, which calculates the LCS in parallel. The algorithm is described by
   :cite:t:`2004:hyrroe`. The time complexity of this algorithm is ``O(N)``.
 
+- If the strings are long (at least 256 characters), stored as contiguous arrays of the same character type and the
+  number of insertions/deletions allowed by ``score_cutoff`` is small compared to their length (about 2.5% of the
+  longer string for 1 byte characters and 4% for wider characters), the O(ND) algorithm of :cite:t:`1986:myers` is used.
+  For every number of insertions/deletions it stores the furthest point that can be reached on each diagonal and
+  follows matching characters directly. A forward search from the start and a reverse search from the end are
+  advanced alternately until they overlap, which halves the number of diagonals that have to be searched.
+  The time complexity of this algorithm is ``O(N + D²)`` when the differences are spread out and ``O(N * D)`` in the worst
+  case, where ``D`` is the number of insertions/deletions.
+
 - Otherwise a blockwise implementation of this algorithm is used (64 characters at a time).
   When ``score_cutoff`` is large only the blocks inside of the Ukkonen band :cite:`1985:ukkonen` are calculated.
   The time complexity of this algorithm is ``O([N/64]M)``.
