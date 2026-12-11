@@ -34,6 +34,7 @@ Changed
   which reduces the memory usage and is significantly faster for long strings that are similar
 * implement simd backend for arm neon
 * implement ukkonen band for unrestricted damerau levenshtein
+* implement ukkonen band for ``OSA``
 * implement ukkonen band for the generic ``Levenshtein`` implementation with arbitrary weights
 * ``Levenshtein`` with weights where a replacement is at least as expensive as an insertion plus a deletion
   (e.g. ``(1, 2, 3)``) is now calculated using the LCS even when the insertion and deletion weights differ.
