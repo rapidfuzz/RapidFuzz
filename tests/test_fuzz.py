@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import random
 import sys
 from array import array
+from math import nextafter
 
 import pytest
 
 from rapidfuzz import fuzz_cpp, fuzz_py, utils_cpp, utils_py
 from rapidfuzz.distance import ScoreAlignment
 
-from .common import symmetric_scorer_tester
+from .common import requires_double_precision, symmetric_scorer_tester
 
 
 class fuzz:
@@ -111,6 +113,39 @@ scorers = [
 def test_no_processor():
     assert fuzz.ratio("new york mets", "new york mets") == 100
     assert fuzz.ratio("new york mets", "new YORK mets") != 100
+
+
+SCORERS = [
+    "ratio",
+    "partial_ratio",
+    "token_sort_ratio",
+    "token_set_ratio",
+    "partial_token_sort_ratio",
+    "partial_token_set_ratio",
+    "token_ratio",
+    "partial_token_ratio",
+    "WRatio",
+    "QRatio",
+]
+
+
+@requires_double_precision
+@pytest.mark.parametrize("module", [fuzz_cpp, fuzz_py])
+@pytest.mark.parametrize("scorer", SCORERS)
+def test_scorer_at_exact_score_cutoff(module, scorer):
+    func = getattr(module, scorer)
+    rng = random.Random(42)
+    pairs = [("voice", "voices!"), ("cat", "category")]
+    for _ in range(300):
+        s1 = "".join(rng.choice("abc ") for _ in range(rng.randint(1, 14)))
+        s2 = "".join(rng.choice("abc ") for _ in range(rng.randint(1, 30)))
+        pairs.append((s1, s2))
+
+    for s1, s2 in pairs:
+        score = func(s1, s2)
+        if 0 < score < 100:
+            assert func(s1, s2, score_cutoff=score) == score
+            assert func(s1, s2, score_cutoff=nextafter(score, 100)) == 0
 
 
 def test_partial_ratio():

@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import platform
 import sys
 from array import array
 
 import pytest
 
+from tests.common import requires_double_precision
 from tests.distance.common import all_scorer_modules
 
 
@@ -136,12 +136,7 @@ def test_custom_hashable(scorer):
     )
 
 
-# 32-bit x86 may use x87 math with excess precision, so a score exactly equal to
-# the cutoff can differ by an ulp and be rejected. This is not worth working around.
-IS_X87 = platform.machine().lower() in ("i386", "i486", "i586", "i686", "x86")
-
-
-@pytest.mark.skipif(IS_X87, reason="x87 excess floating point precision")
+@requires_double_precision
 @pytest.mark.parametrize("scorer", all_scorer_modules)
 def test_score_cutoff_equal_to_score(scorer):
     """

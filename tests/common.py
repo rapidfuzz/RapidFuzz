@@ -4,6 +4,7 @@ common parts of the test suite for rapidfuzz
 
 from __future__ import annotations
 
+import platform
 from dataclasses import dataclass
 from math import isnan
 from typing import Any
@@ -392,3 +393,9 @@ class GenericScorer:
         assert opcodes_.as_editops() == editops_
         assert opcodes_ == editops_.as_opcodes()
         return opcodes_
+
+
+# 32-bit x86 may use x87 math with excess precision, so a score exactly equal to
+# the cutoff can differ by an ulp and be rejected. This is not worth working around.
+IS_X87 = platform.machine().lower() in ("i386", "i486", "i586", "i686", "x86")
+requires_double_precision = pytest.mark.skipif(IS_X87, reason="exact score_cutoff results need double precision")

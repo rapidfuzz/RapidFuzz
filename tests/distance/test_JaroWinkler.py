@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import random
+from math import nextafter
+
 import pytest
 
 from rapidfuzz import utils_cpp, utils_py
+from tests.common import requires_double_precision
 from tests.distance.common import JaroWinkler
 
 
@@ -65,3 +69,19 @@ def testCaseInsensitive():
         pytest.approx(JaroWinkler.similarity("new york mets", "new YORK mets", processor=utils_py.default_process))
         == 1.0
     )
+
+
+@requires_double_precision
+@pytest.mark.parametrize("prefix_weight", [0.1, 0.2, 0.25])
+def test_at_exact_score_cutoff(prefix_weight):
+    rng = random.Random(42)
+    for _ in range(300):
+        s1 = "".join(rng.choice("abc ") for _ in range(rng.randint(1, 14)))
+        s2 = "".join(rng.choice("abc ") for _ in range(rng.randint(1, 30)))
+        sim = JaroWinkler.similarity(s1, s2, prefix_weight=prefix_weight)
+        if 0 < sim < 1:
+            assert JaroWinkler.similarity(s1, s2, prefix_weight=prefix_weight, score_cutoff=sim) == sim
+            assert JaroWinkler.similarity(s1, s2, prefix_weight=prefix_weight, score_cutoff=nextafter(sim, 1)) == 0
+        dist = JaroWinkler.normalized_distance(s1, s2, prefix_weight=prefix_weight)
+        if 0 < dist < 1:
+            assert JaroWinkler.normalized_distance(s1, s2, prefix_weight=prefix_weight, score_cutoff=dist) == dist

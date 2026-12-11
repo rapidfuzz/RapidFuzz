@@ -10,6 +10,7 @@ Added
 Fixed
 ~~~~~
 * fixed some more edge cases handling differences between python and C++
+* fixed results exactly at ``score_cutoff`` being dropped due to rounding when converting the cutoff between scales
 * match results for partial_ratio_alignment in C++ and python
 * ``partial_ratio`` and ``partial_ratio_alignment`` in the pure Python fallback returned a perfect
   score for two empty strings even when ``score_cutoff`` was above 100

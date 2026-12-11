@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from array import array
 from collections.abc import Hashable, Sequence
+from math import floor, inf, nextafter
 
 
 def conv_sequence(s: Sequence[Hashable]) -> Sequence[Hashable]:
@@ -88,3 +89,38 @@ def validate_score_cutoff(score_cutoff, worst_score, optimal_score):
     elif score_cutoff > worst_score or score_cutoff < optimal_score:
         msg = f"score_cutoff has to be in the range of {optimal_score} - {worst_score}"
         raise ValueError(msg)
+
+def cutoff_percent_to_norm_sim(percent_cutoff):
+    """lower bound (percent) -> lower bound (normalized similarity)"""
+    return max(0.0, nextafter(percent_cutoff / 100.0, -inf))
+
+
+def cutoff_norm_sim_to_norm_dist(norm_sim_cutoff):
+    """lower bound (normalized similarity) -> upper bound (normalized distance)"""
+    return min(1.0, max(0.0, 1.0 - nextafter(norm_sim_cutoff, -inf)))
+
+
+def cutoff_percent_to_norm_dist(percent_cutoff):
+    """lower bound (percent) -> upper bound (normalized distance)"""
+    return cutoff_norm_sim_to_norm_dist(cutoff_percent_to_norm_sim(percent_cutoff))
+
+
+def cutoff_norm_dist_to_dist(maximum, norm_dist_cutoff):
+    """upper bound (normalized distance) -> upper bound (integer distance)"""
+    dist = floor(nextafter(maximum * norm_dist_cutoff, inf))
+    return max(0, min(maximum, dist))
+
+
+def cutoff_percent_to_dist(maximum, percent_cutoff):
+    """lower bound (percent) -> upper bound (integer distance)"""
+    return cutoff_norm_dist_to_dist(maximum, cutoff_percent_to_norm_dist(percent_cutoff))
+
+
+def cutoff_dist_to_sim(maximum, dist_cutoff):
+    """upper bound (float distance) -> lower bound (float similarity)"""
+    return max(0.0, maximum - nextafter(dist_cutoff, inf))
+
+
+def cutoff_unscale(score_cutoff, scale):
+    """lower bound of a score -> lower bound of the score before it is multiplied by scale"""
+    return nextafter(score_cutoff / scale, -inf)
