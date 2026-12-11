@@ -137,7 +137,11 @@ Generic
 
 - Other weights are calculated using the algorithm by Wagner and Fischer :cite:t:`1974:WagFisch`.
   It has a time complexity of ``O(N * M)`` and a memory usage of ``O(N)``.
-  ``score_cutoff`` is only used to return early, when the length difference alone already exceeds it.
+  When a ``score_cutoff`` is given, only the diagonal band that can still lead to a distance of at most
+  ``score_cutoff`` is calculated (Ukkonen band, :cite:t:`1985:ukkonen`). Since every insertion or deletion
+  moves the alignment path to a different diagonal and costs at least the corresponding weight, the width of
+  the band is roughly ``score_cutoff / (insert_weight + delete_weight)`` diagonals on each side. This reduces
+  the time complexity to ``O(N * score_cutoff / (insert_weight + delete_weight))``.
 
 Editops / Opcodes
 ~~~~~~~~~~~~~~~~~

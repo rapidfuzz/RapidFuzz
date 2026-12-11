@@ -25,20 +25,59 @@ def _levenshtein_maximum(s1, s2, weights):
     return max_dist
 
 
-def _uniform_generic(s1, s2, weights):
+def _uniform_generic(s1, s2, weights, score_cutoff=None):
+    """
+    Wagner-Fischer restricted to the diagonals (i - j) that can still lead to a
+    distance <= score_cutoff. Reaching diagonal +t requires >= t deletions and
+    t - (len1 - len2) insertions, diagonal -t requires >= t insertions and
+    t + (len1 - len2) deletions, which bounds the band depending on score_cutoff.
+    """
     len1 = len(s1)
+    len2 = len(s2)
     insert, delete, replace = weights
-    cache = [i * delete for i in range(len1 + 1)]
 
-    for ch2 in s2:
-        temp = cache[0]
-        cache[0] += insert
-        for i in range(len1):
-            x = temp
-            if s1[i] != ch2:
-                x = min(cache[i] + delete, cache[i + 1] + insert, temp + replace)
-            temp = cache[i + 1]
-            cache[i + 1] = x
+    maximum = _levenshtein_maximum(s1, s2, weights)
+    max_dist = maximum if score_cutoff is None else min(score_cutoff, maximum)
+
+    diff = len1 - len2
+    min_dist = diff * delete if diff >= 0 else -diff * insert
+    if min_dist > max_dist:
+        return max_dist + 1
+
+    band_up = len1
+    band_down = len2
+    if insert + delete != 0:
+        band_up = min(band_up, (max_dist + diff * insert) // (insert + delete))
+        band_down = min(band_down, (max_dist - diff * delete) // (insert + delete))
+
+    inf = maximum + 1
+    cache = [inf] * (len1 + 1)
+    for i in range(min(len1, band_up) + 1):
+        cache[i] = i * delete
+
+    for row, ch2 in enumerate(s2, 1):
+        lo = max(0, row - band_down)
+        hi = min(len1, row + band_up)
+
+        if lo == 0:
+            diag = cache[0]
+            cache[0] += insert
+            left = cache[0]
+            start = 1
+        else:
+            diag = cache[lo - 1]
+            left = inf
+            start = lo
+
+        for i in range(start, hi + 1):
+            up = cache[i]
+            if s1[i - 1] == ch2:
+                cur = diag
+            else:
+                cur = min(left + delete, up + insert, diag + replace)
+            diag = up
+            cache[i] = cur
+            left = cur
 
     return cache[-1]
 
@@ -158,7 +197,7 @@ def distance(
         lcs = LCSseq.similarity(s1, s2)
         dist = delete * (len(s1) - lcs) + insert * (len(s2) - lcs)
     else:
-        dist = _uniform_generic(s1, s2, weights)
+        dist = _uniform_generic(s1, s2, weights, score_cutoff)
 
     return dist if (score_cutoff is None or dist <= score_cutoff) else score_cutoff + 1
 
