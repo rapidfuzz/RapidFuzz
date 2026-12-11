@@ -35,6 +35,7 @@ if(MSVC)
   add_compile_options(/D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
 else()
   add_compile_options(-Wall -Wextra -pedantic -Wno-psabi)
+  add_compile_options(-ffp-contract=off)
 endif()
 
 if(EMSCRIPTEN)
