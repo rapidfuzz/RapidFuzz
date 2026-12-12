@@ -254,3 +254,15 @@ generate(
         "prefix_normalized_similarity": "normalized_similarity",
     },
 )
+
+generate(
+    "rapidfuzz.distance.SmithWaterman",
+    "rapidfuzz.distance.metrics",
+    {
+        "smith_waterman_distance": "distance",
+        "smith_waterman_similarity": "similarity",
+        "smith_waterman_normalized_distance": "normalized_distance",
+        "smith_waterman_normalized_similarity": "normalized_similarity",
+        "smith_waterman_alignment": "alignment",
+    },
+)

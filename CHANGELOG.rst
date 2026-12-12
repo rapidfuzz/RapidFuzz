@@ -8,6 +8,8 @@ Added
   marks used by scripts such as Sinhala, Tamil, and Devanagari (#515)
 * add ``DamerauLevenshtein::editops`` and ``DamerauLevenshtein::opcodes``
 * add ``OSA::editops`` and ``OSA::opcodes``
+* add ``distance.SmithWaterman``, the score of the best local alignment of two strings, and
+  ``SmithWaterman.alignment`` for its position in both strings (#175)
 
 Fixed
 ~~~~~

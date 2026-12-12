@@ -14,6 +14,7 @@ from . import (
     Levenshtein as Levenshtein,
     Postfix as Postfix,
     Prefix as Prefix,
+    SmithWaterman as SmithWaterman,
 )
 from ._initialize import (
     Editop as Editop,
