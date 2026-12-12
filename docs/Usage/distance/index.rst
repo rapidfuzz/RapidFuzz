@@ -34,3 +34,4 @@ Opcodes
    OSA
    Prefix
    Postfix
+   SmithWaterman

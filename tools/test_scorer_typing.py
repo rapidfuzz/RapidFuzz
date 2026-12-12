@@ -83,7 +83,17 @@ def test_scorer(scorer, res_type):
         )
 
 
-for module in ("DamerauLevenshtein", "Hamming", "Indel", "LCSseq", "Levenshtein", "OSA", "Postfix", "Prefix"):
+for module in (
+    "DamerauLevenshtein",
+    "Hamming",
+    "Indel",
+    "LCSseq",
+    "Levenshtein",
+    "OSA",
+    "Postfix",
+    "Prefix",
+    "SmithWaterman",
+):
     test_scorer(f"{module}.distance", int)
     test_scorer(f"{module}.similarity", int)
     test_scorer(f"{module}.normalized_distance", float)

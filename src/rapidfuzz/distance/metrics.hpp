@@ -1254,3 +1254,125 @@ static inline RF_UncachedScorerFunc UncachedPostfixNormalizedSimilarityFuncInit(
     };
     return scorer;
 }
+
+/* SmithWaterman */
+static inline size_t smith_waterman_distance_func(const RF_String& str1, const RF_String& str2, int32_t match,
+                                                  int32_t mismatch, int32_t gap, size_t score_cutoff)
+{
+    return visitor(str1, str2, [&](auto s1, auto s2) {
+        return rf::smith_waterman_distance(s1, s2, {match, mismatch, gap}, score_cutoff);
+    });
+}
+static inline bool SmithWatermanDistanceInit(RF_ScorerFunc* self, const RF_Kwargs* kwargs, int64_t str_count,
+                                             const RF_String* str)
+{
+    rf::SmithWatermanWeightTable weights = *static_cast<rf::SmithWatermanWeightTable*>(kwargs->context);
+    return distance_init<rf::CachedSmithWaterman, size_t>(self, str_count, str, weights);
+}
+
+static inline RF_UncachedScorerFunc UncachedSmithWatermanDistanceFuncInit()
+{
+    RF_UncachedScorerFunc scorer;
+    scorer.call.sizet = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs,
+                           size_t score_cutoff, size_t, size_t* result) {
+        rf::SmithWatermanWeightTable weights = *static_cast<rf::SmithWatermanWeightTable*>(kwargs->context);
+        *result = smith_waterman_distance_func(*str1, *str2, weights.match, weights.mismatch, weights.gap,
+                                               score_cutoff);
+        return true;
+    };
+    return scorer;
+}
+
+static inline double smith_waterman_normalized_distance_func(const RF_String& str1, const RF_String& str2,
+                                                             int32_t match, int32_t mismatch, int32_t gap,
+                                                             double score_cutoff)
+{
+    return visitor(str1, str2, [&](auto s1, auto s2) {
+        return rf::smith_waterman_normalized_distance(s1, s2, {match, mismatch, gap}, score_cutoff);
+    });
+}
+static inline bool SmithWatermanNormalizedDistanceInit(RF_ScorerFunc* self, const RF_Kwargs* kwargs,
+                                                       int64_t str_count, const RF_String* str)
+{
+    rf::SmithWatermanWeightTable weights = *static_cast<rf::SmithWatermanWeightTable*>(kwargs->context);
+    return normalized_distance_init<rf::CachedSmithWaterman, double>(self, str_count, str, weights);
+}
+
+static inline RF_UncachedScorerFunc UncachedSmithWatermanNormalizedDistanceFuncInit()
+{
+    RF_UncachedScorerFunc scorer;
+    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs,
+                         double score_cutoff, double, double* result) {
+        rf::SmithWatermanWeightTable weights = *static_cast<rf::SmithWatermanWeightTable*>(kwargs->context);
+        *result = smith_waterman_normalized_distance_func(*str1, *str2, weights.match, weights.mismatch,
+                                                          weights.gap, score_cutoff);
+        return true;
+    };
+    return scorer;
+}
+
+static inline size_t smith_waterman_similarity_func(const RF_String& str1, const RF_String& str2,
+                                                    int32_t match, int32_t mismatch, int32_t gap,
+                                                    size_t score_cutoff)
+{
+    return visitor(str1, str2, [&](auto s1, auto s2) {
+        return rf::smith_waterman_similarity(s1, s2, {match, mismatch, gap}, score_cutoff);
+    });
+}
+static inline bool SmithWatermanSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs* kwargs,
+                                               int64_t str_count, const RF_String* str)
+{
+    rf::SmithWatermanWeightTable weights = *static_cast<rf::SmithWatermanWeightTable*>(kwargs->context);
+    return similarity_init<rf::CachedSmithWaterman, size_t>(self, str_count, str, weights);
+}
+
+static inline RF_UncachedScorerFunc UncachedSmithWatermanSimilarityFuncInit()
+{
+    RF_UncachedScorerFunc scorer;
+    scorer.call.sizet = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs,
+                           size_t score_cutoff, size_t, size_t* result) {
+        rf::SmithWatermanWeightTable weights = *static_cast<rf::SmithWatermanWeightTable*>(kwargs->context);
+        *result = smith_waterman_similarity_func(*str1, *str2, weights.match, weights.mismatch, weights.gap,
+                                                 score_cutoff);
+        return true;
+    };
+    return scorer;
+}
+
+static inline double smith_waterman_normalized_similarity_func(const RF_String& str1, const RF_String& str2,
+                                                               int32_t match, int32_t mismatch, int32_t gap,
+                                                               double score_cutoff)
+{
+    return visitor(str1, str2, [&](auto s1, auto s2) {
+        return rf::smith_waterman_normalized_similarity(s1, s2, {match, mismatch, gap}, score_cutoff);
+    });
+}
+static inline bool SmithWatermanNormalizedSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs* kwargs,
+                                                         int64_t str_count, const RF_String* str)
+{
+    rf::SmithWatermanWeightTable weights = *static_cast<rf::SmithWatermanWeightTable*>(kwargs->context);
+    return normalized_similarity_init<rf::CachedSmithWaterman, double>(self, str_count, str, weights);
+}
+
+static inline RF_UncachedScorerFunc UncachedSmithWatermanNormalizedSimilarityFuncInit()
+{
+    RF_UncachedScorerFunc scorer;
+    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs,
+                         double score_cutoff, double, double* result) {
+        rf::SmithWatermanWeightTable weights = *static_cast<rf::SmithWatermanWeightTable*>(kwargs->context);
+        *result = smith_waterman_normalized_similarity_func(*str1, *str2, weights.match, weights.mismatch,
+                                                            weights.gap, score_cutoff);
+        return true;
+    };
+    return scorer;
+}
+
+static inline rf::ScoreAlignment<size_t> smith_waterman_alignment_func(const RF_String& str1,
+                                                                       const RF_String& str2, int32_t match,
+                                                                       int32_t mismatch, int32_t gap,
+                                                                       size_t score_cutoff)
+{
+    return visitor(str1, str2, [&](auto s1, auto s2) {
+        return rf::smith_waterman_alignment(s1, s2, {match, mismatch, gap}, score_cutoff);
+    });
+}
