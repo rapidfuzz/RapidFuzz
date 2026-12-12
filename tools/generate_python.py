@@ -17,7 +17,7 @@ from __future__ import annotations
 import contextlib
 import os
 
-from rapidfuzz._feature_detector import AVX2, SSE2, supports
+from rapidfuzz._feature_detector import X86_64_V3, supports
 
 __all__ = [
     {exports}
@@ -26,14 +26,9 @@ __all__ = [
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
 if _impl == "cpp":
     _imported = False
-    if supports(AVX2):
+    if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
-            from {module}_cpp_avx2 import {includes} # pyright: ignore[reportMissingImports]
-            _imported = True
-
-    if not _imported and supports(SSE2):
-        with contextlib.suppress(ImportError):
-            from {module}_cpp_sse2 import {includes} # pyright: ignore[reportMissingImports]
+            from {module}_cpp_x86_64_v3 import {includes} # pyright: ignore[reportMissingImports]
             _imported = True
 
     if not _imported:
@@ -42,14 +37,9 @@ elif _impl == "python":
     from {module}_py import {includes}
 else:
     _imported = False
-    if supports(AVX2):
+    if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
-            from {module}_cpp_avx2 import {includes} # pyright: ignore[reportMissingImports]
-            _imported = True
-
-    if not _imported and supports(SSE2):
-        with contextlib.suppress(ImportError):
-            from {module}_cpp_sse2 import {includes} # pyright: ignore[reportMissingImports]
+            from {module}_cpp_x86_64_v3 import {includes} # pyright: ignore[reportMissingImports]
             _imported = True
 
     if not _imported:
@@ -126,6 +116,7 @@ generate(
     "rapidfuzz.utils",
     [
         "default_process",
+        "default_process_with_marks",
     ],
 )
 
@@ -150,6 +141,8 @@ generate(
         "damerau_levenshtein_similarity": "similarity",
         "damerau_levenshtein_normalized_distance": "normalized_distance",
         "damerau_levenshtein_normalized_similarity": "normalized_similarity",
+        "damerau_levenshtein_editops": "editops",
+        "damerau_levenshtein_opcodes": "opcodes",
     },
 )
 
@@ -235,6 +228,8 @@ generate(
         "osa_similarity": "similarity",
         "osa_normalized_distance": "normalized_distance",
         "osa_normalized_similarity": "normalized_similarity",
+        "osa_editops": "editops",
+        "osa_opcodes": "opcodes",
     },
 )
 

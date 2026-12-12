@@ -31,20 +31,48 @@ template <typename CharT>
 RF_String default_process_func_impl(RF_String sentence)
 {
     CharT* str = static_cast<CharT*>(sentence.data);
+    int64_t length = sentence.length;
 
     if (!sentence.dtor) {
-        CharT* temp_str = (CharT*)malloc(sentence.length * sizeof(CharT));
+        CharT* temp_str = (CharT*)malloc(std::max<int64_t>(length, 1) * sizeof(CharT));
         if (temp_str == NULL) {
             throw std::bad_alloc();
         }
-        std::copy(str, str + sentence.length, temp_str);
+        std::copy(str, str + length, temp_str);
         str = temp_str;
+    }
+
+    size_t expansions;
+    length = default_process(str, length, expansions);
+
+    if (expansions != 0) {
+        /* U+0130 is lowercased to two characters, so the string has to grow */
+        const size_t new_size = (static_cast<size_t>(length) + expansions) * sizeof(CharT);
+        CharT* new_str;
+        if (sentence.dtor) {
+            /* the buffer is owned by someone else, so it must be released by its dtor and not be realloced */
+            new_str = (CharT*)malloc(new_size);
+            /* on failure the caller still owns the buffer and releases it, so do not call the dtor here */
+            if (new_str != NULL) {
+                std::copy(str, str + length, new_str);
+                sentence.dtor(&sentence);
+            }
+        }
+        else {
+            /* str is a temporary copy */
+            new_str = (CharT*)realloc(str, new_size);
+            if (new_str == NULL) free(str);
+        }
+        if (new_str == NULL) throw std::bad_alloc();
+        str = new_str;
+        detail::expand_dotted_i(str, length, expansions);
+        length += static_cast<int64_t>(expansions);
     }
 
     sentence.dtor = default_string_deinit;
     sentence.data = str;
     sentence.kind = sentence.kind;
-    sentence.length = default_process(str, sentence.length);
+    sentence.length = length;
 
     return sentence;
 }
@@ -56,6 +84,93 @@ RF_String default_process_func(RF_String sentence)
     case KIND: return default_process_func_impl<TYPE>(std::move(sentence));
         LIST_OF_CASES()
     default: throw std::logic_error("Reached end of control flow in default_process_func");
+#undef X_ENUM
+    }
+}
+
+static inline PyObject* default_process_with_marks_impl(PyObject* sentence)
+{
+    RF_String c_sentence = convert_string(sentence);
+
+    switch (c_sentence.kind) {
+    case RF_UINT8:
+    {
+        auto proc_str =
+            default_process_with_marks_copy(static_cast<uint8_t*>(c_sentence.data), c_sentence.length);
+        return PyUnicode_FromKindAndData(PyUnicode_1BYTE_KIND, proc_str.data(), (Py_ssize_t)proc_str.size());
+    }
+    case RF_UINT16:
+    {
+        auto proc_str =
+            default_process_with_marks_copy(static_cast<uint16_t*>(c_sentence.data), c_sentence.length);
+        return PyUnicode_FromKindAndData(PyUnicode_2BYTE_KIND, proc_str.data(), (Py_ssize_t)proc_str.size());
+    }
+    case RF_UINT32:
+    {
+        auto proc_str =
+            default_process_with_marks_copy(static_cast<uint32_t*>(c_sentence.data), c_sentence.length);
+        return PyUnicode_FromKindAndData(PyUnicode_4BYTE_KIND, proc_str.data(), (Py_ssize_t)proc_str.size());
+    }
+    default: throw std::logic_error("Reached end of control flow in default_process_with_marks_impl");
+    }
+}
+
+template <typename CharT>
+RF_String default_process_with_marks_func_impl(RF_String sentence)
+{
+    CharT* str = static_cast<CharT*>(sentence.data);
+    int64_t length = sentence.length;
+
+    if (!sentence.dtor) {
+        CharT* temp_str = (CharT*)malloc(std::max<int64_t>(length, 1) * sizeof(CharT));
+        if (temp_str == NULL) {
+            throw std::bad_alloc();
+        }
+        std::copy(str, str + length, temp_str);
+        str = temp_str;
+    }
+
+    size_t expansions;
+    length = default_process_with_marks(str, length, expansions);
+
+    if (expansions != 0) {
+        /* U+0130 is lowercased to two characters, so the string has to grow */
+        const size_t new_size = (static_cast<size_t>(length) + expansions) * sizeof(CharT);
+        CharT* new_str;
+        if (sentence.dtor) {
+            /* the buffer is owned by someone else, so it must be released by its dtor and not be realloced */
+            new_str = (CharT*)malloc(new_size);
+            /* on failure the caller still owns the buffer and releases it, so do not call the dtor here */
+            if (new_str != NULL) {
+                std::copy(str, str + length, new_str);
+                sentence.dtor(&sentence);
+            }
+        }
+        else {
+            /* str is a temporary copy */
+            new_str = (CharT*)realloc(str, new_size);
+            if (new_str == NULL) free(str);
+        }
+        if (new_str == NULL) throw std::bad_alloc();
+        str = new_str;
+        detail::expand_dotted_i(str, length, expansions);
+        length += static_cast<int64_t>(expansions);
+    }
+
+    sentence.dtor = default_string_deinit;
+    sentence.data = str;
+    sentence.length = length;
+
+    return sentence;
+}
+
+RF_String default_process_with_marks_func(RF_String sentence)
+{
+    switch (sentence.kind) {
+#define X_ENUM(KIND, TYPE)                                                                                   \
+    case KIND: return default_process_with_marks_func_impl<TYPE>(std::move(sentence));
+        LIST_OF_CASES()
+    default: throw std::logic_error("Reached end of control flow in default_process_with_marks_func");
 #undef X_ENUM
     }
 }

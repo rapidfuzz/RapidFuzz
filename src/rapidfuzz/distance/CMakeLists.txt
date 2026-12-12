@@ -63,44 +63,20 @@ target_include_directories(
 target_link_libraries(metrics_cpp PRIVATE rapidfuzz::rapidfuzz)
 install(TARGETS metrics_cpp DESTINATION rapidfuzz/distance)
 
-if(RAPIDFUZZ_ARCH_X64 OR RAPIDFUZZ_ARCH_X86)
+if(RAPIDFUZZ_ARCH_X64)
   # on macOs this generates illegal instructions
   # https://github.com/rapidfuzz/RapidFuzz/issues/383
   if(NOT APPLE)
-    create_cython_target(metrics_cpp_avx2)
-    rf_add_library(metrics_cpp_avx2 ${metrics_cpp_avx2})
-    target_compile_features(metrics_cpp_avx2 PUBLIC cxx_std_17)
+    create_cython_target(metrics_cpp_x86_64_v3)
+    rf_add_library(metrics_cpp_x86_64_v3 ${metrics_cpp_x86_64_v3})
+    target_compile_features(metrics_cpp_x86_64_v3 PUBLIC cxx_std_17)
 
-    if(MSVC)
-      set_target_properties(metrics_cpp_avx2 PROPERTIES COMPILE_FLAGS
-                                                        "/arch:AVX2")
-    else()
-      set_target_properties(metrics_cpp_avx2 PROPERTIES COMPILE_FLAGS "-mavx2")
-    endif()
+    rf_set_x86_64_v3_flags(metrics_cpp_x86_64_v3)
 
     target_include_directories(
-      metrics_cpp_avx2 PRIVATE ${RF_BASE_DIR}/rapidfuzz
+      metrics_cpp_x86_64_v3 PRIVATE ${RF_BASE_DIR}/rapidfuzz
                                ${RF_BASE_DIR}/rapidfuzz/distance)
-    target_link_libraries(metrics_cpp_avx2 PRIVATE rapidfuzz::rapidfuzz)
-    install(TARGETS metrics_cpp_avx2 DESTINATION rapidfuzz/distance)
+    target_link_libraries(metrics_cpp_x86_64_v3 PRIVATE rapidfuzz::rapidfuzz)
+    install(TARGETS metrics_cpp_x86_64_v3 DESTINATION rapidfuzz/distance)
   endif()
-endif()
-
-if(RAPIDFUZZ_ARCH_X86)
-  create_cython_target(metrics_cpp_sse2)
-  rf_add_library(metrics_cpp_sse2 ${metrics_cpp_sse2})
-  target_compile_features(metrics_cpp_sse2 PUBLIC cxx_std_17)
-
-  if(MSVC)
-    set_target_properties(metrics_cpp_sse2 PROPERTIES COMPILE_FLAGS
-                                                      "/arch:SSE2")
-  else()
-    set_target_properties(metrics_cpp_sse2 PROPERTIES COMPILE_FLAGS "-msse2")
-  endif()
-
-  target_include_directories(
-    metrics_cpp_sse2 PRIVATE ${RF_BASE_DIR}/rapidfuzz
-                             ${RF_BASE_DIR}/rapidfuzz/distance)
-  target_link_libraries(metrics_cpp_sse2 PRIVATE rapidfuzz::rapidfuzz)
-  install(TARGETS metrics_cpp_sse2 DESTINATION rapidfuzz/distance)
 endif()

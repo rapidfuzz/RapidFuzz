@@ -6,7 +6,7 @@ from __future__ import annotations
 import contextlib
 import os
 
-from rapidfuzz._feature_detector import AVX2, SSE2, supports
+from rapidfuzz._feature_detector import X86_64_V3, supports
 
 __all__ = [
     "QRatio",
@@ -25,27 +25,9 @@ __all__ = [
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
 if _impl == "cpp":
     _imported = False
-    if supports(AVX2):
+    if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
-            from rapidfuzz.fuzz_cpp_avx2 import (  # pyright: ignore[reportMissingImports]
-                QRatio,
-                WRatio,
-                partial_ratio,
-                partial_ratio_alignment,
-                partial_token_ratio,
-                partial_token_set_ratio,
-                partial_token_sort_ratio,
-                ratio,
-                token_ratio,
-                token_set_ratio,
-                token_sort_ratio,
-            )
-
-            _imported = True
-
-    if not _imported and supports(SSE2):
-        with contextlib.suppress(ImportError):
-            from rapidfuzz.fuzz_cpp_sse2 import (  # pyright: ignore[reportMissingImports]
+            from rapidfuzz.fuzz_cpp_x86_64_v3 import (  # pyright: ignore[reportMissingImports]
                 QRatio,
                 WRatio,
                 partial_ratio,
@@ -91,27 +73,9 @@ elif _impl == "python":
     )
 else:
     _imported = False
-    if supports(AVX2):
+    if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
-            from rapidfuzz.fuzz_cpp_avx2 import (  # pyright: ignore[reportMissingImports]
-                QRatio,
-                WRatio,
-                partial_ratio,
-                partial_ratio_alignment,
-                partial_token_ratio,
-                partial_token_set_ratio,
-                partial_token_sort_ratio,
-                ratio,
-                token_ratio,
-                token_set_ratio,
-                token_sort_ratio,
-            )
-
-            _imported = True
-
-    if not _imported and supports(SSE2):
-        with contextlib.suppress(ImportError):
-            from rapidfuzz.fuzz_cpp_sse2 import (  # pyright: ignore[reportMissingImports]
+            from rapidfuzz.fuzz_cpp_x86_64_v3 import (  # pyright: ignore[reportMissingImports]
                 QRatio,
                 WRatio,
                 partial_ratio,

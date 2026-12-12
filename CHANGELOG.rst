@@ -1,13 +1,53 @@
 Changelog
 ---------
-[unreleased]
+[3.15.0] -
 ^^^^^^^^^^^^^^^^^^^^^
+Added
+~~~~~
+* add ``utils.default_process_with_marks``, an opt-in processor that preserves Unicode
+  marks used by scripts such as Sinhala, Tamil, and Devanagari (#515)
+* add ``DamerauLevenshtein::editops`` and ``DamerauLevenshtein::opcodes``
+* add ``OSA::editops`` and ``OSA::opcodes``
+
+Fixed
+~~~~~
+* fixed some more edge cases handling differences between python and C++
+* fixed results exactly at ``score_cutoff`` being dropped due to rounding when converting the cutoff between scales
+* match results for partial_ratio_alignment in C++ and python
+* ``partial_ratio`` and ``partial_ratio_alignment`` in the pure Python fallback returned a perfect
+  score for two empty strings even when ``score_cutoff`` was above 100
+* ``default_process`` and ``default_process_with_marks`` in C++ now lowercase U+0130 to two characters
+  and use the final sigma for U+03A3 at the end of a word, like ``str.lower`` in the pure Python fallback
+* ``array`` sequences of type ``f`` and ``d`` are now hashed in the pure Python fallback, like in C++.
+  Previously they never matched a list containing the same floats
+* fix ukkonen band in LCSseq
+* fix out of bounds access in ``CachedLevenshtein::distance`` when ``score_hint``
+  was smaller than the length difference of the two strings
+* ``Editops``/``Opcodes`` apply now throw an IndexError instead of reading/writing out of bounds
+  when manually created operations do not fit the passed strings
+
 Changed
 ~~~~~~~
 * update to unicode 18 for default_process
 * improve performance of partial ratio by using Semi-local LCS (seaweed combing, Tiskin 2008)
   for longer sequences in C++ and always in python. This reduces the runtime from O(N³) to O(N²)
-* match results for partial_ratio_alignment in C++ and python
+* use hirschbergs algorithm for ``Indel.editops`` / ``LCS.editops``,
+  which reduces the memory usage and is significantly faster for long strings that are similar
+* implement simd backend for arm neon
+* implement ukkonen band for unrestricted damerau levenshtein
+* implement ukkonen band for ``OSA``
+* implement ukkonen band for the generic ``Levenshtein`` implementation with arbitrary weights
+* ``Levenshtein`` with weights where a replacement is at least as expensive as an insertion plus a deletion
+  (e.g. ``(1, 2, 3)``) is now calculated using the LCS even when the insertion and deletion weights differ.
+* add Transpositions to Editops and Opcodes
+* use x64-v3 instead of pure avx2 target
+* use simd optimized common prefix/suffix removal
+* use the O(ND) algorithm of Myers for ``Indel`` / ``LCSseq`` and the diagonal transition algorithm of Landau and
+  Vishkin for the uniform ``Levenshtein`` distance (both bidirectional), when ``score_cutoff`` is small compared to
+  the length of long strings. This is significantly faster for long strings that are similar
+* ``Indel`` calculated the LCS using a ``score_cutoff`` that was twice as loose as required,
+  which doubled the width of the calculated band
+
 
 [3.14.7] - 2026-12-01
 ^^^^^^^^^^^^^^^^^^^^^

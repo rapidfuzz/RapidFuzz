@@ -51,28 +51,38 @@ CpuInfo::CpuInfo() : supportedFeatures(0)
     int regs[4];
     cpuid(regs, 0, 0);
 
-    int cpuIdCount = regs[0];
-    if (cpuIdCount < 1) return;
+    int maxLeaf = regs[0];
+    if (maxLeaf < 7) return;
 
+    // leaf 1
     cpuid(regs, 1, 0);
+    const uint32_t ecx1 = (uint32_t)regs[2];
+    const bool sse3 = (ecx1 & (1u << 0)) != 0;
+    const bool ssse3 = (ecx1 & (1u << 9)) != 0;
+    const bool fma = (ecx1 & (1u << 12)) != 0;
+    const bool sse4_1 = (ecx1 & (1u << 19)) != 0;
+    const bool sse4_2 = (ecx1 & (1u << 20)) != 0;
+    const bool movbe = (ecx1 & (1u << 22)) != 0;
+    const bool popcnt = (ecx1 & (1u << 23)) != 0;
+    const bool f16c = (ecx1 & (1u << 29)) != 0;
 
-    if ((regs[3] & ((int)1 << 26))) supportedFeatures |= CPU_FEATURE_SSE2;
+    // leaf 7: AVX2 / BMI1 / BMI2
+    cpuid(regs, 7, 0);
+    const uint32_t ebx7 = (uint32_t)regs[1];
+    const bool bmi1 = (ebx7 & (1u << 3)) != 0;
+    const bool avx2 = (ebx7 & (1u << 5)) != 0;
+    const bool bmi2 = (ebx7 & (1u << 8)) != 0;
 
-    if ((regs[2] & ((int)1 << 0))) supportedFeatures |= CPU_FEATURE_SSE3;
-
-    if ((regs[2] & ((int)1 << 9))) supportedFeatures |= CPU_FEATURE_SSSE3;
-
-    if ((regs[2] & ((int)1 << 19))) supportedFeatures |= CPU_FEATURE_SSE4_1;
-
-    if ((regs[2] & ((int)1 << 20))) supportedFeatures |= CPU_FEATURE_SSE4_2;
-
-    if (detect_OS_AVX()) {
-        if ((regs[2] & ((int)1 << 28))) supportedFeatures |= CPU_FEATURE_AVX;
-
-        if (cpuIdCount >= 7) {
-            cpuid(regs, 0x00000007, 0);
-
-            if ((regs[1] & ((int)1 << 5))) supportedFeatures |= CPU_FEATURE_AVX2;
-        }
+    // extended leaf 0x80000001: LZCNT (ABM)
+    bool lzcnt = false;
+    cpuid(regs, (int)0x80000000, 0);
+    if ((uint32_t)regs[0] >= 0x80000001u) {
+        cpuid(regs, (int)0x80000001, 0);
+        lzcnt = (regs[2] & (1 << 5)) != 0;
     }
+
+    // AVX state has to be enabled by the OS as well (also checks the AVX bit)
+    if (detect_OS_AVX() && sse3 && ssse3 && sse4_1 && sse4_2 && popcnt && fma && movbe && f16c &&
+        avx2 && bmi1 && bmi2 && lzcnt)
+        supportedFeatures |= CPU_FEATURE_X86_64_V3;
 }

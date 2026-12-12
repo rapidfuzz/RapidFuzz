@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-from rapidfuzz._feature_detector import AVX2, supports
+from rapidfuzz._feature_detector import X86_64_V3, supports
 from rapidfuzz.distance import metrics_cpp, metrics_py
 from tests.common import GenericScorer, Scorer, is_none
 
 cpp_scorer_modules = [metrics_cpp]
 try:
-    if supports(AVX2):
-        from rapidfuzz.distance import metrics_cpp_avx2
+    if supports(X86_64_V3):
+        from rapidfuzz.distance import metrics_cpp_x86_64_v3
 
-        cpp_scorer_modules.append(metrics_cpp_avx2)
+        cpp_scorer_modules.append(metrics_cpp_x86_64_v3)
 except Exception:
     pass
 

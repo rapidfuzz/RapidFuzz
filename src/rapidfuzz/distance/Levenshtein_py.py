@@ -2,9 +2,11 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
-from rapidfuzz._common_py import common_affix, conv_sequences
+import math
+
+from rapidfuzz._common_py import common_affix, conv_sequences, validate_score_cutoff
 from rapidfuzz._utils import is_none, setupPandas
-from rapidfuzz.distance import Indel_py as Indel
+from rapidfuzz.distance import LCSseq_py as LCSseq
 from rapidfuzz.distance._initialize_py import Editop, Editops
 
 
@@ -23,20 +25,59 @@ def _levenshtein_maximum(s1, s2, weights):
     return max_dist
 
 
-def _uniform_generic(s1, s2, weights):
+def _uniform_generic(s1, s2, weights, score_cutoff=None):
+    """
+    Wagner-Fischer restricted to the diagonals (i - j) that can still lead to a
+    distance <= score_cutoff. Reaching diagonal +t requires >= t deletions and
+    t - (len1 - len2) insertions, diagonal -t requires >= t insertions and
+    t + (len1 - len2) deletions, which bounds the band depending on score_cutoff.
+    """
     len1 = len(s1)
+    len2 = len(s2)
     insert, delete, replace = weights
-    cache = [i * delete for i in range(len1 + 1)]
 
-    for ch2 in s2:
-        temp = cache[0]
-        cache[0] += insert
-        for i in range(len1):
-            x = temp
-            if s1[i] != ch2:
-                x = min(cache[i] + delete, cache[i + 1] + insert, temp + replace)
-            temp = cache[i + 1]
-            cache[i + 1] = x
+    maximum = _levenshtein_maximum(s1, s2, weights)
+    max_dist = maximum if score_cutoff is None else min(score_cutoff, maximum)
+
+    diff = len1 - len2
+    min_dist = diff * delete if diff >= 0 else -diff * insert
+    if min_dist > max_dist:
+        return max_dist + 1
+
+    band_up = len1
+    band_down = len2
+    if insert + delete != 0:
+        band_up = min(band_up, (max_dist + diff * insert) // (insert + delete))
+        band_down = min(band_down, (max_dist - diff * delete) // (insert + delete))
+
+    inf = maximum + 1
+    cache = [inf] * (len1 + 1)
+    for i in range(min(len1, band_up) + 1):
+        cache[i] = i * delete
+
+    for row, ch2 in enumerate(s2, 1):
+        lo = max(0, row - band_down)
+        hi = min(len1, row + band_up)
+
+        if lo == 0:
+            diag = cache[0]
+            cache[0] += insert
+            left = cache[0]
+            start = 1
+        else:
+            diag = cache[lo - 1]
+            left = inf
+            start = lo
+
+        for i in range(start, hi + 1):
+            up = cache[i]
+            if s1[i - 1] == ch2:
+                cur = diag
+            else:
+                cur = min(left + delete, up + insert, diag + replace)
+            diag = up
+            cache[i] = cur
+            left = cur
 
     return cache[-1]
 
@@ -141,6 +182,7 @@ def distance(
     >>> Levenshtein.distance("lewenstein", "levenshtein", weights=(1,1,2))
     3
     """
+    validate_score_cutoff(score_cutoff, 0, math.inf)
     _ = score_hint
     if processor is not None:
         s1 = processor(s1)
@@ -149,10 +191,13 @@ def distance(
     s1, s2 = conv_sequences(s1, s2)
     if weights is None or weights == (1, 1, 1):
         dist = _uniform_distance(s1, s2)
-    elif weights == (1, 1, 2):
-        dist = Indel.distance(s1, s2)
+    elif weights[2] >= weights[0] + weights[1]:
+        # substitutions are never optimal, so only the LCS matters
+        insert, delete, _ = weights
+        lcs = LCSseq.similarity(s1, s2)
+        dist = delete * (len(s1) - lcs) + insert * (len(s2) - lcs)
     else:
-        dist = _uniform_generic(s1, s2, weights)
+        dist = _uniform_generic(s1, s2, weights, score_cutoff)
 
     return dist if (score_cutoff is None or dist <= score_cutoff) else score_cutoff + 1
 
@@ -205,6 +250,7 @@ def similarity(
     ValueError
         If unsupported weights are provided a ValueError is thrown
     """
+    validate_score_cutoff(score_cutoff, 0, math.inf)
     _ = score_hint
     if processor is not None:
         s1 = processor(s1)
@@ -269,6 +315,8 @@ def normalized_distance(
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 1.0
+
+    validate_score_cutoff(score_cutoff, 1.0, 0.0)
 
     if processor is not None:
         s1 = processor(s1)
@@ -358,6 +406,8 @@ def normalized_similarity(
     if is_none(s1) or is_none(s2):
         return 0.0
 
+    validate_score_cutoff(score_cutoff, 0.0, 1.0)
+
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -437,16 +487,6 @@ def editops(
     -------
     editops : Editops
         edit operations required to turn s1 into s2
-
-    Notes
-    -----
-    The alignment is calculated using an algorithm of Heikki Hyyrö, which is
-    described [8]_. It has a time complexity and memory usage of ``O([N/64] * M)``.
-
-    References
-    ----------
-    .. [8] Hyyrö, Heikki. "A Note on Bit-Parallel Alignment Computation."
-           Stringology (2004).
 
     Examples
     --------
@@ -540,16 +580,6 @@ def opcodes(
     -------
     opcodes : Opcodes
         edit operations required to turn s1 into s2
-
-    Notes
-    -----
-    The alignment is calculated using an algorithm of Heikki Hyyrö, which is
-    described [9]_. It has a time complexity and memory usage of ``O([N/64] * M)``.
-
-    References
-    ----------
-    .. [9] Hyyrö, Heikki. "A Note on Bit-Parallel Alignment Computation."
-           Stringology (2004).
 
     Examples
     --------

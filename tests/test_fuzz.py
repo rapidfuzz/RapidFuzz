@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import random
 import sys
 from array import array
+from math import nextafter
 
 import pytest
 
 from rapidfuzz import fuzz_cpp, fuzz_py, utils_cpp, utils_py
 from rapidfuzz.distance import ScoreAlignment
 
-from .common import symmetric_scorer_tester
+from .common import requires_double_precision, symmetric_scorer_tester
 
 
 class fuzz:
@@ -113,6 +115,39 @@ def test_no_processor():
     assert fuzz.ratio("new york mets", "new YORK mets") != 100
 
 
+SCORERS = [
+    "ratio",
+    "partial_ratio",
+    "token_sort_ratio",
+    "token_set_ratio",
+    "partial_token_sort_ratio",
+    "partial_token_set_ratio",
+    "token_ratio",
+    "partial_token_ratio",
+    "WRatio",
+    "QRatio",
+]
+
+
+@requires_double_precision
+@pytest.mark.parametrize("module", [fuzz_cpp, fuzz_py])
+@pytest.mark.parametrize("scorer", SCORERS)
+def test_scorer_at_exact_score_cutoff(module, scorer):
+    func = getattr(module, scorer)
+    rng = random.Random(42)
+    pairs = [("voice", "voices!"), ("cat", "category")]
+    for _ in range(300):
+        s1 = "".join(rng.choice("abc ") for _ in range(rng.randint(1, 14)))
+        s2 = "".join(rng.choice("abc ") for _ in range(rng.randint(1, 30)))
+        pairs.append((s1, s2))
+
+    for s1, s2 in pairs:
+        score = func(s1, s2)
+        if 0 < score < 100:
+            assert func(s1, s2, score_cutoff=score) == score
+            assert func(s1, s2, score_cutoff=nextafter(score, 100)) == 0
+
+
 def test_partial_ratio():
     assert fuzz.partial_ratio("new york mets", "the wonderful new york mets") == 100
 
@@ -135,6 +170,14 @@ def test_token_hashes_are_not_rehashed():
 
 def test_token_float_array():
     assert fuzz.token_sort_ratio(array("d", [1.5, 32, 2.5]), array("d", [2.5, 32, 1.5])) == 100
+
+
+@pytest.mark.parametrize("typecode", ["f", "d"])
+def test_float_array_is_hashed(typecode):
+    # float arrays are hashed like list elements, so both must compare equal
+    values = [1.5, 2.5, 3.5]
+    assert fuzz.ratio(array(typecode, values), values) == 100
+    assert fuzz.ratio(array(typecode, values), array(typecode, [1.5, 2.5, 4.5])) == pytest.approx(200 / 3)
 
 
 def test_token_sort_ratio():
@@ -214,6 +257,15 @@ def test_issue138():
     str1 = "a" * 65
     str2 = "a" + chr(256) + "a" * 63
     assert pytest.approx(fuzz.partial_ratio(str1, str2)) == 99.22481
+
+
+@pytest.mark.parametrize("impl", [fuzz_cpp, fuzz_py])
+def test_partial_ratio_at_exact_score_cutoff(impl):
+    left, right = "aaaaba", "aab aaa bab"
+    alignment = impl.partial_ratio_alignment(left, right)
+    assert 0 < alignment.score < 100
+    assert impl.partial_ratio_alignment(left, right, score_cutoff=alignment.score) == alignment
+    assert impl.partial_ratio(left, right, score_cutoff=alignment.score) == alignment.score
 
 
 @pytest.mark.parametrize(
@@ -301,6 +353,16 @@ def test_score_cutoff_above_100(impl, scorer_name):
     assert scorer("abcd", "abcd") == 100.0
     assert scorer("abcd", "abcd", score_cutoff=100) == 100.0
     assert scorer("abcd", "abcd", score_cutoff=100.1) == 0.0
+    # two empty strings take an early exit, which must respect the cutoff as well
+    assert scorer("", "", score_cutoff=100.1) == 0.0
+
+
+def test_partial_ratio_alignment_score_cutoff_above_100():
+    """
+    a score_cutoff above 100 can never be reached, not even by two empty strings
+    """
+    assert fuzz.partial_ratio_alignment("abcd", "abcd", score_cutoff=100.1) is None
+    assert fuzz.partial_ratio_alignment("", "", score_cutoff=100.1) is None
 
 
 def test_issue231():

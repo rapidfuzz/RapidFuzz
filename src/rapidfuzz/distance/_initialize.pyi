@@ -5,7 +5,10 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-_AnyOpList = list[Editop | tuple[str, int, int]] | list[Opcode | tuple[str, int, int, int, int]]
+_AnyOpList = (
+    list[Editop | tuple[str, int, int] | tuple[str, int, int, int, int]]
+    | list[Opcode | tuple[str, int, int, int, int]]
+)
 
 class MatchingBlock:
     a: int
@@ -23,8 +26,18 @@ class Editop:
     tag: str
     src_pos: int
     dest_pos: int
+    # only used by 'transpose', 0 for all other tags
+    src_pos2: int
+    dest_pos2: int
 
-    def __init__(self, tag: str, src_pos: int, dest_pos: int): ...
+    def __init__(
+        self,
+        tag: str,
+        src_pos: int,
+        dest_pos: int,
+        src_pos2: int | None = None,
+        dest_pos2: int | None = None,
+    ): ...
     def __len__(self) -> int: ...
     def __eq__(self, other: object) -> bool: ...
     def __getitem__(self, i: int) -> int | str: ...

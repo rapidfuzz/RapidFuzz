@@ -9,9 +9,10 @@
 
 #define PYTHON_VERSION(major, minor, micro) ((major << 24) | (minor << 16) | (micro << 8))
 
+/* the multi string scorers are used on x86-64, and on AArch64 with NEON (set by rapidfuzz-cpp) */
 #if defined(__amd64__) || defined(__amd64) || defined(__x86_64__) || defined(__x86_64) || defined(_M_X64) || \
-    defined(_M_AMD64)
-#define RAPIDFUZZ_X64
+    defined(_M_AMD64) || defined(RAPIDFUZZ_NEON)
+#define RAPIDFUZZ_MULTI_SCORERS
 #endif
 
 namespace rf = rapidfuzz;

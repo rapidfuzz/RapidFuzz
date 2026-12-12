@@ -2,9 +2,21 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
-from rapidfuzz._common_py import conv_sequences
+from sys import float_info
+
+from rapidfuzz._common_py import (
+    conv_sequences,
+    cutoff_dist_to_sim,
+    cutoff_norm_sim_to_norm_dist,
+    validate_score_cutoff,
+)
 from rapidfuzz._utils import is_none, setupPandas
 from rapidfuzz.distance import Jaro_py as Jaro
+
+
+def _cutoff_jaro_winkler_to_jaro(score_cutoff, prefix_sim):
+    jaro_cutoff = (prefix_sim - score_cutoff) / (prefix_sim - 1.0)
+    return jaro_cutoff - 3.0 * float_info.epsilon / (1.0 - prefix_sim)
 
 
 def similarity(
@@ -49,6 +61,8 @@ def similarity(
     if is_none(s1) or is_none(s2):
         return 0.0
 
+    validate_score_cutoff(score_cutoff, 0.0, 1.0)
+
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -79,7 +93,7 @@ def similarity(
         if prefix_sim >= 1.0:
             jaro_score_cutoff = 0.7
         else:
-            jaro_score_cutoff = max(0.7, (prefix_sim - jaro_score_cutoff) / (prefix_sim - 1.0))
+            jaro_score_cutoff = max(0.7, _cutoff_jaro_winkler_to_jaro(jaro_score_cutoff, prefix_sim))
 
     Sim = Jaro.similarity(s1, s2, score_cutoff=jaro_score_cutoff)
     if Sim > 0.7:
@@ -127,7 +141,12 @@ def normalized_similarity(
     ValueError
         If prefix_weight is invalid
     """
-    cutoff_distance = None if score_cutoff is None else min(1.0, 1.0 - score_cutoff + 0.00001)
+    setupPandas()
+    if is_none(s1) or is_none(s2):
+        return 0.0
+
+    validate_score_cutoff(score_cutoff, 0.0, 1.0)
+    cutoff_distance = None if score_cutoff is None else cutoff_norm_sim_to_norm_dist(score_cutoff)
     norm_dist = normalized_distance(
         s1, s2, prefix_weight=prefix_weight, processor=processor, score_cutoff=cutoff_distance
     )
@@ -177,11 +196,13 @@ def distance(
     if is_none(s1) or is_none(s2):
         return 1.0
 
+    validate_score_cutoff(score_cutoff, 1.0, 0.0)
+
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
 
-    cutoff_similarity = None if (score_cutoff is None or score_cutoff > 1.0) else max(0.0, 1.0 - score_cutoff - 0.00001)
+    cutoff_similarity = None if score_cutoff is None else cutoff_dist_to_sim(1.0, score_cutoff)
     sim = similarity(s1, s2, prefix_weight=prefix_weight, score_cutoff=cutoff_similarity)
     dist = 1.0 - sim
     return dist if (score_cutoff is None or dist <= score_cutoff) else 1.0
@@ -225,6 +246,11 @@ def normalized_distance(
     ValueError
         If prefix_weight is invalid
     """
+    setupPandas()
+    if is_none(s1) or is_none(s2):
+        return 1.0
+
+    validate_score_cutoff(score_cutoff, 1.0, 0.0)
     norm_dist = distance(
         s1,
         s2,

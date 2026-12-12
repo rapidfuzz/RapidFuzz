@@ -12,15 +12,26 @@ static inline size_t levenshtein_distance_func(const RF_String& str1, const RF_S
     });
 }
 
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+/* weights supported by rf::experimental::MultiLevenshtein */
+static inline bool LevenshteinMultiWeightSupport(const rf::LevenshteinWeightTable& weights)
+{
+    bool uniform = weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
+    bool no_replace = weights.replace_cost >= weights.insert_cost + weights.delete_cost;
+    return uniform || no_replace;
+}
+#endif
+
 static inline bool LevenshteinDistanceInit(RF_ScorerFunc* self, const RF_Kwargs* kwargs, int64_t str_count,
                                            const RF_String* str)
 {
     rf::LevenshteinWeightTable weights = *static_cast<rf::LevenshteinWeightTable*>(kwargs->context);
 
-#ifdef RAPIDFUZZ_X64
-    if (weights.insert_cost == 1 && weights.delete_cost == 1 && weights.replace_cost == 1) {
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    if (LevenshteinMultiWeightSupport(weights)) {
         if (str_count != 1)
-            return multi_distance_init<rf::experimental::MultiLevenshtein, size_t>(self, str_count, str);
+            return multi_distance_init<rf::experimental::MultiLevenshtein, size_t>(self, str_count, str,
+                                                                                   weights);
     }
 #endif
 
@@ -43,8 +54,8 @@ static inline bool LevenshteinMultiStringSupport(const RF_Kwargs* kwargs)
     [[maybe_unused]] rf::LevenshteinWeightTable weights =
         *static_cast<rf::LevenshteinWeightTable*>(kwargs->context);
 
-#ifdef RAPIDFUZZ_X64
-    if (weights.insert_cost == 1 && weights.delete_cost == 1 && weights.replace_cost == 1) return true;
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    if (LevenshteinMultiWeightSupport(weights)) return true;
 #endif
     return false;
 }
@@ -64,11 +75,11 @@ static inline bool LevenshteinNormalizedDistanceInit(RF_ScorerFunc* self, const 
 {
     rf::LevenshteinWeightTable weights = *static_cast<rf::LevenshteinWeightTable*>(kwargs->context);
 
-#ifdef RAPIDFUZZ_X64
-    if (weights.insert_cost == 1 && weights.delete_cost == 1 && weights.replace_cost == 1) {
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    if (LevenshteinMultiWeightSupport(weights)) {
         if (str_count != 1)
             return multi_normalized_distance_init<rf::experimental::MultiLevenshtein, double>(self, str_count,
-                                                                                              str);
+                                                                                              str, weights);
     }
 #endif
 
@@ -102,10 +113,11 @@ static inline bool LevenshteinSimilarityInit(RF_ScorerFunc* self, const RF_Kwarg
 {
     rf::LevenshteinWeightTable weights = *static_cast<rf::LevenshteinWeightTable*>(kwargs->context);
 
-#ifdef RAPIDFUZZ_X64
-    if (weights.insert_cost == 1 && weights.delete_cost == 1 && weights.replace_cost == 1) {
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    if (LevenshteinMultiWeightSupport(weights)) {
         if (str_count != 1)
-            return multi_similarity_init<rf::experimental::MultiLevenshtein, size_t>(self, str_count, str);
+            return multi_similarity_init<rf::experimental::MultiLevenshtein, size_t>(self, str_count, str,
+                                                                                     weights);
     }
 #endif
 
@@ -140,11 +152,11 @@ static inline bool LevenshteinNormalizedSimilarityInit(RF_ScorerFunc* self, cons
 {
     rf::LevenshteinWeightTable weights = *static_cast<rf::LevenshteinWeightTable*>(kwargs->context);
 
-#ifdef RAPIDFUZZ_X64
-    if (weights.insert_cost == 1 && weights.delete_cost == 1 && weights.replace_cost == 1) {
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    if (LevenshteinMultiWeightSupport(weights)) {
         if (str_count != 1)
             return multi_normalized_similarity_init<rf::experimental::MultiLevenshtein, double>(
-                self, str_count, str);
+                self, str_count, str, weights);
     }
 #endif
 
@@ -169,7 +181,7 @@ static inline size_t damerau_levenshtein_distance_func(const RF_String& str1, co
                                                        size_t score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
-        return rf::experimental::damerau_levenshtein_distance(s1, s2, score_cutoff);
+        return rf::damerau_levenshtein_distance(s1, s2, score_cutoff);
     });
 }
 
@@ -187,20 +199,20 @@ static inline RF_UncachedScorerFunc UncachedDamerauLevenshteinDistanceFuncInit()
 static inline bool DamerauLevenshteinDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                   const RF_String* str)
 {
-    return distance_init<rf::experimental::CachedDamerauLevenshtein, size_t>(self, str_count, str);
+    return distance_init<rf::CachedDamerauLevenshtein, size_t>(self, str_count, str);
 }
 
 static inline double damerau_levenshtein_normalized_distance_func(const RF_String& str1,
                                                                   const RF_String& str2, double score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
-        return rf::experimental::damerau_levenshtein_normalized_distance(s1, s2, score_cutoff);
+        return rf::damerau_levenshtein_normalized_distance(s1, s2, score_cutoff);
     });
 }
 static inline bool DamerauLevenshteinNormalizedDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*,
                                                             int64_t str_count, const RF_String* str)
 {
-    return normalized_distance_init<rf::experimental::CachedDamerauLevenshtein, double>(self, str_count, str);
+    return normalized_distance_init<rf::CachedDamerauLevenshtein, double>(self, str_count, str);
 }
 static inline RF_UncachedScorerFunc UncachedDamerauLevenshteinNormalizedDistanceFuncInit()
 {
@@ -217,14 +229,14 @@ static inline size_t damerau_levenshtein_similarity_func(const RF_String& str1, 
                                                          size_t score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
-        return rf::experimental::damerau_levenshtein_similarity(s1, s2, score_cutoff);
+        return rf::damerau_levenshtein_similarity(s1, s2, score_cutoff);
     });
 }
 
 static inline bool DamerauLevenshteinSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                     const RF_String* str)
 {
-    return similarity_init<rf::experimental::CachedDamerauLevenshtein, size_t>(self, str_count, str);
+    return similarity_init<rf::CachedDamerauLevenshtein, size_t>(self, str_count, str);
 }
 
 static inline RF_UncachedScorerFunc UncachedDamerauLevenshteinSimilarityFuncInit()
@@ -243,14 +255,13 @@ static inline double damerau_levenshtein_normalized_similarity_func(const RF_Str
                                                                     double score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
-        return rf::experimental::damerau_levenshtein_normalized_similarity(s1, s2, score_cutoff);
+        return rf::damerau_levenshtein_normalized_similarity(s1, s2, score_cutoff);
     });
 }
 static inline bool DamerauLevenshteinNormalizedSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*,
                                                               int64_t str_count, const RF_String* str)
 {
-    return normalized_similarity_init<rf::experimental::CachedDamerauLevenshtein, double>(self, str_count,
-                                                                                          str);
+    return normalized_similarity_init<rf::CachedDamerauLevenshtein, double>(self, str_count, str);
 }
 
 static inline RF_UncachedScorerFunc UncachedDamerauLevenshteinNormalizedSimilarityFuncInit()
@@ -383,7 +394,7 @@ static inline size_t indel_distance_func(const RF_String& str1, const RF_String&
 static inline bool IndelDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                      const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_distance_init<rf::experimental::MultiIndel, size_t>(self, str_count, str);
 #endif
@@ -392,7 +403,7 @@ static inline bool IndelDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int6
 }
 static inline bool IndelMultiStringSupport(const RF_Kwargs*)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     return true;
 #else
     return false;
@@ -420,7 +431,7 @@ static inline double indel_normalized_distance_func(const RF_String& str1, const
 static inline bool IndelNormalizedDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_normalized_distance_init<rf::experimental::MultiIndel, double>(self, str_count, str);
 #endif
@@ -448,7 +459,7 @@ static inline size_t indel_similarity_func(const RF_String& str1, const RF_Strin
 static inline bool IndelSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                        const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_similarity_init<rf::experimental::MultiIndel, size_t>(self, str_count, str);
 #endif
@@ -477,7 +488,7 @@ static inline double indel_normalized_similarity_func(const RF_String& str1, con
 static inline bool IndelNormalizedSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                  const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_normalized_similarity_init<rf::experimental::MultiIndel, double>(self, str_count, str);
 #endif
@@ -506,7 +517,7 @@ static inline size_t lcs_seq_distance_func(const RF_String& str1, const RF_Strin
 static inline bool LCSseqDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                       const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_distance_init<rf::experimental::MultiLCSseq, size_t>(self, str_count, str);
 #endif
@@ -515,7 +526,7 @@ static inline bool LCSseqDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int
 }
 static inline bool LCSseqMultiStringSupport(const RF_Kwargs*)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     return true;
 #else
     return false;
@@ -543,7 +554,7 @@ static inline double lcs_seq_normalized_distance_func(const RF_String& str1, con
 static inline bool LCSseqNormalizedDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                 const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_normalized_distance_init<rf::experimental::MultiLCSseq, double>(self, str_count, str);
 #endif
@@ -572,7 +583,7 @@ static inline size_t lcs_seq_similarity_func(const RF_String& str1, const RF_Str
 static inline bool LCSseqSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                         const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_similarity_init<rf::experimental::MultiLCSseq, size_t>(self, str_count, str);
 #endif
@@ -601,7 +612,7 @@ static inline double lcs_seq_normalized_similarity_func(const RF_String& str1, c
 static inline bool LCSseqNormalizedSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                   const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_normalized_similarity_init<rf::experimental::MultiLCSseq, double>(self, str_count, str);
 #endif
@@ -635,6 +646,13 @@ static inline rf::Editops levenshtein_editops_func(const RF_String& str1, const 
     });
 }
 
+static inline rf::Editops damerau_levenshtein_editops_func(const RF_String& str1, const RF_String& str2)
+{
+    return visitor(str1, str2, [](auto s1, auto s2) {
+        return rf::damerau_levenshtein_editops(s1, s2);
+    });
+}
+
 static inline rf::Editops indel_editops_func(const RF_String& str1, const RF_String& str2)
 {
     return visitor(str1, str2, [](auto s1, auto s2) {
@@ -650,6 +668,13 @@ static inline rf::Editops lcs_seq_editops_func(const RF_String& str1, const RF_S
 }
 
 /* OSA */
+static inline rf::Editops osa_editops_func(const RF_String& str1, const RF_String& str2, size_t score_hint)
+{
+    return visitor(str1, str2, [&](auto s1, auto s2) {
+        return rf::osa_editops(s1, s2, score_hint);
+    });
+}
+
 static inline size_t osa_distance_func(const RF_String& str1, const RF_String& str2, size_t score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
@@ -660,7 +685,7 @@ static inline size_t osa_distance_func(const RF_String& str1, const RF_String& s
 static inline bool OSADistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                    const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1) return multi_distance_init<rf::experimental::MultiOSA, size_t>(self, str_count, str);
 #endif
 
@@ -680,7 +705,7 @@ static inline RF_UncachedScorerFunc UncachedOSADistanceFuncInit()
 
 static inline bool OSAMultiStringSupport(const RF_Kwargs*)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     return true;
 #else
     return false;
@@ -697,7 +722,7 @@ static inline double osa_normalized_distance_func(const RF_String& str1, const R
 static inline bool OSANormalizedDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                              const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_normalized_distance_init<rf::experimental::MultiOSA, double>(self, str_count, str);
 #endif
@@ -726,7 +751,7 @@ static inline size_t osa_similarity_func(const RF_String& str1, const RF_String&
 static inline bool OSASimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                      const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_similarity_init<rf::experimental::MultiOSA, size_t>(self, str_count, str);
 #endif
@@ -755,7 +780,7 @@ static inline double osa_normalized_similarity_func(const RF_String& str1, const
 static inline bool OSANormalizedSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_normalized_similarity_init<rf::experimental::MultiOSA, double>(self, str_count, str);
 #endif
@@ -784,7 +809,7 @@ static inline double jaro_distance_func(const RF_String& str1, const RF_String& 
 static inline bool JaroDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                     const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1) return multi_distance_init<rf::experimental::MultiJaro, double>(self, str_count, str);
 #endif
 
@@ -812,7 +837,7 @@ static inline double jaro_normalized_distance_func(const RF_String& str1, const 
 static inline bool JaroNormalizedDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                               const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_normalized_distance_init<rf::experimental::MultiJaro, double>(self, str_count, str);
 #endif
@@ -840,7 +865,7 @@ static inline double jaro_similarity_func(const RF_String& str1, const RF_String
 static inline bool JaroSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                       const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_similarity_init<rf::experimental::MultiJaro, double>(self, str_count, str);
 #endif
@@ -869,7 +894,7 @@ static inline double jaro_normalized_similarity_func(const RF_String& str1, cons
 static inline bool JaroNormalizedSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                 const RF_String* str)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_normalized_similarity_init<rf::experimental::MultiJaro, double>(self, str_count, str);
 #endif
@@ -890,7 +915,7 @@ static inline RF_UncachedScorerFunc UncachedJaroNormalizedSimilarityFuncInit()
 
 static inline bool JaroMultiStringSupport(const RF_Kwargs*)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     return true;
 #else
     return false;
@@ -910,7 +935,7 @@ static inline bool JaroWinklerDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*
 {
     double prefix_weight = *static_cast<double*>(kwargs->context);
 
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_distance_init<rf::experimental::MultiJaroWinkler, double>(self, str_count, str,
                                                                                prefix_weight);
@@ -943,7 +968,7 @@ static inline bool JaroWinklerNormalizedDistanceInit(RF_ScorerFunc* self, const 
 {
     double prefix_weight = *static_cast<double*>(kwargs->context);
 
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_normalized_distance_init<rf::experimental::MultiJaroWinkler, double>(self, str_count,
                                                                                           str, prefix_weight);
@@ -976,7 +1001,7 @@ static inline bool JaroWinklerSimilarityInit(RF_ScorerFunc* self, const RF_Kwarg
 {
     double prefix_weight = *static_cast<double*>(kwargs->context);
 
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_similarity_init<rf::experimental::MultiJaroWinkler, double>(self, str_count, str,
                                                                                  prefix_weight);
@@ -1009,7 +1034,7 @@ static inline bool JaroWinklerNormalizedSimilarityInit(RF_ScorerFunc* self, cons
 {
     double prefix_weight = *static_cast<double*>(kwargs->context);
 
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     if (str_count != 1)
         return multi_normalized_similarity_init<rf::experimental::MultiJaroWinkler, double>(
             self, str_count, str, prefix_weight);
@@ -1032,7 +1057,7 @@ static inline RF_UncachedScorerFunc UncachedJaroWinklerNormalizedSimilarityFuncI
 
 static inline bool JaroWinklerMultiStringSupport(const RF_Kwargs*)
 {
-#ifdef RAPIDFUZZ_X64
+#ifdef RAPIDFUZZ_MULTI_SCORERS
     return true;
 #else
     return false;

@@ -98,6 +98,8 @@ cdef extern from "metrics.hpp":
     RF_UncachedScorerFunc UncachedDamerauLevenshteinSimilarityFuncInit(          ) nogil
     RF_UncachedScorerFunc UncachedDamerauLevenshteinNormalizedSimilarityFuncInit() nogil
 
+    RfEditops damerau_levenshtein_editops_func(const RF_String&, const RF_String&) except + nogil
+
     # LCS
     double lcs_seq_normalized_distance_func(  const RF_String&, const RF_String&, double) except + nogil
     size_t lcs_seq_distance_func(            const RF_String&, const RF_String&, size_t) except + nogil
@@ -169,6 +171,8 @@ cdef extern from "metrics.hpp":
     RF_UncachedScorerFunc UncachedOSANormalizedSimilarityFuncInit() nogil
 
     bool OSAMultiStringSupport(const RF_Kwargs*) nogil
+
+    RfEditops osa_editops_func(const RF_String&, const RF_String&, size_t) except + nogil
 
     # Jaro
     double jaro_normalized_distance_func(  const RF_String&, const RF_String&, double) except + nogil
@@ -430,6 +434,24 @@ def damerau_levenshtein_normalized_similarity(s1, s2, *, processor=None, score_c
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return damerau_levenshtein_normalized_similarity_func(s1_proc.string, s2_proc.string, c_score_cutoff)
 
+def damerau_levenshtein_editops(s1, s2, *, processor=None):
+    cdef RF_StringWrapper s1_proc, s2_proc
+    cdef Editops ops = Editops.__new__(Editops)
+
+    preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
+    ops.editops = damerau_levenshtein_editops_func(s1_proc.string, s2_proc.string)
+    return ops
+
+
+def damerau_levenshtein_opcodes(s1, s2, *, processor=None):
+    cdef RF_StringWrapper s1_proc, s2_proc
+    cdef Editops ops = Editops.__new__(Editops)
+
+    preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
+    ops.editops = damerau_levenshtein_editops_func(s1_proc.string, s2_proc.string)
+    return ops.as_opcodes()
+
+
 cdef bool GetScorerFlagsDamerauLevenshteinDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
     scorer_flags.optimal_score.sizet = 0
@@ -465,6 +487,8 @@ SetScorerAttrs(damerau_levenshtein_similarity, metrics_py.damerau_levenshtein_si
 
 cdef RF_Scorer DamerauLevenshteinNormalizedSimilarityContext = CreateScorerContext(NoKwargsInit, GetScorerFlagsDamerauLevenshteinNormalizedSimilarity, DamerauLevenshteinNormalizedSimilarityInit, UncachedDamerauLevenshteinNormalizedSimilarityFuncInit())
 SetScorerAttrs(damerau_levenshtein_normalized_similarity, metrics_py.damerau_levenshtein_normalized_similarity, &DamerauLevenshteinNormalizedSimilarityContext)
+SetFuncAttrs(damerau_levenshtein_editops, metrics_py.damerau_levenshtein_editops)
+SetFuncAttrs(damerau_levenshtein_opcodes, metrics_py.damerau_levenshtein_opcodes)
 
 
 def lcs_seq_distance(s1, s2, *, processor=None, score_cutoff=None):
@@ -818,6 +842,25 @@ def osa_normalized_similarity(s1, s2, *, processor=None, score_cutoff=None):
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return osa_normalized_similarity_func(s1_proc.string, s2_proc.string, c_score_cutoff)
 
+def osa_editops(s1, s2, *, processor=None, score_hint=None):
+    cdef RF_StringWrapper s1_proc, s2_proc
+    cdef Editops ops = Editops.__new__(Editops)
+    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0)
+
+    preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
+    ops.editops = osa_editops_func(s1_proc.string, s2_proc.string, c_score_hint)
+    return ops
+
+
+def osa_opcodes(s1, s2, *, processor=None, score_hint=None):
+    cdef RF_StringWrapper s1_proc, s2_proc
+    cdef Editops ops = Editops.__new__(Editops)
+    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0)
+
+    preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
+    ops.editops = osa_editops_func(s1_proc.string, s2_proc.string, c_score_hint)
+    return ops.as_opcodes()
+
 
 cdef bool GetScorerFlagsOSADistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
@@ -866,6 +909,8 @@ SetScorerAttrs(osa_similarity, metrics_py.osa_similarity, &OSASimilarityContext)
 
 cdef RF_Scorer OSANormalizedSimilarityContext = CreateScorerContext(NoKwargsInit, GetScorerFlagsOSANormalizedSimilarity, OSANormalizedSimilarityInit, UncachedOSANormalizedSimilarityFuncInit())
 SetScorerAttrs(osa_normalized_similarity, metrics_py.osa_normalized_similarity, &OSANormalizedSimilarityContext)
+SetFuncAttrs(osa_editops, metrics_py.osa_editops)
+SetFuncAttrs(osa_opcodes, metrics_py.osa_opcodes)
 
 ###############################################
 # Jaro

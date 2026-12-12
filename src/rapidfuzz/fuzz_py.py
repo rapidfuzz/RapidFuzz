@@ -4,10 +4,15 @@ from __future__ import annotations
 
 from array import array
 from enum import Enum, auto
-from math import ceil
 from sys import maxunicode
 
-from rapidfuzz._common_py import conv_sequences
+from rapidfuzz._common_py import (
+    conv_sequences,
+    cutoff_norm_dist_to_dist,
+    cutoff_percent_to_dist,
+    cutoff_percent_to_norm_dist,
+    cutoff_unscale,
+)
 from rapidfuzz._utils import ScorerFlag, add_scorer_attrs, is_none, setupPandas
 from rapidfuzz.distance import ScoreAlignment
 from rapidfuzz.distance.Indel_py import (
@@ -41,8 +46,7 @@ def _split_sequence(seq):
 
     splitted_seq = [[]]
     for value in seq:
-        # Match the unsigned token ordering of the native implementation.
-        x = value if value >= 0 else value + (1 << 64)
+        # Only valid code points can be whitespace.
         if x <= maxunicode and chr(x).isspace():
             splitted_seq.append([])
         else:
@@ -59,7 +63,7 @@ def _join_splitted_sequence(seq_list):
     if isinstance(next(iter(seq_list)), bytes):
         return b" ".join(seq_list)
 
-    # Keep these hashes intact when the scorer converts the joined sequence.
+    # an unsigned array is not converted (hashed) again by conv_sequence
     joined = array("Q")
     for seq in seq_list:
         joined.extend(seq)
@@ -113,11 +117,11 @@ def ratio(
     if is_none(s1) or is_none(s2):
         return 0
 
-    if score_cutoff is not None:
-        score_cutoff /= 100
+    if score_cutoff is not None and score_cutoff > 100:
+        return 0
 
-    score = indel_normalized_similarity(s1, s2, processor=processor, score_cutoff=score_cutoff)
-    return score * 100
+    score = indel_normalized_similarity(s1, s2, processor=processor) * 100
+    return score if score_cutoff is None or score >= score_cutoff else 0.0
 
 
 class _Section(Enum):
@@ -197,9 +201,8 @@ def _indel_normalized_similarity_from_lcs(lcs, lensum, score_cutoff):
     CachedIndel::normalized_similarity does for a given LCS, including the handling of score_cutoff.
     score_cutoff is in percent
     """
-    score_cutoff /= 100
-    cutoff_score = min(1.0, 1.0 - score_cutoff + 0.00001)
-    cutoff_distance = ceil(lensum * cutoff_score)
+    cutoff_score = cutoff_percent_to_norm_dist(score_cutoff)
+    cutoff_distance = cutoff_norm_dist_to_dist(lensum, cutoff_score)
     dist = lensum - 2 * lcs
     if dist > cutoff_distance:
         dist = cutoff_distance + 1
@@ -207,7 +210,8 @@ def _indel_normalized_similarity_from_lcs(lcs, lensum, score_cutoff):
     if norm_dist > cutoff_score:
         norm_dist = 1.0
     norm_sim = 1.0 - norm_dist
-    return norm_sim * 100 if norm_sim >= score_cutoff else 0.0
+    score = norm_sim * 100
+    return score if score >= score_cutoff else 0.0
 
 
 def _partial_ratio_impl(s1, s2, _score_cutoff):
@@ -278,8 +282,8 @@ def _partial_ratio_alignment_impl(s1, s2, score_cutoff):
 
     if len2 > len1:
         maximum = len1 * 2
-        norm_cutoff_sim = min(1.0, 1.0 - score_cutoff / 100 + 0.00001)
-        cutoff_dist = ceil(maximum * norm_cutoff_sim)
+        # cutoff_dist is exclusive: only a window with a smaller distance is an improvement
+        cutoff_dist = cutoff_percent_to_dist(maximum, score_cutoff) + 1
         best_dist = None
         # distance of the windows s2[i:i + len1], computed lazily like in the C++ implementation
         scores = [None] * (len2 - len1)
@@ -368,6 +372,8 @@ def _partial_ratio_search(s1, s2, processor, score_cutoff, impl):
         score_cutoff = 0
 
     if len(s1) == 0 and len(s2) == 0:
+        if score_cutoff > 100:
+            return None
         return ScoreAlignment(100.0, 0, 0, 0, 0)
 
     s1, s2 = conv_sequences(s1, s2)
@@ -665,7 +671,7 @@ def token_set_ratio(
     sect_ba_len = sect_len + (sect_len != 0) + ba_len
 
     result = 0.0
-    cutoff_distance = ceil((sect_ab_len + sect_ba_len) * (1 - score_cutoff / 100))
+    cutoff_distance = cutoff_percent_to_dist(sect_ab_len + sect_ba_len, score_cutoff)
     dist = indel_distance(diff_ab_joined, diff_ba_joined, score_cutoff=cutoff_distance)
 
     if dist <= cutoff_distance:
@@ -988,22 +994,20 @@ def WRatio(
     len_ratio = len1 / len2 if len1 > len2 else len2 / len1
 
     end_ratio = ratio(s1, s2, score_cutoff=score_cutoff)
+    final_cutoff = score_cutoff
     if len_ratio < 1.5:
-        score_cutoff = max(score_cutoff, end_ratio) / UNBASE_SCALE
-        return max(
-            end_ratio,
-            token_ratio(s1, s2, score_cutoff=score_cutoff, processor=None) * UNBASE_SCALE,
-        )
+        score_cutoff = cutoff_unscale(max(score_cutoff, end_ratio), UNBASE_SCALE)
+        r = token_ratio(s1, s2, score_cutoff=score_cutoff, processor=None) * UNBASE_SCALE
+        return max(end_ratio, r if r >= final_cutoff else 0.0)
 
     PARTIAL_SCALE = 0.9 if len_ratio <= 8.0 else 0.6
-    score_cutoff = max(score_cutoff, end_ratio) / PARTIAL_SCALE
-    end_ratio = max(end_ratio, partial_ratio(s1, s2, score_cutoff=score_cutoff) * PARTIAL_SCALE)
+    score_cutoff = cutoff_unscale(max(score_cutoff, end_ratio), PARTIAL_SCALE)
+    partial = partial_ratio(s1, s2, score_cutoff=score_cutoff) * PARTIAL_SCALE
+    end_ratio = max(end_ratio, partial if partial >= final_cutoff else 0.0)
 
-    score_cutoff = max(score_cutoff, end_ratio) / UNBASE_SCALE
-    return max(
-        end_ratio,
-        partial_token_ratio(s1, s2, score_cutoff=score_cutoff, processor=None) * UNBASE_SCALE * PARTIAL_SCALE,
-    )
+    score_cutoff = cutoff_unscale(max(score_cutoff, end_ratio), UNBASE_SCALE)
+    r = partial_token_ratio(s1, s2, score_cutoff=score_cutoff, processor=None) * UNBASE_SCALE * PARTIAL_SCALE
+    return max(end_ratio, r if r >= final_cutoff else 0.0)
 
 
 def QRatio(

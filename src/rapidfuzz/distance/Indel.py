@@ -6,7 +6,7 @@ from __future__ import annotations
 import contextlib
 import os
 
-from rapidfuzz._feature_detector import AVX2, SSE2, supports
+from rapidfuzz._feature_detector import X86_64_V3, supports
 
 __all__ = [
     "distance",
@@ -20,22 +20,9 @@ __all__ = [
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
 if _impl == "cpp":
     _imported = False
-    if supports(AVX2):
+    if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
-            from rapidfuzz.distance.metrics_cpp_avx2 import (  # pyright: ignore[reportMissingImports]
-                indel_distance as distance,
-                indel_editops as editops,
-                indel_normalized_distance as normalized_distance,
-                indel_normalized_similarity as normalized_similarity,
-                indel_opcodes as opcodes,
-                indel_similarity as similarity,
-            )
-
-            _imported = True
-
-    if not _imported and supports(SSE2):
-        with contextlib.suppress(ImportError):
-            from rapidfuzz.distance.metrics_cpp_sse2 import (  # pyright: ignore[reportMissingImports]
+            from rapidfuzz.distance.metrics_cpp_x86_64_v3 import (  # pyright: ignore[reportMissingImports]
                 indel_distance as distance,
                 indel_editops as editops,
                 indel_normalized_distance as normalized_distance,
@@ -66,22 +53,9 @@ elif _impl == "python":
     )
 else:
     _imported = False
-    if supports(AVX2):
+    if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
-            from rapidfuzz.distance.metrics_cpp_avx2 import (  # pyright: ignore[reportMissingImports]
-                indel_distance as distance,
-                indel_editops as editops,
-                indel_normalized_distance as normalized_distance,
-                indel_normalized_similarity as normalized_similarity,
-                indel_opcodes as opcodes,
-                indel_similarity as similarity,
-            )
-
-            _imported = True
-
-    if not _imported and supports(SSE2):
-        with contextlib.suppress(ImportError):
-            from rapidfuzz.distance.metrics_cpp_sse2 import (  # pyright: ignore[reportMissingImports]
+            from rapidfuzz.distance.metrics_cpp_x86_64_v3 import (  # pyright: ignore[reportMissingImports]
                 indel_distance as distance,
                 indel_editops as editops,
                 indel_normalized_distance as normalized_distance,

@@ -18,8 +18,10 @@ from rapidfuzz._utils import (
 # DamerauLevenshtein
 from rapidfuzz.distance.DamerauLevenshtein_py import (
     distance as damerau_levenshtein_distance,
+    editops as damerau_levenshtein_editops,
     normalized_distance as damerau_levenshtein_normalized_distance,
     normalized_similarity as damerau_levenshtein_normalized_similarity,
+    opcodes as damerau_levenshtein_opcodes,
     similarity as damerau_levenshtein_similarity,
 )
 
@@ -82,8 +84,10 @@ from rapidfuzz.distance.Levenshtein_py import (
 # OSA
 from rapidfuzz.distance.OSA_py import (
     distance as osa_distance,
+    editops as osa_editops,
     normalized_distance as osa_normalized_distance,
     normalized_similarity as osa_normalized_similarity,
+    opcodes as osa_opcodes,
     similarity as osa_similarity,
 )
 
@@ -112,8 +116,10 @@ add_scorer_attrs(osa_normalized_similarity, norm_sim_attr)
 
 __all__ += [
     "osa_distance",
+    "osa_editops",
     "osa_normalized_distance",
     "osa_normalized_similarity",
+    "osa_opcodes",
     "osa_similarity",
 ]
 
@@ -177,8 +183,10 @@ add_scorer_attrs(damerau_levenshtein_normalized_similarity, norm_sim_attr)
 
 __all__ += [
     "damerau_levenshtein_distance",
+    "damerau_levenshtein_editops",
     "damerau_levenshtein_normalized_distance",
     "damerau_levenshtein_normalized_similarity",
+    "damerau_levenshtein_opcodes",
     "damerau_levenshtein_similarity",
 ]
 

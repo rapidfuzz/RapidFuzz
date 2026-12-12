@@ -6,6 +6,8 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable, Sequence
 from typing import TypeVar, overload
 
+from rapidfuzz.distance import Editops, Opcodes
+
 _UnprocessedType1 = TypeVar("_UnprocessedType1")
 _UnprocessedType2 = TypeVar("_UnprocessedType2")
 
@@ -73,3 +75,35 @@ def normalized_similarity(
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
     score_cutoff: float | None = 0,
 ) -> float: ...
+@overload
+def editops(
+    s1: Sequence[Hashable],
+    s2: Sequence[Hashable],
+    *,
+    processor: None = None,
+    score_hint: int | None = None,
+) -> Editops: ...
+@overload
+def editops(
+    s1: _UnprocessedType1,
+    s2: _UnprocessedType2,
+    *,
+    processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
+    score_hint: int | None = None,
+) -> Editops: ...
+@overload
+def opcodes(
+    s1: Sequence[Hashable],
+    s2: Sequence[Hashable],
+    *,
+    processor: None = None,
+    score_hint: int | None = None,
+) -> Opcodes: ...
+@overload
+def opcodes(
+    s1: _UnprocessedType1,
+    s2: _UnprocessedType2,
+    *,
+    processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
+    score_hint: int | None = None,
+) -> Opcodes: ...

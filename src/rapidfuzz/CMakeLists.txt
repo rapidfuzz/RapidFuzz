@@ -45,7 +45,7 @@ function(rf_add_library name)
   endif()
 endfunction(rf_add_library)
 
-if(RAPIDFUZZ_ARCH_X64 OR RAPIDFUZZ_ARCH_X86)
+if(RAPIDFUZZ_ARCH_X64)
   create_cython_target(_feature_detector_cpp)
   rf_add_library(_feature_detector_cpp ${_feature_detector_cpp}
                  ${CMAKE_CURRENT_LIST_DIR}/FeatureDetector/CpuInfo.cpp)
@@ -70,40 +70,20 @@ target_include_directories(fuzz_cpp PRIVATE ${RF_BASE_DIR}/rapidfuzz)
 target_link_libraries(fuzz_cpp PRIVATE rapidfuzz::rapidfuzz)
 install(TARGETS fuzz_cpp DESTINATION rapidfuzz)
 
-if(RAPIDFUZZ_ARCH_X64 OR RAPIDFUZZ_ARCH_X86)
+if(RAPIDFUZZ_ARCH_X64)
   # on macOs this generates illegal instructions
   # https://github.com/rapidfuzz/RapidFuzz/issues/383
   if(NOT APPLE)
-    create_cython_target(fuzz_cpp_avx2)
-    rf_add_library(fuzz_cpp_avx2 ${fuzz_cpp_avx2})
-    target_compile_features(fuzz_cpp_avx2 PUBLIC cxx_std_17)
+    create_cython_target(fuzz_cpp_x86_64_v3)
+    rf_add_library(fuzz_cpp_x86_64_v3 ${fuzz_cpp_x86_64_v3})
+    target_compile_features(fuzz_cpp_x86_64_v3 PUBLIC cxx_std_17)
 
-    if(MSVC)
-      set_target_properties(fuzz_cpp_avx2 PROPERTIES COMPILE_FLAGS "/arch:AVX2")
-    else()
-      set_target_properties(fuzz_cpp_avx2 PROPERTIES COMPILE_FLAGS "-mavx2")
-    endif()
+    rf_set_x86_64_v3_flags(fuzz_cpp_x86_64_v3)
 
-    target_include_directories(fuzz_cpp_avx2 PRIVATE ${RF_BASE_DIR}/rapidfuzz)
-    target_link_libraries(fuzz_cpp_avx2 PRIVATE rapidfuzz::rapidfuzz)
-    install(TARGETS fuzz_cpp_avx2 DESTINATION rapidfuzz)
+    target_include_directories(fuzz_cpp_x86_64_v3 PRIVATE ${RF_BASE_DIR}/rapidfuzz)
+    target_link_libraries(fuzz_cpp_x86_64_v3 PRIVATE rapidfuzz::rapidfuzz)
+    install(TARGETS fuzz_cpp_x86_64_v3 DESTINATION rapidfuzz)
   endif()
-endif()
-
-if(RAPIDFUZZ_ARCH_X86)
-  create_cython_target(fuzz_cpp_sse2)
-  rf_add_library(fuzz_cpp_sse2 ${fuzz_cpp_sse2})
-  target_compile_features(fuzz_cpp_sse2 PUBLIC cxx_std_17)
-
-  if(MSVC)
-    set_target_properties(fuzz_cpp_sse2 PROPERTIES COMPILE_FLAGS "/arch:SSE2")
-  else()
-    set_target_properties(fuzz_cpp_sse2 PROPERTIES COMPILE_FLAGS "-msse2")
-  endif()
-
-  target_include_directories(fuzz_cpp_sse2 PRIVATE ${RF_BASE_DIR}/rapidfuzz)
-  target_link_libraries(fuzz_cpp_sse2 PRIVATE rapidfuzz::rapidfuzz)
-  install(TARGETS fuzz_cpp_sse2 DESTINATION rapidfuzz)
 endif()
 
 create_cython_target(process_cpp_impl)

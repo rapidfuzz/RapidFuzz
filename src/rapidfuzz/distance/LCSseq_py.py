@@ -2,7 +2,9 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
-from rapidfuzz._common_py import common_affix, conv_sequences
+import math
+
+from rapidfuzz._common_py import common_affix, conv_sequences, validate_score_cutoff
 from rapidfuzz._utils import is_none, setupPandas
 from rapidfuzz.distance._initialize_py import Editop, Editops
 
@@ -37,6 +39,7 @@ def similarity(
     similarity : int
         similarity between s1 and s2
     """
+    validate_score_cutoff(score_cutoff, 0, math.inf)
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -132,6 +135,7 @@ def distance(
     2
 
     """
+    validate_score_cutoff(score_cutoff, 0, math.inf)
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -177,6 +181,8 @@ def normalized_distance(
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 1.0
+
+    validate_score_cutoff(score_cutoff, 1.0, 0.0)
 
     if processor is not None:
         s1 = processor(s1)
@@ -243,6 +249,8 @@ def normalized_similarity(
     if is_none(s1) or is_none(s2):
         return 0.0
 
+    validate_score_cutoff(score_cutoff, 0.0, 1.0)
+
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -298,16 +306,6 @@ def editops(
     -------
     editops : Editops
         edit operations required to turn s1 into s2
-
-    Notes
-    -----
-    The alignment is calculated using an algorithm of Heikki Hyyrö, which is
-    described in [6]_. It has a time complexity and memory usage of ``O([N/64] * M)``.
-
-    References
-    ----------
-    .. [6] Hyyrö, Heikki. "A Note on Bit-Parallel Alignment Computation."
-           Stringology (2004).
 
     Examples
     --------
@@ -394,16 +392,6 @@ def opcodes(
     -------
     opcodes : Opcodes
         edit operations required to turn s1 into s2
-
-    Notes
-    -----
-    The alignment is calculated using an algorithm of Heikki Hyyrö, which is
-    described in [7]_. It has a time complexity and memory usage of ``O([N/64] * M)``.
-
-    References
-    ----------
-    .. [7] Hyyrö, Heikki. "A Note on Bit-Parallel Alignment Computation."
-           Stringology (2004).
 
     Examples
     --------
