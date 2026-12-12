@@ -1,7 +1,8 @@
 #cython: freethreading_compatible = True
 
 from . import metrics_py
-from ._initialize_cpp import Editops
+from ._initialize_cpp import Editops, ScoreAlignment
+from operator import index
 import sys
 
 from rapidfuzz cimport (
@@ -43,6 +44,7 @@ from cpp_common cimport (
     CreateScorerContext,
     NoKwargsInit,
     RF_StringWrapper,
+    RfScoreAlignment,
     SetFuncAttrs,
     SetScorerAttrs,
     preprocess_strings,
@@ -51,7 +53,7 @@ from cpp_common cimport (
     is_none
 )
 from libcpp.cmath cimport isnan
-from libc.stdint cimport SIZE_MAX, int64_t
+from libc.stdint cimport INT32_MAX, INT32_MIN, SIZE_MAX, int32_t, int64_t
 from libc.stdlib cimport free, malloc
 from libcpp cimport bool
 from cython.operator cimport dereference
@@ -62,6 +64,11 @@ cdef extern from "rapidfuzz/details/types.hpp" namespace "rapidfuzz" nogil:
         size_t insert_cost
         size_t delete_cost
         size_t replace_cost
+
+    cdef struct SmithWatermanWeightTable:
+        int32_t match
+        int32_t mismatch
+        int32_t gap
 
 cdef extern from "metrics.hpp":
     # Levenshtein
@@ -237,6 +244,23 @@ cdef extern from "metrics.hpp":
     RF_UncachedScorerFunc UncachedPostfixNormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedPostfixSimilarityFuncInit(          ) nogil
     RF_UncachedScorerFunc UncachedPostfixNormalizedSimilarityFuncInit() nogil
+
+    # SmithWaterman
+    double smith_waterman_normalized_distance_func(  const RF_String&, const RF_String&, int32_t, int32_t, int32_t, double) except + nogil
+    size_t smith_waterman_distance_func(            const RF_String&, const RF_String&, int32_t, int32_t, int32_t, size_t) except + nogil
+    double smith_waterman_normalized_similarity_func(const RF_String&, const RF_String&, int32_t, int32_t, int32_t, double) except + nogil
+    size_t smith_waterman_similarity_func(          const RF_String&, const RF_String&, int32_t, int32_t, int32_t, size_t) except + nogil
+
+    RfScoreAlignment[size_t] smith_waterman_alignment_func(const RF_String&, const RF_String&, int32_t, int32_t, int32_t, size_t) except + nogil
+
+    bool SmithWatermanDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool SmithWatermanNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool SmithWatermanSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool SmithWatermanNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    RF_UncachedScorerFunc UncachedSmithWatermanDistanceFuncInit(            ) nogil
+    RF_UncachedScorerFunc UncachedSmithWatermanNormalizedDistanceFuncInit(  ) nogil
+    RF_UncachedScorerFunc UncachedSmithWatermanSimilarityFuncInit(          ) nogil
+    RF_UncachedScorerFunc UncachedSmithWatermanNormalizedSimilarityFuncInit() nogil
 
 
 def levenshtein_distance(s1, s2, *, weights=(1,1,1), processor=None, score_cutoff=None, score_hint=None):
@@ -1237,3 +1261,122 @@ SetScorerAttrs(prefix_similarity, metrics_py.prefix_similarity, &PrefixSimilarit
 
 cdef RF_Scorer PrefixNormalizedSimilarityContext = CreateScorerContext(NoKwargsInit, GetScorerFlagsPrefixNormalizedSimilarity, PrefixNormalizedSimilarityInit, UncachedPrefixNormalizedSimilarityFuncInit())
 SetScorerAttrs(prefix_normalized_similarity, metrics_py.prefix_normalized_similarity, &PrefixNormalizedSimilarityContext)
+
+
+###############################################
+# SmithWaterman
+###############################################
+
+cdef SmithWatermanWeightTable get_smith_waterman_weights(weights) except *:
+    cdef SmithWatermanWeightTable c_weights
+    match, mismatch, gap = [index(weight) for weight in weights]
+    if match <= 0 or mismatch > 0 or gap > 0:
+        msg = "match has to be positive, while mismatch and gap can't be"
+        raise ValueError(msg)
+
+    if match > INT32_MAX or mismatch < INT32_MIN or gap < INT32_MIN:
+        msg = "weights have to fit into 32 bit"
+        raise ValueError(msg)
+
+    c_weights.match = match
+    c_weights.mismatch = mismatch
+    c_weights.gap = gap
+    return c_weights
+
+def smith_waterman_distance(s1, s2, *, weights=(1, -1, -1), processor=None, score_cutoff=None):
+    cdef size_t c_score_cutoff = get_score_cutoff_size_t(score_cutoff, SIZE_MAX, 0)
+    cdef SmithWatermanWeightTable c_weights = get_smith_waterman_weights(weights)
+    cdef RF_StringWrapper s1_proc, s2_proc
+
+    preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
+    return smith_waterman_distance_func(s1_proc.string, s2_proc.string, c_weights.match, c_weights.mismatch, c_weights.gap, c_score_cutoff)
+
+def smith_waterman_similarity(s1, s2, *, weights=(1, -1, -1), processor=None, score_cutoff=None):
+    cdef size_t c_score_cutoff = get_score_cutoff_size_t(score_cutoff, 0, SIZE_MAX)
+    cdef SmithWatermanWeightTable c_weights = get_smith_waterman_weights(weights)
+    cdef RF_StringWrapper s1_proc, s2_proc
+
+    preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
+    return smith_waterman_similarity_func(s1_proc.string, s2_proc.string, c_weights.match, c_weights.mismatch, c_weights.gap, c_score_cutoff)
+
+def smith_waterman_normalized_distance(s1, s2, *, weights=(1, -1, -1), processor=None, score_cutoff=None):
+    cdef RF_StringWrapper s1_proc, s2_proc
+    setupPandas()
+    if is_none(s1) or is_none(s2):
+        return 1.0
+
+    cdef double c_score_cutoff = get_score_cutoff_f64(score_cutoff, 1.0, 0.0)
+    cdef SmithWatermanWeightTable c_weights = get_smith_waterman_weights(weights)
+    preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
+    return smith_waterman_normalized_distance_func(s1_proc.string, s2_proc.string, c_weights.match, c_weights.mismatch, c_weights.gap, c_score_cutoff)
+
+
+def smith_waterman_normalized_similarity(s1, s2, *, weights=(1, -1, -1), processor=None, score_cutoff=None):
+    cdef RF_StringWrapper s1_proc, s2_proc
+    setupPandas()
+    if is_none(s1) or is_none(s2):
+        return 0.0
+
+    cdef double c_score_cutoff = get_score_cutoff_f64(score_cutoff, 0.0, 1.0)
+    cdef SmithWatermanWeightTable c_weights = get_smith_waterman_weights(weights)
+    preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
+    return smith_waterman_normalized_similarity_func(s1_proc.string, s2_proc.string, c_weights.match, c_weights.mismatch, c_weights.gap, c_score_cutoff)
+
+def smith_waterman_alignment(s1, s2, *, weights=(1, -1, -1), processor=None, score_cutoff=None):
+    cdef size_t c_score_cutoff = get_score_cutoff_size_t(score_cutoff, 0, SIZE_MAX)
+    cdef SmithWatermanWeightTable c_weights = get_smith_waterman_weights(weights)
+    cdef RF_StringWrapper s1_proc, s2_proc
+
+    preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
+    res = smith_waterman_alignment_func(s1_proc.string, s2_proc.string, c_weights.match, c_weights.mismatch, c_weights.gap, c_score_cutoff)
+    return ScoreAlignment(res.score, res.src_start, res.src_end, res.dest_start, res.dest_end)
+
+cdef bool SmithWatermanKwargsInit(RF_Kwargs* self, dict kwargs) except False:
+    cdef SmithWatermanWeightTable c_weights = get_smith_waterman_weights(kwargs.get("weights", (1, -1, -1)))
+    cdef SmithWatermanWeightTable* weights = <SmithWatermanWeightTable*>malloc(sizeof(SmithWatermanWeightTable))
+
+    if not weights:
+        raise MemoryError
+
+    weights[0] = c_weights
+    self.context = weights
+    self.dtor = KwargsDeinit
+    return True
+
+cdef bool GetScorerFlagsSmithWatermanDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
+    scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
+    scorer_flags.optimal_score.sizet = 0
+    scorer_flags.worst_score.sizet = SIZE_MAX
+    return True
+
+cdef bool GetScorerFlagsSmithWatermanNormalizedDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
+    scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
+    scorer_flags.optimal_score.f64 = 0.0
+    scorer_flags.worst_score.f64 = 1.0
+    return True
+
+cdef bool GetScorerFlagsSmithWatermanSimilarity(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
+    scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
+    scorer_flags.optimal_score.sizet = SIZE_MAX
+    scorer_flags.worst_score.sizet = 0
+    return True
+
+cdef bool GetScorerFlagsSmithWatermanNormalizedSimilarity(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
+    scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
+    scorer_flags.optimal_score.f64 = 1.0
+    scorer_flags.worst_score.f64 = 0
+    return True
+
+cdef RF_Scorer SmithWatermanDistanceContext = CreateScorerContext(SmithWatermanKwargsInit, GetScorerFlagsSmithWatermanDistance, SmithWatermanDistanceInit, UncachedSmithWatermanDistanceFuncInit())
+SetScorerAttrs(smith_waterman_distance, metrics_py.smith_waterman_distance, &SmithWatermanDistanceContext)
+
+cdef RF_Scorer SmithWatermanNormalizedDistanceContext = CreateScorerContext(SmithWatermanKwargsInit, GetScorerFlagsSmithWatermanNormalizedDistance, SmithWatermanNormalizedDistanceInit, UncachedSmithWatermanNormalizedDistanceFuncInit())
+SetScorerAttrs(smith_waterman_normalized_distance, metrics_py.smith_waterman_normalized_distance, &SmithWatermanNormalizedDistanceContext)
+
+cdef RF_Scorer SmithWatermanSimilarityContext = CreateScorerContext(SmithWatermanKwargsInit, GetScorerFlagsSmithWatermanSimilarity, SmithWatermanSimilarityInit, UncachedSmithWatermanSimilarityFuncInit())
+SetScorerAttrs(smith_waterman_similarity, metrics_py.smith_waterman_similarity, &SmithWatermanSimilarityContext)
+
+cdef RF_Scorer SmithWatermanNormalizedSimilarityContext = CreateScorerContext(SmithWatermanKwargsInit, GetScorerFlagsSmithWatermanNormalizedSimilarity, SmithWatermanNormalizedSimilarityInit, UncachedSmithWatermanNormalizedSimilarityFuncInit())
+SetScorerAttrs(smith_waterman_normalized_similarity, metrics_py.smith_waterman_normalized_similarity, &SmithWatermanNormalizedSimilarityContext)
+
+SetFuncAttrs(smith_waterman_alignment, metrics_py.smith_waterman_alignment)
