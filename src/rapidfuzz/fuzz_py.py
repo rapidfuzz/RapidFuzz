@@ -52,6 +52,18 @@ def _split_sequence(seq):
     return [tuple(x) for x in splitted_seq if x]
 
 
+def _split_sequences(s1, s2):
+    s1, s2 = conv_sequences(s1, s2)
+    tokens_a = _split_sequence(s1)
+    tokens_b = _split_sequence(s2)
+    # In mixed comparisons, bytes tokens must match the other sequence's tuples of integers.
+    if isinstance(s1, bytes) and not isinstance(s2, bytes):
+        tokens_a = [tuple(token) for token in tokens_a]
+    elif isinstance(s2, bytes) and not isinstance(s1, bytes):
+        tokens_b = [tuple(token) for token in tokens_b]
+    return tokens_a, tokens_b
+
+
 def _join_splitted_sequence(seq_list):
     if not seq_list:
         return ""
@@ -637,10 +649,7 @@ def token_set_ratio(
     if score_cutoff > 100:
         return 0
 
-    s1, s2 = conv_sequences(s1, s2)
-
-    tokens_a = set(_split_sequence(s1))
-    tokens_b = set(_split_sequence(s2))
+    tokens_a, tokens_b = map(set, _split_sequences(s1, s2))
 
     # in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well
     # see https://github.com/rapidfuzz/RapidFuzz/issues/110
@@ -831,10 +840,7 @@ def partial_token_set_ratio(
     if score_cutoff is not None and score_cutoff > 100:
         return 0
 
-    s1, s2 = conv_sequences(s1, s2)
-
-    tokens_a = set(_split_sequence(s1))
-    tokens_b = set(_split_sequence(s2))
+    tokens_a, tokens_b = map(set, _split_sequences(s1, s2))
     # in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well
     # see https://github.com/rapidfuzz/RapidFuzz/issues/110
     if not tokens_a or not tokens_b:
@@ -897,10 +903,7 @@ def partial_token_ratio(
     if score_cutoff > 100:
         return 0
 
-    s1, s2 = conv_sequences(s1, s2)
-
-    tokens_split_a = _split_sequence(s1)
-    tokens_split_b = _split_sequence(s2)
+    tokens_split_a, tokens_split_b = _split_sequences(s1, s2)
     tokens_a = set(tokens_split_a)
     tokens_b = set(tokens_split_b)
 
