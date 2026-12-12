@@ -172,6 +172,22 @@ def test_token_float_array():
     assert fuzz.token_sort_ratio(array("d", [1.5, 32, 2.5]), array("d", [2.5, 32, 1.5])) == 100
 
 
+@pytest.mark.parametrize(
+    "scorer",
+    [
+        fuzz.token_sort_ratio,
+        fuzz.token_set_ratio,
+        fuzz.token_ratio,
+        fuzz.partial_token_sort_ratio,
+        fuzz.partial_token_set_ratio,
+        fuzz.partial_token_ratio,
+    ],
+)
+@pytest.mark.parametrize("other", ["apple red juice", list(b"apple red juice")])
+def test_mixed_byte_tokens(scorer, other):
+    assert scorer(b"red apple", other) == scorer(b"red apple", b"apple red juice")
+
+
 @pytest.mark.parametrize("typecode", ["f", "d"])
 def test_float_array_is_hashed(typecode):
     # float arrays are hashed like list elements, so both must compare equal

@@ -18,7 +18,7 @@ def conv_sequence(s: Sequence[Hashable]) -> Sequence[Hashable]:
         return list(map(ord, s))
 
     if isinstance(s, bytes):
-        return s
+        return array("Q", list(s))
 
     if isinstance(s, array):
         if s.typecode in ("u", "w"):
