@@ -1232,6 +1232,8 @@ def extract(query, choices, *, scorer=WRatio, processor=None, limit=5, score_cut
 
     c_limit = choices_len
     if limit is not None:
+        if limit < 0:
+            raise ValueError("limit must be None or a non-negative integer")
         c_limit = min(c_limit, <int64_t>limit)
 
     if c_limit == 1:

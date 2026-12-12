@@ -541,6 +541,20 @@ def test_extract_limits():
     bests = process.extract("test", ["te", "test"], limit=None, scorer=Levenshtein.distance)
     assert bests == [("test", 0, 1), ("te", 2, 0)]
 
+    assert process.extract("test", ["te", "test"], limit=0) == []
+
+
+@pytest.mark.parametrize("limit", [-1, -5])
+def test_extract_negative_limit(limit):
+    """
+    a negative limit is invalid and should raise the same error in both backends
+    """
+    for impl in (process_cpp, process_py):
+        with pytest.raises(ValueError):
+            impl.extract("test", ["te", "test"], limit=limit)
+        with pytest.raises(ValueError):
+            impl.extract("test", {"a": "te", "b": "test"}, limit=limit)
+
 
 def test_empty_strings():
     choices = [
