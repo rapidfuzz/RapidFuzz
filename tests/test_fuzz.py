@@ -196,6 +196,14 @@ def test_float_array_is_hashed(typecode):
     assert fuzz.ratio(array(typecode, values), array(typecode, [1.5, 2.5, 4.5])) == pytest.approx(200 / 3)
 
 
+@pytest.mark.parametrize("typecode", ["b", "h", "i", "l", "q"])
+def test_signed_array_with_negative_values(typecode):
+    # negative values in signed arrays compare like the same values in a list
+    values = [-1, 2, -3]
+    assert fuzz.ratio(array(typecode, values), values) == 100
+    assert fuzz.ratio(array(typecode, values), array(typecode, [-1, 2, 3])) == pytest.approx(200 / 3)
+
+
 def test_token_sort_ratio():
     assert fuzz.token_sort_ratio("new york mets", "new york mets") == 100
 

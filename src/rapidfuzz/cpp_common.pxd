@@ -273,6 +273,10 @@ cdef inline bool hash_array(arr, RF_String* s_proc) except False:
             s_proc.kind = RF_StringType.RF_UINT64
             for i in range(s_proc.length):
                 (<uint64_t*>s_proc.data)[i] = <uint64_t><Py_UCS4>arr[i]
+        elif typecode in (u'b', u'h', u'i', u'l', u'q'): # signed values can be negative
+            s_proc.kind = RF_StringType.RF_UINT64
+            for i in range(s_proc.length):
+                (<uint64_t*>s_proc.data)[i] = <uint64_t><int64_t>arr[i]
         else:
             s_proc.kind = RF_StringType.RF_UINT64
             for i in range(s_proc.length):
