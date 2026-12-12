@@ -172,6 +172,8 @@ cdef extern from "metrics.hpp":
 
     bool OSAMultiStringSupport(const RF_Kwargs*) nogil
 
+    RfEditops osa_editops_func(const RF_String&, const RF_String&, size_t) except + nogil
+
     # Jaro
     double jaro_normalized_distance_func(  const RF_String&, const RF_String&, double) except + nogil
     double jaro_distance_func(             const RF_String&, const RF_String&, double) except + nogil
@@ -840,6 +842,25 @@ def osa_normalized_similarity(s1, s2, *, processor=None, score_cutoff=None):
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return osa_normalized_similarity_func(s1_proc.string, s2_proc.string, c_score_cutoff)
 
+def osa_editops(s1, s2, *, processor=None, score_hint=None):
+    cdef RF_StringWrapper s1_proc, s2_proc
+    cdef Editops ops = Editops.__new__(Editops)
+    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0)
+
+    preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
+    ops.editops = osa_editops_func(s1_proc.string, s2_proc.string, c_score_hint)
+    return ops
+
+
+def osa_opcodes(s1, s2, *, processor=None, score_hint=None):
+    cdef RF_StringWrapper s1_proc, s2_proc
+    cdef Editops ops = Editops.__new__(Editops)
+    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0)
+
+    preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
+    ops.editops = osa_editops_func(s1_proc.string, s2_proc.string, c_score_hint)
+    return ops.as_opcodes()
+
 
 cdef bool GetScorerFlagsOSADistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
@@ -888,6 +909,8 @@ SetScorerAttrs(osa_similarity, metrics_py.osa_similarity, &OSASimilarityContext)
 
 cdef RF_Scorer OSANormalizedSimilarityContext = CreateScorerContext(NoKwargsInit, GetScorerFlagsOSANormalizedSimilarity, OSANormalizedSimilarityInit, UncachedOSANormalizedSimilarityFuncInit())
 SetScorerAttrs(osa_normalized_similarity, metrics_py.osa_normalized_similarity, &OSANormalizedSimilarityContext)
+SetFuncAttrs(osa_editops, metrics_py.osa_editops)
+SetFuncAttrs(osa_opcodes, metrics_py.osa_opcodes)
 
 ###############################################
 # Jaro

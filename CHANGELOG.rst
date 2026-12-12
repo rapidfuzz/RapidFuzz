@@ -7,6 +7,7 @@ Added
 * add ``utils.default_process_with_marks``, an opt-in processor that preserves Unicode
   marks used by scripts such as Sinhala, Tamil, and Devanagari (#515)
 * add ``DamerauLevenshtein::editops`` and ``DamerauLevenshtein::opcodes``
+* add ``OSA::editops`` and ``OSA::opcodes``
 
 Fixed
 ~~~~~

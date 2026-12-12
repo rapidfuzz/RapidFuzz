@@ -228,6 +228,8 @@ generate(
         "osa_similarity": "similarity",
         "osa_normalized_distance": "normalized_distance",
         "osa_normalized_similarity": "normalized_similarity",
+        "osa_editops": "editops",
+        "osa_opcodes": "opcodes",
     },
 )
 

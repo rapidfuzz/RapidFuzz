@@ -84,8 +84,10 @@ from rapidfuzz.distance.Levenshtein_py import (
 # OSA
 from rapidfuzz.distance.OSA_py import (
     distance as osa_distance,
+    editops as osa_editops,
     normalized_distance as osa_normalized_distance,
     normalized_similarity as osa_normalized_similarity,
+    opcodes as osa_opcodes,
     similarity as osa_similarity,
 )
 
@@ -114,8 +116,10 @@ add_scorer_attrs(osa_normalized_similarity, norm_sim_attr)
 
 __all__ += [
     "osa_distance",
+    "osa_editops",
     "osa_normalized_distance",
     "osa_normalized_similarity",
+    "osa_opcodes",
     "osa_similarity",
 ]
 

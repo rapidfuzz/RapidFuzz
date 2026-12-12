@@ -8,7 +8,14 @@ import os
 
 from rapidfuzz._feature_detector import X86_64_V3, supports
 
-__all__ = ["distance", "normalized_distance", "normalized_similarity", "similarity"]
+__all__ = [
+    "distance",
+    "editops",
+    "normalized_distance",
+    "normalized_similarity",
+    "opcodes",
+    "similarity",
+]
 
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
 if _impl == "cpp":
@@ -17,8 +24,10 @@ if _impl == "cpp":
         with contextlib.suppress(ImportError):
             from rapidfuzz.distance.metrics_cpp_x86_64_v3 import (  # pyright: ignore[reportMissingImports]
                 osa_distance as distance,
+                osa_editops as editops,
                 osa_normalized_distance as normalized_distance,
                 osa_normalized_similarity as normalized_similarity,
+                osa_opcodes as opcodes,
                 osa_similarity as similarity,
             )
 
@@ -27,15 +36,19 @@ if _impl == "cpp":
     if not _imported:
         from rapidfuzz.distance.metrics_cpp import (  # pyright: ignore[reportMissingImports]
             osa_distance as distance,
+            osa_editops as editops,
             osa_normalized_distance as normalized_distance,
             osa_normalized_similarity as normalized_similarity,
+            osa_opcodes as opcodes,
             osa_similarity as similarity,
         )
 elif _impl == "python":
     from rapidfuzz.distance.metrics_py import (
         osa_distance as distance,
+        osa_editops as editops,
         osa_normalized_distance as normalized_distance,
         osa_normalized_similarity as normalized_similarity,
+        osa_opcodes as opcodes,
         osa_similarity as similarity,
     )
 else:
@@ -44,8 +57,10 @@ else:
         with contextlib.suppress(ImportError):
             from rapidfuzz.distance.metrics_cpp_x86_64_v3 import (  # pyright: ignore[reportMissingImports]
                 osa_distance as distance,
+                osa_editops as editops,
                 osa_normalized_distance as normalized_distance,
                 osa_normalized_similarity as normalized_similarity,
+                osa_opcodes as opcodes,
                 osa_similarity as similarity,
             )
 
@@ -55,8 +70,10 @@ else:
         with contextlib.suppress(ImportError):
             from rapidfuzz.distance.metrics_cpp import (  # pyright: ignore[reportMissingImports]
                 osa_distance as distance,
+                osa_editops as editops,
                 osa_normalized_distance as normalized_distance,
                 osa_normalized_similarity as normalized_similarity,
+                osa_opcodes as opcodes,
                 osa_similarity as similarity,
             )
 
@@ -65,7 +82,9 @@ else:
     if not _imported:
         from rapidfuzz.distance.metrics_py import (
             osa_distance as distance,
+            osa_editops as editops,
             osa_normalized_distance as normalized_distance,
             osa_normalized_similarity as normalized_similarity,
+            osa_opcodes as opcodes,
             osa_similarity as similarity,
         )

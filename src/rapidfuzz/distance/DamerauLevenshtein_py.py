@@ -425,16 +425,6 @@ def editops(
         returned as a single ``transpose`` operation. The characters between the two
         transposed characters are deleted / inserted by additional operations.
 
-    Notes
-    -----
-    The alignment is calculated using the linear space algorithm LS_TRACE2 described
-    in [1]_. It has a time complexity of ``O(N * M)`` and a memory usage of ``O(N + M)``.
-
-    References
-    ----------
-    .. [1] Zhao, Chunchun & Sahni, Sartaj. "Linear space string correction algorithm
-           using the Damerau-Levenshtein distance." BMC Bioinformatics (2020).
-
     Examples
     --------
     >>> from rapidfuzz.distance import DamerauLevenshtein
@@ -479,10 +469,6 @@ def opcodes(
     opcodes : Opcodes
         edit operations required to turn s1 into s2. A ``transpose`` opcode exchanges
         the first and last character of its range.
-
-    Notes
-    -----
-    See :func:`editops` for the used algorithm.
 
     Examples
     --------

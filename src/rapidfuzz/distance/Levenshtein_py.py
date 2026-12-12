@@ -488,16 +488,6 @@ def editops(
     editops : Editops
         edit operations required to turn s1 into s2
 
-    Notes
-    -----
-    The alignment is calculated using an algorithm of Heikki Hyyrö, which is
-    described [8]_. It has a time complexity and memory usage of ``O([N/64] * M)``.
-
-    References
-    ----------
-    .. [8] Hyyrö, Heikki. "A Note on Bit-Parallel Alignment Computation."
-           Stringology (2004).
-
     Examples
     --------
     >>> from rapidfuzz.distance import Levenshtein
@@ -590,16 +580,6 @@ def opcodes(
     -------
     opcodes : Opcodes
         edit operations required to turn s1 into s2
-
-    Notes
-    -----
-    The alignment is calculated using an algorithm of Heikki Hyyrö, which is
-    described [9]_. It has a time complexity and memory usage of ``O([N/64] * M)``.
-
-    References
-    ----------
-    .. [9] Hyyrö, Heikki. "A Note on Bit-Parallel Alignment Computation."
-           Stringology (2004).
 
     Examples
     --------

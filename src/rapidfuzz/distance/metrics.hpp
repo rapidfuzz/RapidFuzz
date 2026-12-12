@@ -668,6 +668,13 @@ static inline rf::Editops lcs_seq_editops_func(const RF_String& str1, const RF_S
 }
 
 /* OSA */
+static inline rf::Editops osa_editops_func(const RF_String& str1, const RF_String& str2, size_t score_hint)
+{
+    return visitor(str1, str2, [&](auto s1, auto s2) {
+        return rf::osa_editops(s1, s2, score_hint);
+    });
+}
+
 static inline size_t osa_distance_func(const RF_String& str1, const RF_String& str2, size_t score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
