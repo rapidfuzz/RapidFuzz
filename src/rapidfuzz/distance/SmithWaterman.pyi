@@ -90,7 +90,7 @@ def alignment(
     weights: tuple[int, int, int] = (1, -1, -1),
     processor: None = None,
     score_cutoff: int | None = None,
-) -> ScoreAlignment: ...
+) -> ScoreAlignment | None: ...
 @overload
 def alignment(
     s1: _UnprocessedType1,
@@ -99,4 +99,4 @@ def alignment(
     weights: tuple[int, int, int] = (1, -1, -1),
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
     score_cutoff: int | None = None,
-) -> ScoreAlignment: ...
+) -> ScoreAlignment | None: ...

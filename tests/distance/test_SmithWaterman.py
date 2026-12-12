@@ -15,13 +15,17 @@ alignment_funcs = [metrics_py.smith_waterman_alignment] + [
 
 def smith_waterman_alignment(s1, s2, **kwargs):
     """
-    all implementations have to return the same alignment, also when multiple alignments have the best score
+    all implementations have to return the same alignment, also when multiple alignments have the best score,
+    and None when the score is below score_cutoff
     """
     results = [func(s1, s2, **kwargs) for func in alignment_funcs]
     for res in results:
         assert res == results[0]
 
-    assert results[0].score == SmithWaterman.similarity(s1, s2, **kwargs)
+    if results[0] is None:
+        assert SmithWaterman.similarity(s1, s2, **kwargs) == 0
+    else:
+        assert results[0].score == SmithWaterman.similarity(s1, s2, **kwargs)
     return results[0]
 
 
@@ -109,7 +113,8 @@ def test_alignment():
 
     assert smith_waterman_alignment(team, game) == ScoreAlignment(13, 0, 13, 4, 17)
     assert smith_waterman_alignment(game, team) == ScoreAlignment(13, 4, 17, 0, 13)
-    assert smith_waterman_alignment(team, game, score_cutoff=14) == ScoreAlignment(0, 0, 0, 0, 0)
+    assert smith_waterman_alignment(team, game, score_cutoff=13) == ScoreAlignment(13, 0, 13, 4, 17)
+    assert smith_waterman_alignment(team, game, score_cutoff=14) is None
     assert smith_waterman_alignment(team, "the nev york mets vs atlanta") == ScoreAlignment(11, 0, 13, 4, 17)
     assert smith_waterman_alignment("ab", "xy") == ScoreAlignment(0, 0, 0, 0, 0)
     assert smith_waterman_alignment("", "ab") == ScoreAlignment(0, 0, 0, 0, 0)

@@ -340,12 +340,12 @@ def alignment(
         comparing them. Default is None, which deactivates this behaviour.
     score_cutoff : int, optional
         Minimum score of the alignment. If the score is smaller than
-        score_cutoff, an empty alignment with a score of 0 is returned
-        instead. Default is None, which deactivates this behaviour.
+        score_cutoff, None is returned instead. Default is None, which
+        deactivates this behaviour.
 
     Returns
     -------
-    alignment : ScoreAlignment
+    alignment : ScoreAlignment, optional
         The score, the part of s1 as src_start and src_end and the
         part of s2 as dest_start and dest_end
 
@@ -408,4 +408,4 @@ def alignment(
     if score_cutoff is None or res.score >= score_cutoff:
         return res
 
-    return ScoreAlignment(0, 0, 0, 0, 0)
+    return None
