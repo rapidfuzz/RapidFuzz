@@ -333,7 +333,7 @@ def extract(
         comparing them. Default is None, which deactivates this behaviour.
     limit : int, optional
         maximum amount of results to return. None can be passed to disable this behavior.
-        Default is 5.
+        Negative values raise a ValueError. Default is 5.
     score_cutoff : Any, optional
         Optional argument for a score threshold. When an edit distance is used this represents the maximum
         edit distance and matches with a `distance > score_cutoff` are ignored. When a
@@ -378,6 +378,9 @@ def extract(
     scorer_kwargs = scorer_kwargs or {}
     worst_score, optimal_score = _get_scorer_flags_py(scorer, scorer_kwargs)
     lowest_score_worst = optimal_score > worst_score
+
+    if limit is not None and limit < 0:
+        raise ValueError("limit must be None or a non-negative integer")
 
     if limit == 1:
         res = extractOne(
