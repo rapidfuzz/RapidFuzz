@@ -69,3 +69,8 @@ of the strings.
   occurs in the shorter string, and always with the current best score as ``score_cutoff``.
 
 Both approaches visit the candidates in the same order, so they return the same alignment.
+
+The following chart shows the runtime of a single ``partial_ratio`` call for random strings of different lengths.
+For a fixed length of the shorter string (the needle) the runtime grows linearly with the length of the longer string.
+
+.. image:: img/partial_ratio.svg

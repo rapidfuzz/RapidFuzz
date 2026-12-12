@@ -429,46 +429,12 @@ def partial_ratio(
     similarity : float
         similarity between s1 and s2 as a float between 0 and 100
 
-    Notes
-    -----
-    Depending on the length of the needle (shorter string) different
-    implementations are used to improve the performance.
-
-    short needle (length ≤ 64):
-        When using a short needle length the fuzz.ratio is calculated for all
-        alignments that could result in an optimal alignment. It is
-        guaranteed to find the optimal alignment. For short needles this is very
-        fast, since for them fuzz.ratio runs in ``O(N)`` time. This results in a worst
-        case performance of ``O(NM)``.
-
-    .. image:: img/partial_ratio_short_needle.svg
-
-    long needle (length > 64):
-        For long needles a similar implementation to FuzzyWuzzy is used.
-        This implementation only considers alignments which start at one
-        of the longest common substrings. This results in a worst case performance
-        of ``O(N[N/64]M)``. However usually most of the alignments can be skipped.
-        The following Python code shows the concept:
-
-        .. code-block:: python
-
-            blocks = SequenceMatcher(None, needle, longer, False).get_matching_blocks()
-            score = 0
-            for block in blocks:
-                long_start = block[1] - block[0] if (block[1] - block[0]) > 0 else 0
-                long_end = long_start + len(shorter)
-                long_substr = longer[long_start:long_end]
-                score = max(score, fuzz.ratio(needle, long_substr))
-
-        This is a lot faster than checking all possible alignments. However it
-        only finds one of the best alignments and not necessarily the optimal one.
-
-    .. image:: img/partial_ratio_long_needle.svg
-
     Examples
     --------
-    >>> fuzz.partial_ratio("this is a test", "this is a test!")
+    >>> fuzz.partial_ratio("this is a test", "I think this is a test of partial ratio")
     100.0
+    >>> fuzz.partial_ratio("this is a test", "I think this is a tast of partial ratio")
+    92.85714285714286
     """
     alignment = _partial_ratio_search(s1, s2, processor, score_cutoff, _partial_ratio_impl)
     if alignment is None:

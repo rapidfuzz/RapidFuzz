@@ -1,9 +1,7 @@
 Installation
 ============
 
-While there are several ways of install RapidFuzz, the recommended methods
-are either by using ``pip`` (the Python package manager) or
-``conda`` (an open-source, cross-platform, package manager)
+RapidFuzz can be installed with ``pip`` or ``conda``. Python 3.11 or later is required.
 
 using pip
 ---------
@@ -14,16 +12,16 @@ RapidFuzz can be installed with ``pip``:
 
    pip install rapidfuzz
 
-There are pre-built binaries (wheels) of RapidFuzz for MacOS (10.9 and later), Linux x86_64 and Windows.
+Pre-built binaries (wheels) are available for the common platforms, so no compiler is needed. If the C++ extension
+can not be built on your platform, RapidFuzz falls back to a pure Python implementation.
 
 .. raw:: html
 
    <div class="admonition error">
      <p class="admonition-title">failure "ImportError: DLL load failed"</p>
      <p>
-     If you run into this error on Windows the reason is most likely, that the
-     <a class="reference external" href="https://support.microsoft.com/en-us/help/2977003/the-latest-supported-visual-c-downloads">Visual C++ 2019 redistributable</a> is not installed, which is required to
-     find C++ Libraries (The C++ 2019 version includes the 2015, 2017 and 2019 version).</p>
+     On Windows this means the Visual C++ runtime is missing or outdated. Install the latest
+     <a class="reference external" href="https://support.microsoft.com/en-us/help/2977003/the-latest-supported-visual-c-downloads">Visual C++ redistributable</a>.</p>
    </div>
 
 
@@ -40,8 +38,7 @@ RapidFuzz can be installed with ``conda``:
 from git
 --------
 
-RapidFuzz can be directly used from GitHub by cloning the
-repository. This requires a C++17 capable compiler.
+RapidFuzz can be built directly from the GitHub repository. This requires a C++17 capable compiler.
 
 .. code-block:: sh
 

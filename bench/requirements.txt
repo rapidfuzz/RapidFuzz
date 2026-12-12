@@ -1,4 +1,3 @@
-editdistance
 edlib
 jellyfish
 matplotlib

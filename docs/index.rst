@@ -1,17 +1,17 @@
 |header-image| |header-image-dark|
 =================
 
-RapidFuzz performs fuzzy string matching between two or more sequences using various string metrics.
+RapidFuzz is a Python library for comparing strings and finding the closest matches in large collections.
 
-Fundamental algorithms
-----------------------
-RapidFuzz provides a wide range of fundamental algorithms for string matching.
-In addition it provides an API compatible implementation of all algorithms in ``thefuzz`` \/ ``fuzzywuzzy``.
+Many metrics
+------------
+Levenshtein, Damerau-Levenshtein, OSA, Indel, LCSseq, Hamming, Jaro and Jaro-Winkler, plus fuzzy ratios.
+Edit operations (editops / opcodes) show exactly how two strings differ.
 
-Performant
-----------
-Rapidfuzz wraps highly-optimized implementations written in C++.
-Enjoy the flexibility of Python with the speed of compiled code.
+Fast
+----
+A C++ core with algorithmic optimizations and SIMD. The batch functions in ``rapidfuzz.process`` compare one string,
+or many, against whole lists of choices, with optional multithreading.
 
 Easy to use
 -----------
