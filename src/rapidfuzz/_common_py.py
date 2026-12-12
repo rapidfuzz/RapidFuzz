@@ -8,32 +8,39 @@ from collections.abc import Hashable, Sequence
 from math import floor, inf, nextafter
 
 
+_UINT64_MASK = (1 << 64) - 1
+
+
 def conv_sequence(s: Sequence[Hashable]) -> Sequence[Hashable]:
+    # hashes are stored as uint64 (like the C++ implementation) in an unsigned
+    # array, which is not converted again by a second conv_sequence call
     if isinstance(s, str):
-        return [ord(x) for x in s]
+        return list(map(ord, s))
 
     if isinstance(s, bytes):
         return s
 
     if isinstance(s, array):
         if s.typecode in ("u", "w"):
-            return [ord(x) for x in s]
+            return list(map(ord, s))
         if s.typecode in ("f", "d"):
-            return [hash(x) for x in s]
+            return array("Q", [hash(x) & _UINT64_MASK for x in s])
+        if s.typecode in ("b", "h", "i", "l", "q"):
+            return array("Q", [x & _UINT64_MASK for x in s])
 
         return s
 
     if s is None:
         return s
 
-    res = []
+    res = array("Q")
     for elem in s:
         if isinstance(elem, str) and len(elem) == 1:
             res.append(ord(elem))
         elif isinstance(elem, int) and elem == -1:
-            res.append(-1)
+            res.append(_UINT64_MASK)
         else:
-            res.append(hash(elem))
+            res.append(hash(elem) & _UINT64_MASK)
 
     return res
 
