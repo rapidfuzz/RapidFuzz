@@ -1329,7 +1329,11 @@ def smith_waterman_alignment(s1, s2, *, weights=(1, -1, -1), processor=None, sco
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     res = smith_waterman_alignment_func(s1_proc.string, s2_proc.string, c_weights.match, c_weights.mismatch, c_weights.gap, c_score_cutoff)
-    return ScoreAlignment(res.score, res.src_start, res.src_end, res.dest_start, res.dest_end)
+
+    if res.score >= c_score_cutoff:
+        return ScoreAlignment(res.score, res.src_start, res.src_end, res.dest_start, res.dest_end)
+    else:
+        return None
 
 cdef bool SmithWatermanKwargsInit(RF_Kwargs* self, dict kwargs) except False:
     cdef SmithWatermanWeightTable c_weights = get_smith_waterman_weights(kwargs.get("weights", (1, -1, -1)))
