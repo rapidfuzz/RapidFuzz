@@ -2,7 +2,9 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
+from array import array
 from enum import Enum, auto
+from sys import maxunicode
 
 from rapidfuzz._common_py import (
     conv_sequences,
@@ -41,8 +43,8 @@ def _split_sequence(seq):
 
     splitted_seq = [[]]
     for x in seq:
-        ch = x if isinstance(x, str) else chr(x)
-        if ch.isspace():
+        # Only valid code points can be whitespace.
+        if x <= maxunicode and chr(x).isspace():
             splitted_seq.append([])
         else:
             splitted_seq[-1].append(x)
@@ -58,10 +60,11 @@ def _join_splitted_sequence(seq_list):
     if isinstance(next(iter(seq_list)), bytes):
         return b" ".join(seq_list)
 
-    joined = []
+    # an unsigned array is not converted (hashed) again by conv_sequence
+    joined = array("Q")
     for seq in seq_list:
-        joined += seq
-        joined += [ord(" ")]
+        joined.extend(seq)
+        joined.append(ord(" "))
     return joined[:-1]
 
 

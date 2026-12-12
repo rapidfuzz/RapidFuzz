@@ -152,6 +152,26 @@ def test_partial_ratio():
     assert fuzz.partial_ratio("new york mets", "the wonderful new york mets") == 100
 
 
+@pytest.mark.parametrize("token", [-1, 0x110000])
+def test_token_hashes_outside_unicode(token):
+    # An EM SPACE still separates tokens, but the hash itself must be preserved.
+    left = [token, 0x2003, 65]
+    right = [65, 0x2003, token]
+    assert fuzz.token_sort_ratio(left, right) == 100
+    assert fuzz.token_set_ratio(left, [65]) == 100
+    assert fuzz.token_sort_ratio(left, [65]) == 50
+    assert fuzz.token_sort_ratio(left, [66, 0x2003, 65]) == pytest.approx(200 / 3)
+
+
+def test_token_hashes_are_not_rehashed():
+    # Rehashing the unsigned representation of -1 would conflate these tokens.
+    assert fuzz.token_sort_ratio([-1], [hash((1 << 64) - 1)]) == 0
+
+
+def test_token_float_array():
+    assert fuzz.token_sort_ratio(array("d", [1.5, 32, 2.5]), array("d", [2.5, 32, 1.5])) == 100
+
+
 @pytest.mark.parametrize("typecode", ["f", "d"])
 def test_float_array_is_hashed(typecode):
     # float arrays are hashed like list elements, so both must compare equal
