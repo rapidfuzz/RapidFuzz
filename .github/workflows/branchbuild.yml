@@ -68,73 +68,11 @@ jobs:
           cmake --build .
           sudo cmake --build . --target install
 
-      - name: Install taskflow
-        run: |
-          git clone https://github.com/taskflow/taskflow.git
-          cd taskflow
-          git checkout v3.3.0
-          mkdir build && cd build
-          cmake .. -DTF_BUILD_TESTS=0 -DTF_BUILD_EXAMPLES=0
-          cmake --build .
-          sudo cmake --build . --target install
-
       # remove the bundled sources, so the build fails instead of silently
       # falling back to them when the system supplied libs are not found
       - name: Remove bundled submodules
         run: |
-          rm -rf extern/rapidfuzz-cpp extern/taskflow
-
-      - name: build
-        run: |
-          pip install . -v
-
-      - name: Install testing dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install pytest hypothesis pandas
-
-      - name: Test with pytest
-        run: |
-          pytest tests
-
-  system_install2:
-    name: "Test installation using newest version of Taskflow"
-    runs-on: "ubuntu-latest"
-
-    steps:
-      - uses: "actions/checkout@v7"
-        with:
-          submodules: 'true'
-
-      - uses: "actions/setup-python@v7"
-        with:
-          python-version: "3.13"
-
-      # install the rapidfuzz-cpp version the submodule points to, so development
-      # changes that depend on unreleased rapidfuzz-cpp versions are tested
-      - name: Install rapidfuzz-cpp
-        run: |
-          cd extern/rapidfuzz-cpp
-          mkdir build && cd build
-          cmake .. -DCMAKE_BUILD_TYPE=Release
-          cmake --build .
-          sudo cmake --build . --target install
-
-      - name: Install taskflow
-        run: |
-          git clone https://github.com/taskflow/taskflow.git
-          cd taskflow
-          git checkout v3.6.0
-          mkdir build && cd build
-          cmake .. -DTF_BUILD_TESTS=0 -DTF_BUILD_EXAMPLES=0
-          cmake --build .
-          sudo cmake --build . --target install
-
-      # remove the bundled sources, so the build fails instead of silently
-      # falling back to them when the system supplied libs are not found
-      - name: Remove bundled submodules
-        run: |
-          rm -rf extern/rapidfuzz-cpp extern/taskflow
+          rm -rf extern/rapidfuzz-cpp
 
       - name: build
         run: |

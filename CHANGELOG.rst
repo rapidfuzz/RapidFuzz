@@ -27,7 +27,8 @@ Fixed
 * ``cdist`` in the pure Python implementation assumed a scorer wrapped with ``functools.wraps`` was symmetric
   when comparing a list with itself, and returned a mirrored matrix for non-symmetric wrappers
 * ``cdist`` and ``cpdist`` crashed when ``workers`` is set and the system refuses to create threads
-  (e.g. in restricted containers). They now run on the calling thread in this case
+  (e.g. in restricted containers or when hitting process limits). They now use the threads that
+  could be started, or run on the calling thread if none could be started
 * fixed results exactly at ``score_cutoff`` being dropped due to rounding when converting the cutoff between scales
 * match results for partial_ratio_alignment in C++ and python
 * ``partial_ratio`` and ``partial_ratio_alignment`` in the pure Python fallback returned a perfect
@@ -73,6 +74,8 @@ Changed
   the length of long strings. This is significantly faster for long strings that are similar
 * ``Indel`` calculated the LCS using a ``score_cutoff`` that was twice as loose as required,
   which doubled the width of the calculated band
+* the ``workers`` argument uses a small built-in thread pool instead of Taskflow, so Taskflow
+  is no longer a build dependency.
 
 
 [3.14.7] - 2026-12-01

@@ -103,8 +103,7 @@ create_cython_target(process_cpp_impl)
 rf_add_library(process_cpp_impl ${process_cpp_impl})
 target_compile_features(process_cpp_impl PUBLIC cxx_std_17)
 target_include_directories(process_cpp_impl PRIVATE ${RF_BASE_DIR}/rapidfuzz)
-target_link_libraries(process_cpp_impl PRIVATE Taskflow::Taskflow
-                                               rapidfuzz::rapidfuzz)
+target_link_libraries(process_cpp_impl PRIVATE rapidfuzz::rapidfuzz)
 
 # check if we need to link with libatomic (not needed on Windows)
 if(NOT Windows)

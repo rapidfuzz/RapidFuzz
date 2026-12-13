@@ -2,8 +2,7 @@
 #include <chrono>
 #include "cpp_common.hpp"
 #include "rapidfuzz.h"
-#include "taskflow/taskflow.hpp"
-#include "taskflow/algorithm/for_each.hpp"
+#include "thread_pool.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -11,7 +10,6 @@
 #include <exception>
 #include <limits>
 #include <mutex>
-#include <optional>
 #include <stdexcept>
 #include <thread>
 #include <type_traits>
@@ -478,61 +476,72 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
         PyEval_RestoreThread(save);
     };
 
+    int64_t step_count = (rows + step_size - 1) / step_size;
+    workers = static_cast<int>(std::min<int64_t>(resolve_workers(workers), step_count));
+
     /* for these cases spawning threads causes too much overhead to be worth it */
-    if (workers == 0 || workers == 1) {
+    if (workers <= 1) {
         run_serial();
         return;
     }
 
-    workers = resolve_workers(workers);
-
-    /* creating threads can fail (e.g. in restricted containers / emulators, or when hitting
-     * resource limits). The GIL has to be held again whenever an exception leaves this function,
-     * since it is converted into a Python exception afterwards. Instead of failing, fall back to
-     * processing everything on the calling thread. */
-    std::optional<tf::Executor> executor;
-    try {
-        executor.emplace(workers);
-    }
-    catch (...) {
+    /* threads that fail to start (e.g. in restricted containers or because of resource limits)
+     * only reduce the parallelism. Without any thread everything runs on the calling thread */
+    ThreadPool pool;
+    size_t threads = pool.reserve(static_cast<size_t>(workers));
+    if (threads == 0) {
         run_serial();
         return;
     }
 
-    std::exception_ptr exception = nullptr;
-    std::atomic<int> exceptions_occurred{0};
-    tf::Taskflow taskflow;
+    struct LoopJob final : ThreadPool::Job {
+        Func& func;
+        int64_t rows;
+        int64_t step_size;
+        int64_t step_count;
+        std::atomic<int64_t> next_step{0};
+        std::atomic<bool> cancelled{false};
+        std::exception_ptr exception = nullptr;
+        std::atomic<int> exceptions_occurred{0};
 
-    taskflow.for_each_index((int64_t)0, rows, step_size, [&](int64_t row) {
-        /* skip work after an exception occurred */
-        if (exceptions_occurred.load() > 0) {
-            return;
-        }
-        try {
-            int64_t row_end = std::min(row + step_size, rows);
-            func(row, row_end);
-        }
-        catch (...) {
-            /* only store first exception */
-            if (exceptions_occurred.fetch_add(1) == 0) {
-                exception = std::current_exception();
+        LoopJob(Func& func_, int64_t rows_, int64_t step_size_, int64_t step_count_)
+            : func(func_), rows(rows_), step_size(step_size_), step_count(step_count_)
+        {}
+
+        void work() noexcept override
+        {
+            for (;;) {
+                int64_t step = next_step.fetch_add(1, std::memory_order_relaxed);
+                if (step >= step_count) return;
+                /* skip work after an exception or interrupt */
+                if (cancelled.load(std::memory_order_relaxed)) continue;
+
+                try {
+                    int64_t row = step * step_size;
+                    func(row, std::min(row + step_size, rows));
+                }
+                catch (...) {
+                    cancelled.store(true, std::memory_order_relaxed);
+                    /* only store first exception */
+                    if (exceptions_occurred.fetch_add(1) == 0) exception = std::current_exception();
+                }
             }
         }
-    });
+    };
 
-    auto future = executor->run(taskflow);
-    while (future.wait_for(1s) != std::future_status::ready) {
+    LoopJob job(func, rows, step_size, step_count);
+    pool.submit(job, threads);
+    while (!pool.wait_for(job, 1s)) {
         if (KeyboardInterruptOccured(save)) {
-            exceptions_occurred.fetch_add(1);
-            future.wait();
+            job.cancelled.store(true, std::memory_order_relaxed);
+            while (!pool.wait_for(job, 1s)) {}
             PyEval_RestoreThread(save);
-            /* exception already set */
             throw std::runtime_error("");
         }
     }
     PyEval_RestoreThread(save);
 
-    if (exception) std::rethrow_exception(exception);
+    if (job.exception) std::rethrow_exception(job.exception);
 }
 
 /**
