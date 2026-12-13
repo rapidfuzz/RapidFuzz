@@ -95,7 +95,7 @@ def similarity(
         else:
             jaro_score_cutoff = max(0.7, _cutoff_jaro_winkler_to_jaro(jaro_score_cutoff, prefix_sim))
 
-    Sim = Jaro.similarity(s1, s2, score_cutoff=jaro_score_cutoff)
+    Sim = Jaro._similarity(s1, s2, score_cutoff=jaro_score_cutoff)
     if Sim > 0.7:
         Sim += prefix * prefix_weight * (1.0 - Sim)
         Sim = min(Sim, 1.0)

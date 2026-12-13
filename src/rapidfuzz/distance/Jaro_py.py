@@ -102,13 +102,17 @@ def similarity(
         s1 = processor(s1)
         s2 = processor(s2)
 
+    s1, s2 = conv_sequences(s1, s2)
+    return _similarity(s1, s2, score_cutoff=score_cutoff)
+
+
+def _similarity(s1, s2, *, score_cutoff=None):
     if len(s1) == 0 and len(s2) == 0:
         return 1.0
 
     if score_cutoff is None:
         score_cutoff = 0
 
-    s1, s2 = conv_sequences(s1, s2)
     pattern_len = len(s1)
     text_len = len(s2)
 

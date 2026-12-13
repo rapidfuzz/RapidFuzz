@@ -73,14 +73,19 @@ def distance(
         If unsupported weights are provided a ValueError is thrown
     """
     validate_score_cutoff(score_cutoff, 0, math.inf)
-    match, _, _ = _check_weights(weights)
+    _check_weights(weights)  # validate before processing
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _distance(s1, s2, weights=weights, score_cutoff=score_cutoff)
+
+
+def _distance(s1, s2, *, weights=(1, -1, -1), score_cutoff=None):
+    match, _, _ = _check_weights(weights)
     maximum = _smith_waterman_maximum(len(s1), len(s2), match)
-    sim = similarity(s1, s2, weights=weights)
+    sim = _similarity(s1, s2, weights=weights)
     dist = maximum - sim
 
     return dist if (score_cutoff is None or dist <= score_cutoff) else score_cutoff + 1
@@ -151,12 +156,17 @@ def similarity(
     23
     """
     validate_score_cutoff(score_cutoff, 0, math.inf)
-    match, mismatch, gap = _check_weights(weights)
+    _check_weights(weights)  # validate before processing
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _similarity(s1, s2, weights=weights, score_cutoff=score_cutoff)
+
+
+def _similarity(s1, s2, *, weights=(1, -1, -1), score_cutoff=None):
+    match, mismatch, gap = _check_weights(weights)
     # best score of an alignment that ends at the current character of s2 and each character of s1
     cache = [0] * len(s1)
     sim = 0
@@ -230,7 +240,7 @@ def normalized_distance(
 
     s1, s2 = conv_sequences(s1, s2)
     maximum = _smith_waterman_maximum(len(s1), len(s2), match)
-    dist = distance(s1, s2, weights=weights)
+    dist = _distance(s1, s2, weights=weights)
     # the maximum is 0 when a string is empty, and only two empty strings are equal
     norm_dist = dist / maximum if maximum else (0.0 if len(s1) == len(s2) else 1.0)
 

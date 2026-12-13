@@ -16,7 +16,8 @@ from rapidfuzz._common_py import (
 from rapidfuzz._utils import ScorerFlag, add_scorer_attrs, is_none, setupPandas
 from rapidfuzz.distance import ScoreAlignment
 from rapidfuzz.distance.Indel_py import (
-    distance as indel_distance,
+    _distance as indel_distance,
+    _normalized_distance as indel_normalized_distance,
     normalized_similarity as indel_normalized_similarity,
 )
 
@@ -60,7 +61,6 @@ def _join_splitted_sequence(seq_list):
     if isinstance(next(iter(seq_list)), bytes):
         return b" ".join(seq_list)
 
-    # an unsigned array is not converted (hashed) again by conv_sequence
     joined = array("Q")
     for seq in seq_list:
         joined.extend(seq)
@@ -118,6 +118,12 @@ def ratio(
         return 0
 
     score = indel_normalized_similarity(s1, s2, processor=processor) * 100
+    return score if score_cutoff is None or score >= score_cutoff else 0.0
+
+
+def _ratio(s1, s2, score_cutoff):
+    # s1 and s2 are already converted
+    score = (1.0 - indel_normalized_distance(s1, s2)) * 100
     return score if score_cutoff is None or score >= score_cutoff else 0.0
 
 
@@ -365,6 +371,11 @@ def _partial_ratio_search(s1, s2, processor, score_cutoff, impl):
         s1 = processor(s1)
         s2 = processor(s2)
 
+    s1, s2 = conv_sequences(s1, s2)
+    return _partial_ratio_search_converted(s1, s2, score_cutoff, impl)
+
+
+def _partial_ratio_search_converted(s1, s2, score_cutoff, impl):
     if score_cutoff is None:
         score_cutoff = 0
 
@@ -373,7 +384,6 @@ def _partial_ratio_search(s1, s2, processor, score_cutoff, impl):
             return None
         return ScoreAlignment(100.0, 0, 0, 0, 0)
 
-    s1, s2 = conv_sequences(s1, s2)
     len1 = len(s1)
     len2 = len(s2)
     if len1 <= len2:
@@ -397,6 +407,15 @@ def _partial_ratio_search(s1, s2, processor, score_cutoff, impl):
         return res
 
     return ScoreAlignment(res.score, res.dest_start, res.dest_end, res.src_start, res.src_end)
+
+
+def _partial_ratio(s1, s2, score_cutoff):
+    # s1 and s2 are already converted
+    alignment = _partial_ratio_search_converted(s1, s2, score_cutoff, _partial_ratio_impl)
+    if alignment is None:
+        return 0
+
+    return alignment.score
 
 
 def partial_ratio(
@@ -539,7 +558,7 @@ def token_sort_ratio(
     s1, s2 = conv_sequences(s1, s2)
     sorted_s1 = _join_splitted_sequence(sorted(_split_sequence(s1)))
     sorted_s2 = _join_splitted_sequence(sorted(_split_sequence(s2)))
-    return ratio(sorted_s1, sorted_s2, score_cutoff=score_cutoff)
+    return _ratio(sorted_s1, sorted_s2, score_cutoff)
 
 
 def token_set_ratio(
@@ -749,7 +768,7 @@ def partial_token_sort_ratio(
     s1, s2 = conv_sequences(s1, s2)
     sorted_s1 = _join_splitted_sequence(sorted(_split_sequence(s1)))
     sorted_s2 = _join_splitted_sequence(sorted(_split_sequence(s2)))
-    return partial_ratio(sorted_s1, sorted_s2, score_cutoff=score_cutoff)
+    return _partial_ratio(sorted_s1, sorted_s2, score_cutoff)
 
 
 def partial_token_set_ratio(
@@ -812,7 +831,7 @@ def partial_token_set_ratio(
 
     diff_ab = _join_splitted_sequence(sorted(tokens_a.difference(tokens_b)))
     diff_ba = _join_splitted_sequence(sorted(tokens_b.difference(tokens_a)))
-    return partial_ratio(diff_ab, diff_ba, score_cutoff=score_cutoff)
+    return _partial_ratio(diff_ab, diff_ba, score_cutoff)
 
 
 def partial_token_ratio(
@@ -877,10 +896,10 @@ def partial_token_ratio(
     diff_ab = tokens_a.difference(tokens_b)
     diff_ba = tokens_b.difference(tokens_a)
 
-    result = partial_ratio(
+    result = _partial_ratio(
         _join_splitted_sequence(sorted(tokens_split_a)),
         _join_splitted_sequence(sorted(tokens_split_b)),
-        score_cutoff=score_cutoff,
+        score_cutoff,
     )
 
     # do not calculate the same partial_ratio twice
@@ -890,10 +909,10 @@ def partial_token_ratio(
     score_cutoff = max(score_cutoff, result)
     return max(
         result,
-        partial_ratio(
+        _partial_ratio(
             _join_splitted_sequence(sorted(diff_ab)),
             _join_splitted_sequence(sorted(diff_ba)),
-            score_cutoff=score_cutoff,
+            score_cutoff,
         ),
     )
 

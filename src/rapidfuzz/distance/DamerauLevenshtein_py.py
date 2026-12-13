@@ -99,6 +99,10 @@ def distance(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _distance(s1, s2, score_cutoff=score_cutoff)
+
+
+def _distance(s1, s2, *, score_cutoff=None):
     dist = _damerau_levenshtein_distance_zhao(s1, s2)
     return dist if (score_cutoff is None or dist <= score_cutoff) else score_cutoff + 1
 
@@ -141,8 +145,12 @@ def similarity(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _similarity(s1, s2, score_cutoff=score_cutoff)
+
+
+def _similarity(s1, s2, *, score_cutoff=None):
     maximum = max(len(s1), len(s2))
-    dist = distance(s1, s2)
+    dist = _distance(s1, s2)
     sim = maximum - dist
     return sim if (score_cutoff is None or sim >= score_cutoff) else 0
 
@@ -189,8 +197,12 @@ def normalized_distance(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _normalized_distance(s1, s2, score_cutoff=score_cutoff)
+
+
+def _normalized_distance(s1, s2, *, score_cutoff=None):
     maximum = max(len(s1), len(s2))
-    dist = distance(s1, s2)
+    dist = _distance(s1, s2)
     norm_dist = dist / maximum if maximum else 0.0
     return norm_dist if (score_cutoff is None or norm_dist <= score_cutoff) else 1.0
 
@@ -237,7 +249,7 @@ def normalized_similarity(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
-    norm_dist = normalized_distance(s1, s2)
+    norm_dist = _normalized_distance(s1, s2)
     norm_sim = 1.0 - norm_dist
     return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0.0
 

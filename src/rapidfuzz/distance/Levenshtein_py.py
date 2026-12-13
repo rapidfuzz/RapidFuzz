@@ -189,12 +189,16 @@ def distance(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _distance(s1, s2, weights=weights, score_cutoff=score_cutoff)
+
+
+def _distance(s1, s2, *, weights=(1, 1, 1), score_cutoff=None):
     if weights is None or weights == (1, 1, 1):
         dist = _uniform_distance(s1, s2)
     elif weights[2] >= weights[0] + weights[1]:
         # substitutions are never optimal, so only the LCS matters
         insert, delete, _ = weights
-        lcs = LCSseq.similarity(s1, s2)
+        lcs = LCSseq._similarity(s1, s2)
         dist = delete * (len(s1) - lcs) + insert * (len(s2) - lcs)
     else:
         dist = _uniform_generic(s1, s2, weights, score_cutoff)
@@ -257,9 +261,13 @@ def similarity(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _similarity(s1, s2, weights=weights, score_cutoff=score_cutoff)
+
+
+def _similarity(s1, s2, *, weights=(1, 1, 1), score_cutoff=None):
     weights = weights or (1, 1, 1)
     maximum = _levenshtein_maximum(s1, s2, weights)
-    dist = distance(s1, s2, weights=weights)
+    dist = _distance(s1, s2, weights=weights)
     sim = maximum - dist
     return sim if (score_cutoff is None or sim >= score_cutoff) else 0
 
@@ -323,9 +331,13 @@ def normalized_distance(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _normalized_distance(s1, s2, weights=weights, score_cutoff=score_cutoff)
+
+
+def _normalized_distance(s1, s2, *, weights=(1, 1, 1), score_cutoff=None):
     weights = weights or (1, 1, 1)
     maximum = _levenshtein_maximum(s1, s2, weights)
-    dist = distance(s1, s2, weights=weights)
+    dist = _distance(s1, s2, weights=weights)
     norm_dist = dist / maximum if maximum else 0.0
     return norm_dist if (score_cutoff is None or norm_dist <= score_cutoff) else 1.0
 
@@ -414,7 +426,7 @@ def normalized_similarity(
 
     s1, s2 = conv_sequences(s1, s2)
     weights = weights or (1, 1, 1)
-    norm_dist = normalized_distance(s1, s2, weights=weights)
+    norm_dist = _normalized_distance(s1, s2, weights=weights)
     norm_sim = 1.0 - norm_dist
     return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0.0
 

@@ -58,6 +58,10 @@ def distance(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _distance(s1, s2, pad=pad, score_cutoff=score_cutoff)
+
+
+def _distance(s1, s2, *, pad=True, score_cutoff=None):
 
     if not pad and len(s1) != len(s2):
         msg = "Sequences are not the same length."
@@ -119,8 +123,12 @@ def similarity(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _similarity(s1, s2, pad=pad, score_cutoff=score_cutoff)
+
+
+def _similarity(s1, s2, *, pad=True, score_cutoff=None):
     maximum = max(len(s1), len(s2))
-    dist = distance(s1, s2, pad=pad)
+    dist = _distance(s1, s2, pad=pad)
     sim = maximum - dist
 
     return sim if (score_cutoff is None or sim >= score_cutoff) else 0
@@ -178,8 +186,12 @@ def normalized_distance(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _normalized_distance(s1, s2, pad=pad, score_cutoff=score_cutoff)
+
+
+def _normalized_distance(s1, s2, *, pad=True, score_cutoff=None):
     maximum = max(len(s1), len(s2))
-    dist = distance(s1, s2, pad=pad)
+    dist = _distance(s1, s2, pad=pad)
     norm_dist = dist / maximum if maximum else 0.0
 
     return norm_dist if (score_cutoff is None or norm_dist <= score_cutoff) else 1.0
@@ -232,8 +244,12 @@ def normalized_similarity(
 
     validate_score_cutoff(score_cutoff, 0.0, 1.0)
 
+    if processor is not None:
+        s1 = processor(s1)
+        s2 = processor(s2)
+
     s1, s2 = conv_sequences(s1, s2)
-    norm_dist = normalized_distance(s1, s2, pad=pad, processor=processor)
+    norm_dist = _normalized_distance(s1, s2, pad=pad)
     norm_sim = 1 - norm_dist
 
     return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0.0

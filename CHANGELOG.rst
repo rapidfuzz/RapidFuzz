@@ -17,7 +17,7 @@ Added
 
 Fixed
 ~~~~~
-* fixed some more edge cases handling differences between python and C++
+* fixed a bunch of edge cases handling differences between python and C++
 * ``cdist`` could return uninitialized values in the rows of ``None`` queries for scorers with SIMD support
 * ``cdist`` and ``cpdist`` crashed when ``workers`` is set and the system refuses to create threads
   (e.g. in restricted containers). They now run on the calling thread in this case

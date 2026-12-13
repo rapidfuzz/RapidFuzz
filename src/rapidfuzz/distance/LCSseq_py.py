@@ -48,6 +48,13 @@ def similarity(
         return 0
 
     s1, s2 = conv_sequences(s1, s2)
+    return _similarity(s1, s2, score_cutoff=score_cutoff)
+
+
+def _similarity(s1, s2, *, score_cutoff=None):
+    if len(s1) == 0:
+        return 0
+
     S = (1 << len(s1)) - 1
     block = {}
     block_get = block.get
@@ -141,8 +148,12 @@ def distance(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _distance(s1, s2, score_cutoff=score_cutoff)
+
+
+def _distance(s1, s2, *, score_cutoff=None):
     maximum = max(len(s1), len(s2))
-    sim = similarity(s1, s2)
+    sim = _similarity(s1, s2)
     dist = maximum - sim
     return dist if (score_cutoff is None or dist <= score_cutoff) else score_cutoff + 1
 
@@ -189,8 +200,12 @@ def normalized_distance(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _normalized_distance(s1, s2, score_cutoff=score_cutoff)
+
+
+def _normalized_distance(s1, s2, *, score_cutoff=None):
     maximum = max(len(s1), len(s2))
-    dist = distance(s1, s2)
+    dist = _distance(s1, s2)
     norm_dist = dist / maximum if maximum else 0.0
     return norm_dist if (score_cutoff is None or norm_dist <= score_cutoff) else 1.0
 
