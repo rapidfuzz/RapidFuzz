@@ -27,12 +27,14 @@ cdef extern from "rapidfuzz.h":
         void* context
 
     ctypedef bool (*RF_Preprocess) (object, RF_String*) except False
+    ctypedef bool (*RF_PreprocessRaw) (const RF_String*, RF_String*) noexcept nogil
 
     uint32_t PREPROCESSOR_STRUCT_VERSION
 
     ctypedef struct RF_Preprocessor:
         uint32_t version
         RF_Preprocess preprocess
+        RF_PreprocessRaw preprocess_raw
 
     ctypedef struct RF_Kwargs:
         void (*dtor) (RF_Kwargs*)

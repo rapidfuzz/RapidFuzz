@@ -52,12 +52,30 @@ typedef struct _RF_String {
 typedef bool (*RF_Preprocess)(PyObject* obj, RF_String* str);
 
 /**
+ * @brief preprocess an already converted string without touching any Python object
+ *
+ * This function is called without holding the GIL and potentially from multiple threads
+ * at the same time, so it has to be thread safe and must not call into the Python C-API.
+ *
+ * For any Python `str` object `obj` the result has to be the same as the result of
+ * RF_Preprocess(obj, out). Callers only use it for `str` objects and fall back to
+ * RF_Preprocess for all other objects.
+ *
+ * @param[in] str string view to preprocess. It is borrowed: it must neither be modified nor freed
+ * @param[out] out preprocessed string, which owns its memory (released through out->dtor)
+ *
+ * @return true on success and false on failure (e.g. out of memory). No Python exception is set.
+ */
+typedef bool (*RF_PreprocessRaw)(const RF_String* str, RF_String* out);
+
+/**
  * @brief struct describing a Processor callback function.
  */
 typedef struct {
-#define PREPROCESSOR_STRUCT_VERSION ((uint32_t)1)
+#define PREPROCESSOR_STRUCT_VERSION ((uint32_t)2)
     uint32_t version;         /**< version number of the structure. Set to PREPROCESSOR_STRUCT_VERSION */
     RF_Preprocess preprocess; /**< function to preprocess string */
+    RF_PreprocessRaw preprocess_raw; /**< optional GIL free version of preprocess (may be NULL) */
 } RF_Preprocessor;
 
 /**

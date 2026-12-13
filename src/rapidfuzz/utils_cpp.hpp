@@ -174,3 +174,31 @@ RF_String default_process_with_marks_func(RF_String sentence)
 #undef X_ENUM
     }
 }
+
+/* GIL free versions used through RF_Preprocessor::preprocess_raw. They receive a borrowed view
+ * into a Python string, so the processing always happens on a copy. */
+template <RF_String (*ProcessFunc)(RF_String)>
+static inline bool preprocess_raw_impl(const RF_String* str, RF_String* out) noexcept
+{
+    try {
+        RF_String view = *str;
+        /* without a dtor the process functions work on a copy of the data */
+        view.dtor = nullptr;
+        view.context = nullptr;
+        *out = ProcessFunc(view);
+        return true;
+    }
+    catch (...) {
+        return false;
+    }
+}
+
+static inline bool default_process_raw(const RF_String* str, RF_String* out) noexcept
+{
+    return preprocess_raw_impl<default_process_func>(str, out);
+}
+
+static inline bool default_process_with_marks_raw(const RF_String* str, RF_String* out) noexcept
+{
+    return preprocess_raw_impl<default_process_with_marks_func>(str, out);
+}

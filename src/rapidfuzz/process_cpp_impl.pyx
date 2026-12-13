@@ -12,6 +12,9 @@ from cpp_common cimport (
     SetFuncAttrs,
     conv_sequence_with_none,
     conv_sequence,
+    convert_string,
+    get_processor_context,
+    get_processor_raw,
     get_score_cutoff_f64,
     get_score_cutoff_i64,
     get_score_cutoff_size_t,
@@ -45,6 +48,7 @@ from rapidfuzz cimport (
     PREPROCESSOR_STRUCT_VERSION,
     RF_Kwargs,
     RF_Preprocess,
+    RF_PreprocessRaw,
     RF_Preprocessor,
     RF_Scorer,
     RF_ScorerFlags,
@@ -152,6 +156,9 @@ cdef extern from "process_cpp.hpp":
         const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, MatrixType, int, T, T, T) except +
     RfMatrix cpdist_cpp_impl[T](    const RF_Kwargs*, RF_Scorer*,
         const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, MatrixType, int, T, T, T) except +
+
+    int preprocess_worker_count(int, int64_t)
+    void preprocess_raw_parallel(RF_PreprocessRaw, vector[RF_StringWrapper]&, const vector[int64_t]&, int) except +
 
 
 cdef inline vector[DictStringElem] preprocess_dict(queries, processor) except *:
@@ -1688,11 +1695,15 @@ cdef inline vector[PyObjectWrapper] preprocess_py(queries, processor) except *:
 
     return move(proc_queries)
 
-cdef inline vector[RF_StringWrapper] preprocess(const RF_ScorerFlags* scorer_flags, queries, processor) except *:
+cdef inline vector[RF_StringWrapper] preprocess(const RF_ScorerFlags* scorer_flags, queries, processor, int workers) except *:
     cdef vector[RF_StringWrapper] proc_queries
+    cdef vector[int64_t] pending
     cdef int64_t queries_len = <int64_t>len(queries)
     cdef RF_String proc_str
+    cdef RF_String view
     cdef RF_Preprocessor* processor_context = NULL
+    cdef RF_PreprocessRaw preprocess_raw = NULL
+    cdef int raw_workers = 1
     flags = scorer_flags.flags
     proc_queries.reserve(queries_len)
 
@@ -1708,18 +1719,32 @@ cdef inline vector[RF_StringWrapper] preprocess(const RF_ScorerFlags* scorer_fla
             else:
                 proc_queries.emplace_back(proc_str, <PyObject*>query)
     else:
-        processor_capsule = getattr(processor, '_RF_Preprocess', processor)
-        if PyCapsule_IsValid(processor_capsule, NULL):
-            processor_context = <RF_Preprocessor*>PyCapsule_GetPointer(processor_capsule, NULL)
+        processor_context = get_processor_context(processor)
 
         # use RapidFuzz C-Api
-        if processor_context != NULL and processor_context.version == PREPROCESSOR_STRUCT_VERSION:
+        if processor_context != NULL:
+            preprocess_raw = get_processor_raw(processor_context)
+            raw_workers = preprocess_worker_count(workers, queries_len)
             for query in queries:
-                if is_none(query) and flags & RF_SCORER_NONE_IS_WORST_SCORE:
+                # checked first, since a str is never None and is_none is comparably expensive
+                if preprocess_raw != NULL and isinstance(query, str):
+                    if raw_workers == 1:
+                        # process right away, while the string data is still cached
+                        view = convert_string(query)
+                        if not preprocess_raw(&view, &proc_str):
+                            raise MemoryError
+                        proc_queries.emplace_back(proc_str, <PyObject*>query)
+                    else:
+                        # store a borrowed view into the string, which is processed without the GIL below
+                        pending.push_back(<int64_t>proc_queries.size())
+                        proc_queries.emplace_back(convert_string(query), <PyObject*>query)
+                elif is_none(query) and flags & RF_SCORER_NONE_IS_WORST_SCORE:
                     proc_queries.emplace_back()
                 else:
                     processor_context.preprocess(query, &proc_str)
                     proc_queries.emplace_back(proc_str, <PyObject*>query)
+
+            preprocess_raw_parallel(preprocess_raw, proc_queries, pending, raw_workers)
 
         # Call Processor through Python
         else:
@@ -1818,8 +1843,8 @@ cdef Matrix cpdist_cpp(
     int c_workers,
     const RF_Kwargs* scorer_kwargs
 ):
-    proc_queries = preprocess(scorer_flags, queries, processor)
-    proc_choices = preprocess(scorer_flags, choices, processor)
+    proc_queries = preprocess(scorer_flags, queries, processor, c_workers)
+    proc_choices = preprocess(scorer_flags, choices, processor, c_workers)
     flags = scorer_flags.flags
     cdef Matrix matrix = Matrix(vector_output=True)
 
@@ -1870,8 +1895,8 @@ cdef Matrix cdist_two_lists(
     int c_workers,
     const RF_Kwargs* scorer_kwargs
 ):
-    proc_queries = preprocess(scorer_flags, queries, processor)
-    proc_choices = preprocess(scorer_flags, choices, processor)
+    proc_queries = preprocess(scorer_flags, queries, processor, c_workers)
+    proc_choices = preprocess(scorer_flags, choices, processor, c_workers)
     flags = scorer_flags.flags
     cdef Matrix matrix = Matrix()
 
@@ -1925,7 +1950,7 @@ cdef Matrix cdist_single_list(
     int c_workers,
     const RF_Kwargs* scorer_kwargs
 ):
-    proc_queries = preprocess(scorer_flags, queries, processor)
+    proc_queries = preprocess(scorer_flags, queries, processor, c_workers)
     flags = scorer_flags.flags
     cdef Matrix matrix = Matrix()
 

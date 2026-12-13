@@ -16,6 +16,7 @@ from rapidfuzz cimport (
     RF_Kwargs,
     RF_KwargsInit,
     RF_Preprocess,
+    RF_PreprocessRaw,
     RF_Preprocessor,
     RF_Scorer,
     RF_ScorerFlags,
@@ -410,7 +411,7 @@ cdef inline bool preprocess_strings(s1, s2, processor, RF_StringWrapper* s1_proc
         if PyCapsule_IsValid(processor_capsule, NULL):
             preprocess_context = <RF_Preprocessor*>PyCapsule_GetPointer(processor_capsule, NULL)
 
-        if preprocess_context != NULL and preprocess_context.version == 1:
+        if preprocess_context != NULL and preprocess_context.version == PREPROCESSOR_STRUCT_VERSION:
             preprocess_context.preprocess(s1, &(s1_proc[0].string))
             preprocess_context.preprocess(s2, &(s2_proc[0].string))
         else:
@@ -451,11 +452,27 @@ cdef inline void SetScorerAttrs(cpp_func, py_func, RF_Scorer* context) except *:
     # used to detect the function hasn't been wrapped afterwards
     cpp_func._RF_OriginalScorer = cpp_func
 
-cdef inline RF_Preprocessor CreateProcessorContext(RF_Preprocess preprocess) except *:
+cdef inline RF_Preprocessor CreateProcessorContext(RF_Preprocess preprocess, RF_PreprocessRaw preprocess_raw=NULL) except *:
     cdef RF_Preprocessor context
     context.version = PREPROCESSOR_STRUCT_VERSION
     context.preprocess = preprocess
+    context.preprocess_raw = preprocess_raw
     return context
+
+cdef inline RF_Preprocessor* get_processor_context(processor) except? NULL:
+    cdef RF_Preprocessor* context = NULL
+    processor_capsule = getattr(processor, '_RF_Preprocess', processor)
+    if PyCapsule_IsValid(processor_capsule, NULL):
+        context = <RF_Preprocessor*>PyCapsule_GetPointer(processor_capsule, NULL)
+
+    if context != NULL and context.version == PREPROCESSOR_STRUCT_VERSION:
+        return context
+    return NULL
+
+cdef inline RF_PreprocessRaw get_processor_raw(const RF_Preprocessor* context) noexcept:
+    if context != NULL:
+        return context.preprocess_raw
+    return NULL
 
 cdef inline void SetProcessorAttrs(cpp_func, py_func, RF_Preprocessor* context) except *:
     SetFuncAttrs(cpp_func, py_func)

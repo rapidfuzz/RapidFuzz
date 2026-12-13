@@ -1,6 +1,6 @@
 Changelog
 ---------
-[3.15.0] -
+[4.0.0] -
 ^^^^^^^^^^^^^^^^^^^^^
 Added
 ~~~~~
@@ -10,10 +10,15 @@ Added
 * add ``OSA::editops`` and ``OSA::opcodes``
 * add ``distance.SmithWaterman``, the score of the best local alignment of two strings, and
   ``SmithWaterman.alignment`` for its position in both strings (#175)
+* add the optional ``preprocess_raw`` member to ``RF_Preprocessor``, which preprocesses strings without
+  the GIL. ``cdist`` and ``cpdist`` use it to run ``default_process`` and ``default_process_with_marks``
+  on multiple threads when ``workers`` is set. This bumps ``PREPROCESSOR_STRUCT_VERSION`` to 2, processors
+  using version 1 of the struct are called through Python
 
 Fixed
 ~~~~~
 * fixed some more edge cases handling differences between python and C++
+* ``cdist`` could return uninitialized values in the rows of ``None`` queries for scorers with SIMD support
 * fixed results exactly at ``score_cutoff`` being dropped due to rounding when converting the cutoff between scales
 * match results for partial_ratio_alignment in C++ and python
 * ``partial_ratio`` and ``partial_ratio_alignment`` in the pure Python fallback returned a perfect
