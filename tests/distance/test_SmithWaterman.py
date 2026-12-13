@@ -37,7 +37,7 @@ def check_invalid_weights(weights, exception, msg):
     names = ["distance", "similarity", "normalized_distance", "normalized_similarity"]
     for module in [metrics_py, *cpp_scorer_modules]:
         for name in [*names, "alignment"]:
-            for s1, s2 in [("ab", "ba"), ("", "")]:
+            for s1, s2 in [("ab", "ba"), ("", ""), ("", "ab")]:
                 with pytest.raises(exception, match=msg):
                     getattr(module, "smith_waterman_" + name)(s1, s2, weights=weights)
 
@@ -57,8 +57,9 @@ def test_simple():
     assert SmithWaterman.distance("", "") == 0
     assert SmithWaterman.normalized_similarity("", "") == 1.0
     assert SmithWaterman.normalized_distance("", "") == 0.0
+    # the distance is 0 as well, but the normalized values treat the strings as completely different
     assert SmithWaterman.similarity("", "abc") == 0
-    assert SmithWaterman.distance("", "abc") == 1
+    assert SmithWaterman.distance("", "abc") == 0
     assert SmithWaterman.normalized_similarity("", "abc") == 0.0
     assert SmithWaterman.normalized_distance("", "abc") == 1.0
     assert SmithWaterman.similarity("abc", "xyz") == 0
@@ -93,6 +94,14 @@ def test_score_cutoff():
     assert SmithWaterman.normalized_similarity(team, typo, score_cutoff=0.9) == 0.0
     assert SmithWaterman.normalized_distance(team, typo, score_cutoff=0.2) == pytest.approx(2 / 13)
     assert SmithWaterman.normalized_distance(team, typo, score_cutoff=0.1) == 1.0
+
+    # with a score_cutoff too, exactly one empty string gives a distance of 0 but the worst normalized values,
+    # and two empty strings are equal
+    assert SmithWaterman.distance("", team, score_cutoff=0) == 0
+    assert SmithWaterman.normalized_similarity("", team, score_cutoff=0.5) == 0.0
+    assert SmithWaterman.normalized_distance("", team, score_cutoff=1.0) == 1.0
+    assert SmithWaterman.normalized_similarity("", "", score_cutoff=1.0) == 1.0
+    assert SmithWaterman.normalized_distance("", "", score_cutoff=0.0) == 0.0
 
 
 def test_words():

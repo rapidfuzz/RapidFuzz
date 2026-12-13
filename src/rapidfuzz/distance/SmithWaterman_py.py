@@ -23,10 +23,7 @@ def _check_weights(weights):
 
 
 def _smith_waterman_maximum(len1, len2, match):
-    if len1 == len2:
-        return len1 * match
-
-    return max(min(len1, len2), 1) * match
+    return min(len1, len2) * match
 
 
 def distance(
@@ -42,8 +39,8 @@ def distance(
 
     This is calculated as ``maximum - similarity``. The maximum is the score
     of an alignment that matches all of the shorter string, which is
-    ``match * min(len1, len2)``. When exactly one of the strings is empty
-    the maximum is ``match``.
+    ``match * min(len1, len2)``. So when exactly one of the strings is
+    empty, the distance is 0, while the normalized distance is 1.0.
 
     Parameters
     ----------
@@ -189,8 +186,8 @@ def normalized_distance(
     Calculates a normalized Smith-Waterman distance in the range [1, 0].
 
     This is calculated as ``distance / maximum``, where maximum is
-    ``match * min(len1, len2)``, or ``match`` when exactly one of the strings
-    is empty.
+    ``match * min(len1, len2)``. When exactly one of the strings is empty,
+    the normalized distance is 1.0.
 
     Parameters
     ----------
@@ -234,7 +231,8 @@ def normalized_distance(
     s1, s2 = conv_sequences(s1, s2)
     maximum = _smith_waterman_maximum(len(s1), len(s2), match)
     dist = distance(s1, s2, weights=weights)
-    norm_dist = dist / maximum if maximum else 0.0
+    # the maximum is 0 when a string is empty, and only two empty strings are equal
+    norm_dist = dist / maximum if maximum else (0.0 if len(s1) == len(s2) else 1.0)
 
     return norm_dist if (score_cutoff is None or norm_dist <= score_cutoff) else 1.0
 

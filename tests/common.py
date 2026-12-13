@@ -326,7 +326,8 @@ class GenericScorer:
         # score_cutoff = kwargs.get("score_cutoff")
         kwargs = {k: v for k, v in kwargs.items() if k != "score_cutoff"}
 
-        maximum = self.get_scorer_flags(s1, s2, **kwargs)["maximum"]
+        flags = self.get_scorer_flags(s1, s2, **kwargs)
+        maximum = flags["maximum"]
 
         dist = call_and_maybe_catch(self._distance, s1, s2, catch_exceptions=catch_exceptions, **kwargs)
         sim = call_and_maybe_catch(self._similarity, s1, s2, catch_exceptions=catch_exceptions, **kwargs)
@@ -346,8 +347,9 @@ class GenericScorer:
             assert pytest.approx(dist / maximum) == norm_dist
             assert pytest.approx(sim / maximum) == norm_sim
         else:
-            assert pytest.approx(0.0) == norm_dist
-            assert pytest.approx(1.0) == norm_sim
+            expected_norm_sim = flags.get("norm_sim_if_maximum_is_0", 1.0)
+            assert pytest.approx(1.0 - expected_norm_sim) == norm_dist
+            assert pytest.approx(expected_norm_sim) == norm_sim
 
         return dist, sim, norm_dist, norm_sim
 

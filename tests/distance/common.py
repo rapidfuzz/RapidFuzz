@@ -145,9 +145,12 @@ def get_scorer_flags_smith_waterman(s1, s2, weights=(1, -1, -1), **kwargs):
     if is_none(s1) or is_none(s2):
         return {"maximum": None, "symmetric": True}
 
-    # with exactly one empty string the maximum is one match, so the normalized similarity is 0
-    length = len(s1) if len(s1) == len(s2) else max(min(len(s1), len(s2)), 1)
-    return {"maximum": weights[0] * length, "symmetric": True}
+    return {
+        "maximum": weights[0] * min(len(s1), len(s2)),
+        "symmetric": True,
+        # the maximum is 0 when a string is empty, and only two empty strings are equal
+        "norm_sim_if_maximum_is_0": 1.0 if len(s1) == len(s2) else 0.0,
+    }
 
 
 SmithWaterman = create_generic_scorer("smith_waterman", get_scorer_flags_smith_waterman)
