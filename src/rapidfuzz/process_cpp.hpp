@@ -565,8 +565,8 @@ static Matrix cdist_two_lists_impl(const RF_ScorerFlags* scorer_flags, const RF_
     if (multiStringInit) {
         std::vector<size_t> row_idx(rows);
         std::iota(row_idx.begin(), row_idx.end(), 0);
-        auto none_begin = std::remove_if(row_idx.begin(), row_idx.end(), [&queries](size_t i) {
-            return queries[i].is_none();
+        auto none_begin = std::stable_partition(row_idx.begin(), row_idx.end(), [&queries](size_t i) {
+            return !queries[i].is_none();
         });
 
         for (auto it = none_begin; it != row_idx.end(); it++)

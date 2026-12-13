@@ -698,6 +698,27 @@ def test_cdist_not_symmetric():
     )
 
 
+@pytest.mark.parametrize("processor", [None, default_process])
+@pytest.mark.parametrize("workers", [1, -1])
+def test_cdist_none_queries(processor, workers):
+    """
+    rows of None queries have to be filled with the worst score. These rows used to contain
+    uninitialized memory for scorers supporting SIMD, so check this repeatedly to make it likely
+    that dirty memory is reused
+    """
+    np = pytest.importorskip("numpy")
+    queries = ["abc", None, float("nan"), "x y", "abd"] * 20
+    choices = ["abc", "abd", None, "xy"]
+    expected = np.array(
+        [[0 if q is None or c is None or q != q else fuzz.ratio(q, c) for c in choices] for q in queries],
+        dtype=np.float32,
+    )
+    for _ in range(20):
+        res = process_cpp.cdist(queries, choices, scorer=fuzz.ratio, processor=processor, workers=workers)
+        assert np.array_equal(res, expected)
+
+
+
 def test_cpdist_not_same_length():
     pytest.importorskip("numpy")
     with pytest.raises(ValueError, match="Length of queries and choices must be the same!"):
