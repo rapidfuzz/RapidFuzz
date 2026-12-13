@@ -521,5 +521,26 @@ try:
         scorer_kwargs: dict[str, Any] | None = None,
     ) -> npt.NDArray[Any]: ...
 
+    class Matcher:
+        def __init__(
+            self,
+            choices: Collection[Any | None] | Mapping[Any, Any | None],
+            scorer: Callable[..., float],
+            *,
+            processor: Callable[[Any], Sequence[Hashable]] | None = None,
+            scorer_kwargs: dict[str, Any] | None = None,
+        ) -> None: ...
+        def __len__(self) -> int: ...
+        def all(
+            self,
+            queries: Collection[Any | None] | None = None,
+            *,
+            score_cutoff: float | None = None,
+            score_hint: float | None = None,
+            score_multiplier: float = 1,
+            dtype: npt.DTypeLike | None = None,
+            workers: int = 1,
+        ) -> npt.NDArray[Any]: ...
+
 except ImportError:
     pass

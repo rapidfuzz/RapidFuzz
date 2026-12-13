@@ -20,3 +20,8 @@ extract_iter
 extractOne
 ----------
 .. autofunction:: rapidfuzz.process.extractOne
+
+Matcher
+-------
+.. autoclass:: rapidfuzz.process.Matcher
+   :members: all

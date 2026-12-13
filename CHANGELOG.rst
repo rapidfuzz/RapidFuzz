@@ -14,6 +14,8 @@ Added
   the GIL. ``cdist`` and ``cpdist`` use it to run ``default_process`` and ``default_process_with_marks``
   on multiple threads when ``workers`` is set. This bumps ``PREPROCESSOR_STRUCT_VERSION`` to 2, processors
   using version 1 of the struct are called through Python
+* add the class ``process.Matcher``, which preprocesses a collection of choices once.
+  ``Matcher.all`` compares them with queries like ``cdist``, or with themselves when no queries are given
 
 Fixed
 ~~~~~

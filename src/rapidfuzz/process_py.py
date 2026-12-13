@@ -7,7 +7,7 @@ import heapq
 from rapidfuzz._utils import ScorerFlag, is_none, setupPandas
 from rapidfuzz.fuzz import WRatio, ratio
 
-__all__ = ["cdist", "extract", "extractOne", "extract_iter"]
+__all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"]
 
 
 def _get_scorer_flags_py(scorer, scorer_kwargs):
@@ -57,8 +57,8 @@ def extract_iter(
         This is used to select a faster implementation. Default is None,
         which deactivates this behaviour.
     scorer_kwargs : dict[str, Any], optional
-        any other named parameters are passed to the scorer. This can be used to pass
-        e.g. weights to `Levenshtein.distance`
+        keyword arguments passed to the scorer, e.g. ``{"weights": (1, 2, 1)}`` to pass
+        weights to `Levenshtein.distance`
 
     Yields
     -------
@@ -165,8 +165,8 @@ def extractOne(
         This is used to select a faster implementation. Default is None,
         which deactivates this behaviour.
     scorer_kwargs : dict[str, Any], optional
-        any other named parameters are passed to the scorer. This can be used to pass
-        e.g. weights to `Levenshtein.distance`
+        keyword arguments passed to the scorer, e.g. ``{"weights": (1, 2, 1)}`` to pass
+        weights to `Levenshtein.distance`
 
     Returns
     -------
@@ -344,8 +344,8 @@ def extract(
         This is used to select a faster implementation. Default is None,
         which deactivates this behaviour.
     scorer_kwargs : dict[str, Any], optional
-        any other named parameters are passed to the scorer. This can be used to pass
-        e.g. weights to `Levenshtein.distance`
+        keyword arguments passed to the scorer, e.g. ``{"weights": (1, 2, 1)}`` to pass
+        weights to `Levenshtein.distance`
 
     Returns
     -------
@@ -462,6 +462,41 @@ def _round_score(score):
     return rounded
 
 
+def _preprocess_list(strings, processor):
+    if processor is None or processor is False:
+        return list(strings)
+    return [x if is_none(x) else processor(x) for x in strings]
+
+
+def _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs):
+    """
+    compares the preprocessed queries with the preprocessed choices. When proc_choices is None
+    the queries are compared with themselves, which requires a symmetric scorer
+    """
+    import numpy as np
+
+    dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
+    is_integer = np.issubdtype(dtype, np.integer)
+
+    def score_func(s1, s2):
+        score = scorer(s1, s2, score_cutoff=score_cutoff, **scorer_kwargs) * score_multiplier
+        return _round_score(score) if is_integer else score
+
+    if proc_choices is None:
+        results = np.zeros((len(proc_queries), len(proc_queries)), dtype=dtype)
+        for i, proc_query in enumerate(proc_queries):
+            results[i, i] = score_func(proc_query, proc_query)
+            for j in range(i + 1, len(proc_queries)):
+                results[i, j] = results[j, i] = score_func(proc_query, proc_queries[j])
+        return results
+
+    results = np.zeros((len(proc_queries), len(proc_choices)), dtype=dtype)
+    for i, proc_query in enumerate(proc_queries):
+        for j, proc_choice in enumerate(proc_choices):
+            results[i, j] = score_func(proc_query, proc_choice)
+    return results
+
+
 def cdist(
     queries,
     choices,
@@ -519,11 +554,11 @@ def cdist(
     workers : int, optional
         The calculation is subdivided into workers sections and evaluated in parallel.
         Supply -1 to use all available CPU cores.
-        This argument is only available for scorers using the RapidFuzz C-API so far, since it
-        releases the Python GIL.
+        This only has an effect for scorers using the RapidFuzz C-API, since they can run
+        without the Python GIL. Other scorers ignore it and run on a single thread.
     scorer_kwargs : dict[str, Any], optional
-        any other named parameters are passed to the scorer. This can be used to pass
-        e.g. weights to `Levenshtein.distance`
+        keyword arguments passed to the scorer, e.g. ``{"weights": (1, 2, 1)}`` to pass
+        weights to `Levenshtein.distance`
 
     Returns
     -------
@@ -531,66 +566,19 @@ def cdist(
         Returns a matrix of dtype with the distance/similarity between each pair
         of the two collections of inputs.
     """
-    import numpy as np
-
     _ = workers, score_hint
     scorer_kwargs = scorer_kwargs or {}
     if processor is False:
         processor = None
-    dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
-    results = np.zeros((len(queries), len(choices)), dtype=dtype)
 
     setupPandas()
 
-    if processor is None:
-        proc_choices = list(choices)
-    else:
-        proc_choices = [x if is_none(x) else processor(x) for x in choices]
-
+    proc_choices = _preprocess_list(choices, processor)
     if queries is choices and _is_symmetric(scorer, scorer_kwargs):
-        for i, proc_query in enumerate(proc_choices):
-            score = scorer(proc_query, proc_query, score_cutoff=score_cutoff, **scorer_kwargs) * score_multiplier
+        return _cdist_impl(proc_choices, None, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs)
 
-            if np.issubdtype(dtype, np.integer):
-                score = _round_score(score)
-
-            results[i, i] = score
-            for j in range(i + 1, len(proc_choices)):
-                score = (
-                    scorer(
-                        proc_query,
-                        proc_choices[j],
-                        score_cutoff=score_cutoff,
-                        **scorer_kwargs,
-                    )
-                    * score_multiplier
-                )
-
-                if np.issubdtype(dtype, np.integer):
-                    score = _round_score(score)
-
-                results[i, j] = results[j, i] = score
-    else:
-        for i, query in enumerate(queries):
-            proc_query = processor(query) if (processor is not None and not is_none(query)) else query
-            for j, choice in enumerate(proc_choices):
-                score = (
-                    scorer(
-                        proc_query,
-                        choice,
-                        score_cutoff=score_cutoff,
-                        **scorer_kwargs,
-                    )
-                    * score_multiplier
-                )
-
-                if np.issubdtype(dtype, np.integer):
-                    score = _round_score(score)
-
-                results[i, j] = score
-
-    return results
-
+    proc_queries = _preprocess_list(queries, processor)
+    return _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs)
 
 def cpdist(
     queries,
@@ -649,11 +637,11 @@ def cpdist(
     workers : int, optional
         The calculation is subdivided into workers sections and evaluated in parallel.
         Supply -1 to use all available CPU cores.
-        This argument is only available for scorers using the RapidFuzz C-API so far, since it
-        releases the Python GIL.
+        This only has an effect for scorers using the RapidFuzz C-API, since they can run
+        without the Python GIL. Other scorers ignore it and run on a single thread.
     scorer_kwargs : dict[str, Any], optional
-        any other named parameters are passed to the scorer. This can be used to pass
-        e.g. weights to `Levenshtein.distance`
+        keyword arguments passed to the scorer, e.g. ``{"weights": (1, 2, 1)}`` to pass
+        weights to `Levenshtein.distance`
 
     Returns
     -------
@@ -700,3 +688,111 @@ def cpdist(
         results[i] = score
 
     return results
+
+
+class Matcher:
+    """
+    Compares queries with a fixed collection of choices.
+
+    The choices are preprocessed once when the object is created, so they can be compared with
+    multiple batches of queries without preprocessing them again.
+
+    Parameters
+    ----------
+    choices : Collection[Sequence[Hashable]] | Mapping[Any, Sequence[Hashable]]
+        strings the queries are compared with. For mappings (e.g. dict or pandas.Series)
+        the values are compared in the order of ``choices.items()``.
+    scorer : Callable
+        callable that is used to calculate the matching score between a query and a choice.
+        This can be any of the scorers included in RapidFuzz (both scorers that calculate the
+        edit distance or the normalized edit distance), or a custom function, which returns
+        a normalized edit distance.
+    processor : Callable, optional
+        Optional callable that is used to preprocess the choices and the queries before
+        comparing them. Default is None, which deactivates this behaviour.
+    scorer_kwargs : dict[str, Any], optional
+        keyword arguments passed to the scorer, e.g. ``{"weights": (1, 2, 1)}`` to pass
+        weights to `Levenshtein.distance`
+    """
+
+    def __init__(self, choices, scorer, *, processor=None, scorer_kwargs=None):
+        setupPandas()
+
+        if processor is False:
+            processor = None
+        if hasattr(choices, "items"):
+            choices = [value for _, value in choices.items()]
+
+        self._scorer = scorer
+        self._processor = processor
+        self._scorer_kwargs = dict(scorer_kwargs) if scorer_kwargs else {}
+        self._proc_choices = _preprocess_list(choices, processor)
+
+    def __len__(self):
+        return len(self._proc_choices)
+
+    def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1):
+        """
+        Compute the distance/similarity between each query and each choice.
+
+        Parameters
+        ----------
+        queries : Collection[Sequence[Hashable]], optional
+            strings to compare with the choices. When not given, the choices are compared
+            with themselves.
+        score_cutoff : Any, optional
+            Optional argument for a score threshold to be passed to the scorer.
+            Default is None, which deactivates this behaviour.
+        score_hint : Any, optional
+            Optional argument for an expected score to be passed to the scorer.
+            This is used to select a faster implementation. Default is None,
+            which deactivates this behaviour.
+        score_multiplier: Any, optional
+            Optional argument to multiply the calculated score with. This is applied as the final step,
+            so e.g. score_cutoff is applied on the unmodified score. This is mostly useful to map from
+            a floating point range to an integer to reduce the memory usage. Default is 1,
+            which deactivates this behaviour.
+        dtype : data-type, optional
+            The desired data-type for the result array: np.float32, np.float64 or any fixed size
+            integer type (np.int8 to np.int64, np.uint8 to np.uint64). Floating point scores are
+            rounded when stored as integers, so e.g. ``fuzz.ratio`` with ``score_multiplier=2.55``
+            and ``np.uint8`` stores the similarity in the range 0-255.
+            If not given, then the type will be np.float32 for scorers returning floating point
+            scores (e.g. ``fuzz.ratio``) and np.uint32 for scorers returning integers
+            (e.g. ``Levenshtein.distance``).
+        workers : int, optional
+            The calculation is subdivided into workers sections and evaluated in parallel.
+            Supply -1 to use all available CPU cores.
+            This only has an effect for scorers using the RapidFuzz C-API, since they can run
+            without the Python GIL. Other scorers ignore it and run on a single thread.
+
+        Returns
+        -------
+        ndarray
+            Returns a matrix of dtype with shape ``(len(queries), len(choices))``, which contains
+            the distance/similarity between each query and each choice.
+        """
+        _ = workers, score_hint
+        setupPandas()
+
+        if queries is None:
+            proc_choices = None if _is_symmetric(self._scorer, self._scorer_kwargs) else self._proc_choices
+            return _cdist_impl(
+                self._proc_choices,
+                proc_choices,
+                self._scorer,
+                score_cutoff,
+                score_multiplier,
+                dtype,
+                self._scorer_kwargs,
+            )
+
+        return _cdist_impl(
+            _preprocess_list(queries, self._processor),
+            self._proc_choices,
+            self._scorer,
+            score_cutoff,
+            score_multiplier,
+            dtype,
+            self._scorer_kwargs,
+        )

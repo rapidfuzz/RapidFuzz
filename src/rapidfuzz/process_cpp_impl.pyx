@@ -150,12 +150,10 @@ cdef extern from "process_cpp.hpp":
         void* m_matrix
         bool vector_output
 
-    RfMatrix cdist_single_list_impl[T](  const RF_ScorerFlags* scorer_flags, const RF_Kwargs*, RF_Scorer*,
-        const vector[RF_StringWrapper]&, MatrixType, int, T, T, T) except +
-    RfMatrix cdist_two_lists_impl[T](    const RF_ScorerFlags* scorer_flags, const RF_Kwargs*, RF_Scorer*,
-        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, MatrixType, int, T, T, T) except +
-    RfMatrix cpdist_cpp_impl[T](    const RF_Kwargs*, RF_Scorer*,
-        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, MatrixType, int, T, T, T) except +
+    RfMatrix cdist_impl[T](const RF_ScorerFlags* scorer_flags, const RF_Kwargs*, RF_Scorer*,
+        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]*, MatrixType, int, T, T, T, T) except +
+    RfMatrix cpdist_cpp_impl[T](const RF_Kwargs*, RF_Scorer*,
+        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, MatrixType, int, T, T, T, T) except +
 
     int preprocess_worker_count(int, int64_t)
     void preprocess_raw_parallel(RF_PreprocessRaw, vector[RF_StringWrapper]&, const vector[int64_t]&, int) except +
@@ -1883,11 +1881,11 @@ cdef Matrix cpdist_cpp(
 
     return matrix
 
-cdef Matrix cdist_two_lists(
-    queries, choices,
+cdef Matrix cdist_cpp(
+    const vector[RF_StringWrapper]& proc_queries,
+    const vector[RF_StringWrapper]* proc_choices,
     RF_Scorer* scorer,
     const RF_ScorerFlags* scorer_flags,
-    processor,
     score_cutoff,
     score_hint,
     score_multiplier,
@@ -1895,69 +1893,16 @@ cdef Matrix cdist_two_lists(
     int c_workers,
     const RF_Kwargs* scorer_kwargs
 ):
-    proc_queries = preprocess(scorer_flags, queries, processor, c_workers)
-    proc_choices = preprocess(scorer_flags, choices, processor, c_workers)
+    """
+    compares the preprocessed queries with the preprocessed choices. When proc_choices is NULL
+    the queries are compared with themselves, which requires a symmetric scorer
+    """
     flags = scorer_flags.flags
     cdef Matrix matrix = Matrix()
 
     if flags & RF_SCORER_FLAG_RESULT_F64:
-        matrix.matrix = cdist_two_lists_impl[double](
-            scorer_flags,
-            scorer_kwargs, scorer, proc_queries, proc_choices,
-            dtype_to_type_num_f64(dtype),
-            c_workers,
-            get_score_cutoff_f64(score_cutoff, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
-            get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
-            <double>score_multiplier,
-            scorer_flags.worst_score.f64,
-        )
-    elif flags & RF_SCORER_FLAG_RESULT_SIZE_T:
-        matrix.matrix = cdist_two_lists_impl[size_t](
-            scorer_flags,
-            scorer_kwargs, scorer, proc_queries, proc_choices,
-            dtype_to_type_num_size_t(dtype),
-            c_workers,
-            get_score_cutoff_size_t(score_cutoff, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
-            get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
-            <size_t>score_multiplier,
-            scorer_flags.worst_score.sizet
-        )
-    elif flags & RF_SCORER_FLAG_RESULT_I64:
-        matrix.matrix = cdist_two_lists_impl[int64_t](
-            scorer_flags,
-            scorer_kwargs, scorer, proc_queries, proc_choices,
-            dtype_to_type_num_i64(dtype),
-            c_workers,
-            get_score_cutoff_i64(score_cutoff, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
-            get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
-            <int64_t>score_multiplier,
-            scorer_flags.worst_score.i64
-        )
-    else:
-        raise ValueError("scorer does not properly use the C-API")
-
-    return matrix
-
-cdef Matrix cdist_single_list(
-    queries,
-    RF_Scorer* scorer,
-    const RF_ScorerFlags* scorer_flags,
-    processor,
-    score_cutoff,
-    score_hint,
-    score_multiplier,
-    dtype,
-    int c_workers,
-    const RF_Kwargs* scorer_kwargs
-):
-    proc_queries = preprocess(scorer_flags, queries, processor, c_workers)
-    flags = scorer_flags.flags
-    cdef Matrix matrix = Matrix()
-
-    if flags & RF_SCORER_FLAG_RESULT_F64:
-        matrix.matrix = cdist_single_list_impl[double](
-            scorer_flags,
-            scorer_kwargs, scorer, proc_queries,
+        matrix.matrix = cdist_impl[double](
+            scorer_flags, scorer_kwargs, scorer, proc_queries, proc_choices,
             dtype_to_type_num_f64(dtype),
             c_workers,
             get_score_cutoff_f64(score_cutoff, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
@@ -1966,9 +1911,8 @@ cdef Matrix cdist_single_list(
             scorer_flags.worst_score.f64
         )
     elif flags & RF_SCORER_FLAG_RESULT_SIZE_T:
-        matrix.matrix = cdist_single_list_impl[size_t](
-            scorer_flags,
-            scorer_kwargs, scorer, proc_queries,
+        matrix.matrix = cdist_impl[size_t](
+            scorer_flags, scorer_kwargs, scorer, proc_queries, proc_choices,
             dtype_to_type_num_size_t(dtype),
             c_workers,
             get_score_cutoff_size_t(score_cutoff, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
@@ -1977,9 +1921,8 @@ cdef Matrix cdist_single_list(
             scorer_flags.worst_score.sizet
         )
     elif flags & RF_SCORER_FLAG_RESULT_I64:
-        matrix.matrix = cdist_single_list_impl[int64_t](
-            scorer_flags,
-            scorer_kwargs, scorer, proc_queries,
+        matrix.matrix = cdist_impl[int64_t](
+            scorer_flags, scorer_kwargs, scorer, proc_queries, proc_choices,
             dtype_to_type_num_i64(dtype),
             c_workers,
             get_score_cutoff_i64(score_cutoff, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
@@ -1995,11 +1938,12 @@ cdef Matrix cdist_single_list(
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
-cdef cdist_py(queries, choices, scorer, processor, score_cutoff, score_multiplier, dtype, workers, dict scorer_kwargs):
+cdef cdist_py(
+    const vector[PyObjectWrapper]& proc_queries,
+    const vector[PyObjectWrapper]& proc_choices,
+    scorer, score_cutoff, score_multiplier, dtype, dict scorer_kwargs
+):
     # todo this should handle two similar sequences more efficiently
-
-    proc_queries = preprocess_py(queries, processor)
-    proc_choices = preprocess_py(choices, processor)
     cdef double score
     cdef Matrix matrix = Matrix()
     c_dtype = dtype_to_type_num_py(dtype, scorer, scorer_kwargs)
@@ -2018,6 +1962,10 @@ def cdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None, 
     cdef RF_Scorer* scorer_context = NULL
     cdef RF_ScorerFlags scorer_flags
     cdef bool is_orig_scorer
+    cdef vector[RF_StringWrapper] proc_queries
+    cdef vector[RF_StringWrapper] proc_choices
+    cdef const vector[RF_StringWrapper]* proc_choices_ptr
+    cdef vector[PyObjectWrapper] proc_queries_py
 
     setupPandas()
 
@@ -2034,19 +1982,28 @@ def cdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None, 
         scorer_context.kwargs_init(&kwargs_context.kwargs, scorer_kwargs)
         scorer_context.get_scorer_flags(&kwargs_context.kwargs, &scorer_flags)
 
-        # scorer(queries[i], choices[j]) == scorer(queries[j], choices[i])
-        if scorer_flags.flags & RF_SCORER_FLAG_SYMMETRIC and queries is choices:
-            return cdist_single_list(
-                queries, scorer_context, &scorer_flags, processor,
-                score_cutoff, score_hint, score_multiplier,
-                dtype, workers, &kwargs_context.kwargs)
+        proc_queries = preprocess(&scorer_flags, queries, processor, workers)
+        if queries is not choices:
+            proc_choices = preprocess(&scorer_flags, choices, processor, workers)
+            proc_choices_ptr = &proc_choices
+        # scorer(queries[i], choices[j]) == scorer(queries[j], choices[i]), so only half of the matrix is computed
+        elif scorer_flags.flags & RF_SCORER_FLAG_SYMMETRIC:
+            proc_choices_ptr = NULL
         else:
-            return cdist_two_lists(
-                queries, choices, scorer_context, &scorer_flags, processor,
-                score_cutoff, score_hint, score_multiplier,
-                dtype, workers, &kwargs_context.kwargs)
+            proc_choices_ptr = &proc_queries
 
-    return cdist_py(queries, choices, scorer, processor, score_cutoff, score_multiplier, dtype, workers, scorer_kwargs)
+        return cdist_cpp(
+            proc_queries, proc_choices_ptr, scorer_context, &scorer_flags,
+            score_cutoff, score_hint, score_multiplier,
+            dtype, workers, &kwargs_context.kwargs)
+
+    proc_queries_py = preprocess_py(queries, processor)
+    if queries is choices:
+        return cdist_py(proc_queries_py, proc_queries_py, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs)
+
+    return cdist_py(
+        proc_queries_py, preprocess_py(choices, processor),
+        scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs)
 
 SetFuncAttrs(cdist, process_py.cdist)
 
@@ -2102,3 +2059,90 @@ def cpdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None,
     return cpdist_py(queries, choices, scorer, processor, score_cutoff, score_multiplier, dtype, workers, scorer_kwargs)
 
 SetFuncAttrs(cpdist, process_py.cpdist)
+
+
+cdef class Matcher:
+    """
+    C++ implementation of process_py.Matcher. The choices are preprocessed once on creation.
+    """
+    cdef object _scorer
+    cdef object _processor
+    cdef dict _scorer_kwargs
+    cdef bint _use_capi
+    cdef RF_Scorer* _scorer_context
+    cdef RF_ScorerFlags _scorer_flags
+    cdef RF_KwargsWrapper _kwargs_context
+    # preprocessed choices, when the scorer supports the C-API
+    cdef vector[RF_StringWrapper] _proc_choices
+    # preprocessed choices for all other scorers
+    cdef vector[PyObjectWrapper] _proc_choices_py
+    cdef int64_t _choice_count
+
+    # initialized in __cinit__, so __init__ can not reinitialize an object, which might be used by other threads
+    def __cinit__(self, choices, scorer, *, processor=None, scorer_kwargs=None):
+        cdef RF_Scorer* scorer_context = NULL
+
+        setupPandas()
+
+        if hasattr(choices, "items"):
+            choices = [value for _, value in choices.items()]
+
+        scorer_capsule = getattr(scorer, "_RF_Scorer", scorer)
+        if PyCapsule_IsValid(scorer_capsule, NULL):
+            scorer_context = <RF_Scorer*>PyCapsule_GetPointer(scorer_capsule, NULL)
+
+        self._scorer = scorer
+        self._processor = processor
+        self._scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
+        self._use_capi = (
+            getattr(scorer, "_RF_OriginalScorer", None) is scorer
+            and scorer_context != NULL
+            and scorer_context.version == SCORER_STRUCT_VERSION
+        )
+
+        if self._use_capi:
+            self._scorer_context = scorer_context
+            scorer_context.kwargs_init(&self._kwargs_context.kwargs, self._scorer_kwargs)
+            scorer_context.get_scorer_flags(&self._kwargs_context.kwargs, &self._scorer_flags)
+            self._proc_choices = preprocess(&self._scorer_flags, choices, processor, 1)
+            self._choice_count = <int64_t>self._proc_choices.size()
+        else:
+            self._proc_choices_py = preprocess_py(choices, processor)
+            self._choice_count = <int64_t>self._proc_choices_py.size()
+
+    def __len__(self):
+        return self._choice_count
+
+    def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1):
+        cdef vector[RF_StringWrapper] proc_queries
+        cdef int c_workers = workers
+
+        setupPandas()
+
+        if not self._use_capi:
+            if queries is None:
+                return cdist_py(
+                    self._proc_choices_py, self._proc_choices_py, self._scorer,
+                    score_cutoff, score_multiplier, dtype, self._scorer_kwargs.copy())
+            return cdist_py(
+                preprocess_py(queries, self._processor), self._proc_choices_py, self._scorer,
+                score_cutoff, score_multiplier, dtype, self._scorer_kwargs.copy())
+
+        if queries is None:
+            # scorer(choices[i], choices[j]) == scorer(choices[j], choices[i])
+            if self._scorer_flags.flags & RF_SCORER_FLAG_SYMMETRIC:
+                return cdist_cpp(
+                    self._proc_choices, NULL, self._scorer_context, &self._scorer_flags,
+                    score_cutoff, score_hint, score_multiplier,
+                    dtype, c_workers, &self._kwargs_context.kwargs)
+
+            return cdist_cpp(
+                self._proc_choices, &self._proc_choices, self._scorer_context, &self._scorer_flags,
+                score_cutoff, score_hint, score_multiplier,
+                dtype, c_workers, &self._kwargs_context.kwargs)
+
+        proc_queries = preprocess(&self._scorer_flags, queries, self._processor, c_workers)
+        return cdist_cpp(
+            proc_queries, &self._proc_choices, self._scorer_context, &self._scorer_flags,
+            score_cutoff, score_hint, score_multiplier,
+            dtype, c_workers, &self._kwargs_context.kwargs)

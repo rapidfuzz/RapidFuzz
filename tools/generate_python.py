@@ -128,6 +128,7 @@ generate(
     "rapidfuzz.process",
     "rapidfuzz.process",
     [
+        "Matcher",
         "extract",
         "extractOne",
         "extract_iter",

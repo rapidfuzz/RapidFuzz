@@ -1078,3 +1078,119 @@ def test_extract_processor_compatibility(processor, mapping):
     choices = {"x": "A", "y": "b"} if mapping else ["A", "b"]
     result = process_cpp.extract("a", choices, scorer=fuzz.ratio, processor=processor)
     assert result[0][:2] == ("A", 100 if processor is str.lower else 0)
+
+
+def _ratio_without_capi(s1, s2, **kwargs):
+    return fuzz.ratio(s1, s2, **kwargs)
+
+
+def _random_strings(rng, count, max_len):
+    return ["".join(rng.choices("abcD ,.", k=rng.randint(0, max_len))) for _ in range(count)]
+
+
+@pytest.mark.parametrize(
+    ("scorer", "scorer_kwargs"),
+    [
+        (fuzz.ratio, None),
+        (fuzz.WRatio, None),
+        (Levenshtein.normalized_similarity, None),
+        (Levenshtein.distance, None),
+        # not symmetric, so comparing the choices with themselves computes the full matrix
+        (Levenshtein.distance, {"weights": (1, 2, 1)}),
+        # scorer without C-API support
+        (_ratio_without_capi, None),
+    ],
+)
+@pytest.mark.parametrize("processor", [None, default_process])
+@pytest.mark.parametrize("workers", [1, -1])
+def test_matcher_all(scorer, scorer_kwargs, processor, workers):
+    """
+    Matcher.all has to give the same result as cdist, including when the object is reused
+    and when the choices are compared with themselves
+    """
+    np = pytest.importorskip("numpy")
+    rng = random.Random(2)
+    choices = _random_strings(rng, 150, 70)
+    queries = _random_strings(rng, 40, 70)
+    if scorer not in {Levenshtein.distance}:
+        choices[::13] = [None] * len(choices[::13])
+        queries[1::7] = [None] * len(queries[1::7])
+
+    kwargs = {"scorer": scorer, "processor": processor, "scorer_kwargs": scorer_kwargs}
+    results = []
+    for impl in (process_cpp, process_py):
+        matcher = impl.Matcher(choices, scorer, processor=processor, scorer_kwargs=scorer_kwargs)
+        assert len(matcher) == len(choices)
+
+        res = matcher.all(queries, workers=workers)
+        assert np.array_equal(res, impl.cdist(queries, choices, workers=workers, **kwargs))
+        # the preprocessed choices are reused
+        assert np.array_equal(
+            matcher.all(queries[:5], workers=workers), impl.cdist(queries[:5], choices, workers=workers, **kwargs)
+        )
+        res_self = matcher.all(workers=workers)
+        assert np.array_equal(res_self, impl.cdist(choices, choices, workers=workers, **kwargs))
+        results.append((res, res_self))
+
+    assert np.array_equal(results[0][0], results[1][0])
+    assert np.array_equal(results[0][1], results[1][1])
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_matcher_all_arguments(impl):
+    """
+    score_cutoff, score_multiplier and dtype are applied the same way as in cdist
+    """
+    np = pytest.importorskip("numpy")
+    rng = random.Random(3)
+    choices = _random_strings(rng, 60, 20)
+    queries = _random_strings(rng, 20, 20)
+
+    for scorer, args in [
+        (Levenshtein.distance, {"score_cutoff": 5, "dtype": np.int8}),
+        (fuzz.ratio, {"score_cutoff": 50, "score_multiplier": 2, "dtype": np.uint8}),
+        (fuzz.ratio, {"score_hint": 80, "dtype": np.float64}),
+    ]:
+        matcher = impl.Matcher(choices, scorer=scorer)
+        res = matcher.all(queries, **args)
+        expected = impl.cdist(queries, choices, scorer=scorer, **args)
+        assert res.dtype == expected.dtype
+        assert np.array_equal(res, expected)
+
+        res = matcher.all(**args)
+        expected = impl.cdist(choices, choices, scorer=scorer, **args)
+        assert res.dtype == expected.dtype
+        assert np.array_equal(res, expected)
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_matcher_mapping(impl):
+    """
+    for mappings the values are compared, like in extract
+    """
+    np = pytest.importorskip("numpy")
+    choices = {"a": "apple", "b": "banana", "c": None}
+    expected = impl.cdist(["appel", "banan"], list(choices.values()))
+    assert np.array_equal(impl.Matcher(choices, fuzz.ratio).all(["appel", "banan"]), expected)
+
+    pd = pytest.importorskip("pandas")
+    series = pd.Series(["apple", "banana", None], index=[10, 20, 30])
+    assert np.array_equal(impl.Matcher(series, fuzz.ratio).all(["appel", "banan"]), expected)
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_matcher_empty(impl):
+    pytest.importorskip("numpy")
+    assert impl.Matcher([], fuzz.ratio).all(["a", "b"]).shape == (2, 0)
+    assert impl.Matcher([], fuzz.ratio).all().shape == (0, 0)
+    assert impl.Matcher(["a", "b"], fuzz.ratio).all([]).shape == (0, 2)
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_matcher_requires_scorer(impl):
+    """
+    there is no default scorer, since cdist and extract use different defaults
+    """
+    with pytest.raises(TypeError):
+        impl.Matcher(["a", "b"])
+    assert len(impl.Matcher(["a", "b"], fuzz.ratio)) == 2

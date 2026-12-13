@@ -6,11 +6,12 @@ from __future__ import annotations
 import contextlib
 import os
 
-__all__ = ["cdist", "cpdist", "extract", "extractOne", "extract_iter"]
+__all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"]
 
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
 if _impl == "cpp":  # pragma: no cover
     from rapidfuzz.process_cpp import (  # pyright: ignore[reportMissingImports]
+        Matcher,
         cdist,
         cpdist,
         extract,
@@ -18,11 +19,19 @@ if _impl == "cpp":  # pragma: no cover
         extractOne,
     )
 elif _impl == "python":  # pragma: no cover
-    from rapidfuzz.process_py import cdist, cpdist, extract, extract_iter, extractOne
+    from rapidfuzz.process_py import (
+        Matcher,
+        cdist,
+        cpdist,
+        extract,
+        extract_iter,
+        extractOne,
+    )
 else:
     _imported = False
     with contextlib.suppress(ImportError):
         from rapidfuzz.process_cpp import (  # pyright: ignore[reportMissingImports]
+            Matcher,
             cdist,
             cpdist,
             extract,
@@ -34,6 +43,7 @@ else:
 
     if not _imported:  # pragma: no cover
         from rapidfuzz.process_py import (
+            Matcher,
             cdist,
             cpdist,
             extract,

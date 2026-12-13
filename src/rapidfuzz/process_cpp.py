@@ -2,6 +2,7 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
+from rapidfuzz import process_py
 from rapidfuzz.fuzz import ratio
 from rapidfuzz.process_cpp_impl import (
     FLOAT32 as _FLOAT32,
@@ -14,6 +15,7 @@ from rapidfuzz.process_cpp_impl import (
     UINT16 as _UINT16,
     UINT32 as _UINT32,
     UINT64 as _UINT64,
+    Matcher as _Matcher,
     cdist as _cdist,
     cpdist as _cpdist,
     extract,
@@ -21,7 +23,7 @@ from rapidfuzz.process_cpp_impl import (
     extractOne,
 )
 
-__all__ = ["cdist", "cpdist", "extract", "extractOne", "extract_iter"]
+__all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"]
 
 
 def _dtype_to_type_num(dtype):
@@ -123,3 +125,31 @@ def cpdist(
 
 
 cpdist.__doc__ = _cpdist.__doc__
+
+
+class Matcher:
+    __slots__ = ("_impl",)
+
+    def __init__(self, choices, scorer, *, processor=None, scorer_kwargs=None):
+        self._impl = _Matcher(choices, scorer, processor=processor, scorer_kwargs=scorer_kwargs)
+
+    def __len__(self):
+        return len(self._impl)
+
+    def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1):
+        import numpy as np
+
+        return np.asarray(
+            self._impl.all(
+                queries,
+                score_cutoff=score_cutoff,
+                score_hint=score_hint,
+                score_multiplier=score_multiplier,
+                dtype=_dtype_to_type_num(dtype),
+                workers=workers,
+            )
+        )
+
+
+Matcher.__doc__ = process_py.Matcher.__doc__
+Matcher.all.__doc__ = process_py.Matcher.all.__doc__

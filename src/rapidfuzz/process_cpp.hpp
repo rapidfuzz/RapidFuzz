@@ -950,6 +950,21 @@ static Matrix cdist_two_lists_impl(const RF_ScorerFlags* scorer_flags, const RF_
     return matrix;
 }
 
+/* compares queries with choices, or with themselves when choices is nullptr (requires a symmetric scorer) */
+template <typename T>
+static Matrix cdist_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kwargs, RF_Scorer* scorer,
+                         const std::vector<RF_StringWrapper>& queries, const std::vector<RF_StringWrapper>* choices,
+                         MatrixType dtype, int workers, T score_cutoff, T score_hint, T score_multiplier,
+                         T worst_score)
+{
+    if (!choices)
+        return cdist_single_list_impl<T>(scorer_flags, kwargs, scorer, queries, dtype, workers, score_cutoff,
+                                         score_hint, score_multiplier, worst_score);
+
+    return cdist_two_lists_impl<T>(scorer_flags, kwargs, scorer, queries, *choices, dtype, workers, score_cutoff,
+                                   score_hint, score_multiplier, worst_score);
+}
+
 template <typename T>
 static Matrix cpdist_cpp_impl(const RF_Kwargs* kwargs, RF_Scorer* scorer,
                               const std::vector<RF_StringWrapper>& queries,
