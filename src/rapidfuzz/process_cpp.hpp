@@ -6,6 +6,7 @@
 #include "taskflow/algorithm/for_each.hpp"
 #include <atomic>
 #include <exception>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 using namespace std::chrono_literals;
@@ -446,8 +447,7 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
 {
     PyThreadState* save = PyEval_SaveThread();
 
-    /* for these cases spawning threads causes to much overhead to be worth it */
-    if (workers == 0 || workers == 1) {
+    auto run_serial = [&]() {
         for (int64_t row = 0; row < rows; row += step_size) {
             if (KeyboardInterruptOccured(save)) {
                 PyEval_RestoreThread(save);
@@ -464,6 +464,11 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
         }
 
         PyEval_RestoreThread(save);
+    };
+
+    /* for these cases spawning threads causes to much overhead to be worth it */
+    if (workers == 0 || workers == 1) {
+        run_serial();
         return;
     }
 
@@ -471,9 +476,21 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
         workers = std::thread::hardware_concurrency();
     }
 
+    /* creating threads can fail (e.g. in restricted containers / emulators, or when hitting
+     * resource limits). The GIL has to be held again whenever an exception leaves this function,
+     * since it is converted into a Python exception afterwards. Instead of failing, fall back to
+     * processing everything on the calling thread. */
+    std::optional<tf::Executor> executor;
+    try {
+        executor.emplace(workers);
+    }
+    catch (...) {
+        run_serial();
+        return;
+    }
+
     std::exception_ptr exception = nullptr;
     std::atomic<int> exceptions_occurred{0};
-    tf::Executor executor(workers);
     tf::Taskflow taskflow;
 
     taskflow.for_each_index((int64_t)0, rows, step_size, [&](int64_t row) {
@@ -493,7 +510,7 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
         }
     });
 
-    auto future = executor.run(taskflow);
+    auto future = executor->run(taskflow);
     while (future.wait_for(1s) != std::future_status::ready) {
         if (KeyboardInterruptOccured(save)) {
             exceptions_occurred.fetch_add(1);

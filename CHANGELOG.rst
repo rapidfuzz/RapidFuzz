@@ -19,6 +19,8 @@ Fixed
 ~~~~~
 * fixed some more edge cases handling differences between python and C++
 * ``cdist`` could return uninitialized values in the rows of ``None`` queries for scorers with SIMD support
+* ``cdist`` and ``cpdist`` crashed when ``workers`` is set and the system refuses to create threads
+  (e.g. in restricted containers). They now run on the calling thread in this case
 * fixed results exactly at ``score_cutoff`` being dropped due to rounding when converting the cutoff between scales
 * match results for partial_ratio_alignment in C++ and python
 * ``partial_ratio`` and ``partial_ratio_alignment`` in the pure Python fallback returned a perfect
