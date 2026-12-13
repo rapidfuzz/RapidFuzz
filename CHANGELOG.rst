@@ -19,6 +19,8 @@ Fixed
 ~~~~~
 * fixed a bunch of edge cases handling differences between python and C++
 * ``cdist`` could return uninitialized values in the rows of ``None`` queries for scorers with SIMD support
+* ``cdist`` comparing a list with itself returned the best score instead of the worst score for ``None``
+  compared to an empty string
 * ``cdist`` in the pure Python implementation assumed a scorer wrapped with ``functools.wraps`` was symmetric
   when comparing a list with itself, and returned a mirrored matrix for non-symmetric wrappers
 * ``cdist`` and ``cpdist`` crashed when ``workers`` is set and the system refuses to create threads
@@ -46,6 +48,12 @@ Changed
   which is around 10x faster for integer arrays
 * improve performance of partial ratio by using Semi-local LCS (seaweed combing, Tiskin 2008)
   for longer sequences in C++ and always in python. This reduces the runtime from O(N³) to O(N²)
+* improve performance of ``cdist``:
+
+  - comparing a list with itself (``cdist(x, x)``) uses SIMD now, which makes it up to 7.8x faster
+  - with ``workers`` set, calls with only a few queries are split across all threads (up to 8x faster)
+  - up to 1.6x faster on a single thread for scorers with SIMD support
+
 * use hirschbergs algorithm for ``Indel.editops`` / ``LCS.editops``,
   which reduces the memory usage and is significantly faster for long strings that are similar
 * implement simd backend for arm neon

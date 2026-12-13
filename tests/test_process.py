@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import random
+
 import pytest
 
 from rapidfuzz import fuzz, process_cpp, process_py
@@ -729,6 +731,52 @@ def test_cdist_none_queries(processor, workers):
     for _ in range(20):
         res = process_cpp.cdist(queries, choices, scorer=fuzz.ratio, processor=processor, workers=workers)
         assert np.array_equal(res, expected)
+
+
+@pytest.mark.parametrize("scorer", [fuzz.ratio, fuzz.WRatio, Levenshtein.normalized_similarity])
+@pytest.mark.parametrize("workers", [1, -1])
+def test_cdist_self_compare(scorer, workers):
+    """
+    comparing a list with itself only computes the upper triangle. None has to be the worst score
+    there as well (it used to be compared like an empty string)
+    """
+    pytest.importorskip("numpy")
+
+    rng = random.Random(0)
+    # different lengths, so the strings end up in different simd blocks
+    strings = ["".join(rng.choices("abcd ", k=rng.randint(0, 80))) for _ in range(300)]
+    strings[::17] = [None] * len(strings[::17])
+    strings[5] = ""
+    # the process.cdist test wrapper also checks the result against process_py.cdist
+    res = process.cdist(strings, strings, scorer=scorer, workers=workers)
+    assert (res == res.T).all()
+    assert res[0, 5] == res[5, 0] == 0
+
+
+@pytest.mark.parametrize(
+    ("scorer", "dtype"),
+    [(fuzz.ratio, None), (fuzz.ratio, "uint8"), (Levenshtein.distance, None), (fuzz.WRatio, None)],
+)
+@pytest.mark.parametrize("workers", [1, 8])
+def test_cdist_self_compare_large(scorer, dtype, workers):
+    """
+    large enough to split the columns between workers and to complete the symmetric matrix on
+    multiple threads. A copy of the list is compared using the full matrix, so it can be used as
+    reference for the triangle path
+    """
+    pytest.importorskip("numpy")
+
+    rng = random.Random(1)
+    # mostly short strings, so there are only a few blocks
+    strings = ["".join(rng.choices("abcd ", k=rng.randint(0, 40))) for _ in range(1500)]
+    strings[3::197] = ["".join(rng.choices("abcd ", k=100)) for _ in strings[3::197]]
+    # distances do not support None
+    strings[::89] = [None if scorer != Levenshtein.distance else ""] * len(strings[::89])
+
+    res = process_cpp.cdist(strings, strings, scorer=scorer, dtype=dtype, workers=workers)
+    expected = process_cpp.cdist(strings, list(strings), scorer=scorer, dtype=dtype, workers=workers)
+    assert res.dtype == expected.dtype
+    assert (res == expected).all()
 
 
 @pytest.mark.parametrize("workers", [1, -1])
