@@ -2,7 +2,6 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
-from array import array
 from enum import Enum, auto
 from sys import maxunicode
 
@@ -61,7 +60,7 @@ def _join_splitted_sequence(seq_list):
     if isinstance(next(iter(seq_list)), bytes):
         return b" ".join(seq_list)
 
-    joined = array("Q")
+    joined = []
     for seq in seq_list:
         joined.extend(seq)
         joined.append(ord(" "))

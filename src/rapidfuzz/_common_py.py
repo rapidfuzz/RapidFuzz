@@ -11,38 +11,41 @@ from math import floor, inf, nextafter
 _UINT64_MASK = (1 << 64) - 1
 
 
+def _equals_minus_one(elem: Hashable) -> bool:
+    # `==` runs user code that may raise (e.g. pandas.NA): treat that as "not equal"
+    try:
+        return bool(elem == -1)
+    except Exception:
+        return False
+
+
+def _hash_elem(elem: Hashable) -> int:
+    # hash(-1) == hash(-2) in CPython. -1 is never a valid hash, so it is the key of everything == -1
+    h = hash(elem)
+    if h == -2 and _equals_minus_one(elem):
+        h = -1
+    return h & _UINT64_MASK
+
+
 def conv_sequence(s: Sequence[Hashable]) -> Sequence[Hashable]:
-    # hashes are stored as uint64 (like the C++ implementation) in an unsigned
-    # array, which is not converted again by a second conv_sequence call
+    # hashes are stored as uint64 like in the C++ implementation. Must not be called twice,
+    # since that would hash the keys again
     if isinstance(s, str):
         return list(map(ord, s))
 
     if isinstance(s, bytes):
-        return array("Q", list(s))
+        return list(s)
 
     if isinstance(s, array):
         if s.typecode in ("u", "w"):
             return list(map(ord, s))
-        if s.typecode in ("f", "d"):
-            return array("Q", [hash(x) & _UINT64_MASK for x in s])
-        if s.typecode in ("b", "h", "i", "l", "q"):
-            return array("Q", [x & _UINT64_MASK for x in s])
-
-        return s
+        # hash every element, so equal values get equal keys in every container
+        return [_hash_elem(x) for x in s]
 
     if s is None:
         return s
 
-    res = array("Q")
-    for elem in s:
-        if isinstance(elem, str) and len(elem) == 1:
-            res.append(ord(elem))
-        elif isinstance(elem, int) and elem == -1:
-            res.append(_UINT64_MASK)
-        else:
-            res.append(hash(elem) & _UINT64_MASK)
-
-    return res
+    return [ord(elem) if isinstance(elem, str) and len(elem) == 1 else _hash_elem(elem) for elem in s]
 
 
 def conv_sequences(s1: Sequence[Hashable], s2: Sequence[Hashable]) -> tuple[Sequence[Hashable], Sequence[Hashable]]:

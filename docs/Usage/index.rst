@@ -8,3 +8,4 @@ Usage
    distance/index
    fuzz
    utils
+   sequences

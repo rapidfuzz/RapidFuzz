@@ -255,6 +255,23 @@ cdef extern from "cpp_common.hpp":
     RF_String convert_string(object py_str)
     void validate_string(object py_str, const char* err) except +
 
+cdef inline bint equals_minus_one(elem) noexcept:
+    # `==` runs user code that may raise (e.g. pandas.NA): treat that as "not equal".
+    # noexcept, so the conversion to bint has to happen inside the try block.
+    cdef bint equal
+    try:
+        equal = elem == -1
+    except Exception:
+        return False
+    return equal
+
+cdef inline uint64_t hash_elem(elem) except? 0:
+    # hash(-1) == hash(-2) in CPython. -1 is never a valid hash, so it is the key of everything == -1
+    cdef Py_hash_t h = hash(elem)
+    if h == -2 and equals_minus_one(elem):
+        h = -1
+    return <uint64_t>h
+
 # --- conversion of the elements of arrays, directly from the buffer of the array ---
 # the C types behind the typecodes of array.array
 ctypedef fused signed_int_t:
@@ -277,11 +294,26 @@ ctypedef fused floating_t:
     float
     double
 
+# keys of C integers are equal to hash_elem of the Python int
 cdef inline uint64_t uint64_key(uint64_t x) noexcept nogil:
+    # CPython: hash(int) == int mod (2**61 - 1), and 2**61 == 1 (mod 2**61 - 1)
+    cdef uint64_t M = (<uint64_t>1 << 61) - 1
+    x = (x & M) + (x >> 61)
+    if x >= M:
+        x -= M
     return x
 
 cdef inline uint64_t int64_key(int64_t v) noexcept nogil:
-    return <uint64_t>v
+    cdef uint64_t h
+    if v >= 0:
+        return uint64_key(<uint64_t>v)
+
+    h = uint64_key(0 - <uint64_t>v)
+    if v == -1:
+        return UINT64_MAX
+    if h == 1:
+        return UINT64_MAX - 1
+    return 0 - h
 
 cdef inline void signed_ints_to_keys(signed_int_t* src, Py_ssize_t n, uint64_t* dst) noexcept nogil:
     cdef Py_ssize_t i
@@ -295,8 +327,14 @@ cdef inline void unsigned_ints_to_keys(unsigned_int_t* src, Py_ssize_t n, uint64
 
 cdef inline void floats_to_keys(floating_t* src, Py_ssize_t n, uint64_t* dst) noexcept:
     cdef Py_ssize_t i
+    cdef double v
+    cdef Py_hash_t h
     for i in range(n):
-        dst[i] = <uint64_t>hash(<double>src[i])
+        v = <double>src[i]
+        h = hash(v)
+        if h == -2 and v == -1.0: # see hash_elem
+            h = -1
+        dst[i] = <uint64_t>h
 
 cdef inline bool is_buffer_array(seq) except *:
     # Newer typecodes, 'e' (half precision float) and 'Zf' / 'Zd' (complex, Python 3.15+),
@@ -378,10 +416,8 @@ cdef inline bool hash_sequence(seq, RF_String* s_proc) except False:
             # this is required so e.g. a list of char can be compared to a string
             if isinstance(elem, str) and len(elem) == 1:
                 (<uint64_t*>s_proc.data)[i] = <uint64_t><Py_UCS4>elem
-            elif isinstance(elem, int) and elem == -1:
-                (<uint64_t*>s_proc.data)[i] = <uint64_t>-1
             else:
-                (<uint64_t*>s_proc.data)[i] = <uint64_t>hash(elem)
+                (<uint64_t*>s_proc.data)[i] = hash_elem(elem)
     except Exception as e:
         free(s_proc.data)
         s_proc.data = NULL
