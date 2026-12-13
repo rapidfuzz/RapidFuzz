@@ -20,6 +20,8 @@ cdef extern from "utils_cpp.hpp":
     RF_String default_process_func(RF_String sentence) except +
     object default_process_with_marks_impl(object) except + nogil
     RF_String default_process_with_marks_func(RF_String sentence) except +
+    bool default_process_raw(const RF_String*, RF_String*) noexcept nogil
+    bool default_process_with_marks_raw(const RF_String*, RF_String*) noexcept nogil
 
 def default_process(sentence):
     validate_string(sentence, "sentence must be a String")
@@ -39,7 +41,7 @@ cdef bool default_process_capi(sentence, RF_String* str_) except False:
     str_[0] = proc_str
     return True
 
-cdef RF_Preprocessor DefaultProcessContext = CreateProcessorContext(default_process_capi)
+cdef RF_Preprocessor DefaultProcessContext = CreateProcessorContext(default_process_capi, default_process_raw)
 SetProcessorAttrs(default_process, utils_py.default_process, &DefaultProcessContext)
 
 
@@ -63,5 +65,5 @@ cdef bool default_process_with_marks_capi(sentence, RF_String* str_) except Fals
     str_[0] = proc_str
     return True
 
-cdef RF_Preprocessor DefaultProcessWithMarksContext = CreateProcessorContext(default_process_with_marks_capi)
+cdef RF_Preprocessor DefaultProcessWithMarksContext = CreateProcessorContext(default_process_with_marks_capi, default_process_with_marks_raw)
 SetProcessorAttrs(default_process_with_marks, utils_py.default_process_with_marks, &DefaultProcessWithMarksContext)

@@ -718,6 +718,30 @@ def test_cdist_none_queries(processor, workers):
         assert np.array_equal(res, expected)
 
 
+@pytest.mark.parametrize("workers", [1, -1])
+def test_cdist_default_process_parallel(workers):
+    """
+    with default_process strings are preprocessed without the GIL in parallel, while all other
+    elements go through the Python C-API. Both have to give the same result as calling
+    default_process manually
+    """
+    np = pytest.importorskip("numpy")
+    base = ["Hello World!", "  İstanbul  ", "ΣΑΣ σ", "", "  ", "ẞtraße", "a,b.c"]
+    # large enough to use multiple threads for the preprocessing
+    queries = [base[i % len(base)] + str(i) for i in range(10000)]
+    queries[::7] = [x.encode() for x in base * (len(queries[::7]) // len(base) + 1)][: len(queries[::7])]
+    queries[3::11] = [None] * len(queries[3::11])
+    choices = ["hello world", "istanbul", "σας σ", b"strasse"]
+
+    res = process_cpp.cdist(queries, choices, scorer=fuzz.ratio, processor=default_process, workers=workers)
+    expected = process_cpp.cdist(
+        [x if x is None else default_process(x) for x in queries],
+        [default_process(x) for x in choices],
+        scorer=fuzz.ratio,
+        workers=workers,
+    )
+    assert np.array_equal(res, expected)
+
 
 def test_cpdist_not_same_length():
     pytest.importorskip("numpy")

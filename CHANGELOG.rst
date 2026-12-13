@@ -8,6 +8,10 @@ Added
   marks used by scripts such as Sinhala, Tamil, and Devanagari (#515)
 * add ``DamerauLevenshtein::editops`` and ``DamerauLevenshtein::opcodes``
 * add ``OSA::editops`` and ``OSA::opcodes``
+* add the optional ``preprocess_raw`` member to ``RF_Preprocessor``, which preprocesses strings without
+  the GIL. ``cdist`` and ``cpdist`` use it to run ``default_process`` and ``default_process_with_marks``
+  on multiple threads when ``workers`` is set. This bumps ``PREPROCESSOR_STRUCT_VERSION`` to 2, processors
+  using version 1 of the struct are called through Python
 
 Fixed
 ~~~~~

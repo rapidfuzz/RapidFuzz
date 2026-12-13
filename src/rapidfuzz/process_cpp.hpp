@@ -508,6 +508,52 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
     if (exception) std::rethrow_exception(exception);
 }
 
+/**
+ * @brief number of threads worth using to preprocess count strings
+ *
+ * Starting the thread pool costs a few hundred microseconds, so every thread should
+ * get at least a couple of thousand strings
+ */
+static inline int preprocess_worker_count(int workers, int64_t count)
+{
+    constexpr int64_t min_strings_per_worker = 2048;
+
+    if (workers < 0) workers = static_cast<int>(std::thread::hardware_concurrency());
+    if (workers <= 1) return 1;
+
+    int64_t max_workers = count / min_strings_per_worker;
+    return static_cast<int>(std::max<int64_t>(1, std::min<int64_t>(workers, max_workers)));
+}
+
+/**
+ * @brief runs a GIL free processor on the elements strings[pending[i]] in parallel
+ *
+ * The elements in pending have to be borrowed views (e.g. into Python strings) and are
+ * replaced with the owned preprocessed strings. workers should come from preprocess_worker_count.
+ * With a single worker preprocessing directly while converting the strings is faster, since the
+ * string data is still cached then.
+ */
+static inline void preprocess_raw_parallel(RF_PreprocessRaw preprocess_raw, std::vector<RF_StringWrapper>& strings,
+                                           const std::vector<int64_t>& pending, int workers)
+{
+    int64_t count = static_cast<int64_t>(pending.size());
+    if (count == 0) return;
+
+    /* the single threaded path reacquires the GIL to check for interrupts between steps */
+    int64_t step_size = (workers == 0 || workers == 1) ? 4096 : 256;
+
+    run_parallel(workers, count, step_size, [&](int64_t i, int64_t end) {
+        for (; i < end; ++i) {
+            RF_String& str = strings[static_cast<size_t>(pending[static_cast<size_t>(i)])].string;
+            RF_String proc_str;
+            if (!preprocess_raw(&str, &proc_str)) throw std::bad_alloc();
+
+            if (str.dtor) str.dtor(&str);
+            str = proc_str;
+        }
+    });
+}
+
 template <typename T>
 static Matrix cdist_single_list_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kwargs,
                                      RF_Scorer* scorer, const std::vector<RF_StringWrapper>& queries,
