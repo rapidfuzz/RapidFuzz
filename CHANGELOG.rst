@@ -19,6 +19,8 @@ Fixed
 ~~~~~
 * fixed a bunch of edge cases handling differences between python and C++
 * ``cdist`` could return uninitialized values in the rows of ``None`` queries for scorers with SIMD support
+* ``cdist`` in the pure Python implementation assumed a scorer wrapped with ``functools.wraps`` was symmetric
+  when comparing a list with itself, and returned a mirrored matrix for non-symmetric wrappers
 * ``cdist`` and ``cpdist`` crashed when ``workers`` is set and the system refuses to create threads
   (e.g. in restricted containers). They now run on the calling thread in this case
 * fixed results exactly at ``score_cutoff`` being dropped due to rounding when converting the cutoff between scales

@@ -11,10 +11,13 @@ from rapidfuzz._feature_detector import X86_64_V3, supports
 from rapidfuzz.distance import metrics_cpp, metrics_py
 
 metrics_modules = [metrics_py, metrics_cpp]
-if supports(X86_64_V3):
-    from rapidfuzz.distance import metrics_cpp_x86_64_v3
+try:
+    if supports(X86_64_V3):
+        from rapidfuzz.distance import metrics_cpp_x86_64_v3
 
-    metrics_modules.append(metrics_cpp_x86_64_v3)
+        metrics_modules.append(metrics_cpp_x86_64_v3)
+except ImportError:
+    pass
 
 SCORERS = [
     getattr(mod, name)
