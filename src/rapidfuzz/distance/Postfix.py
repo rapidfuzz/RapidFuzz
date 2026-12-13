@@ -11,7 +11,7 @@ from rapidfuzz._feature_detector import X86_64_V3, supports
 __all__ = ["distance", "normalized_distance", "normalized_similarity", "similarity"]
 
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
-if _impl == "cpp":
+if _impl == "cpp":  # pragma: no cover
     _imported = False
     if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
@@ -31,7 +31,7 @@ if _impl == "cpp":
             postfix_normalized_similarity as normalized_similarity,
             postfix_similarity as similarity,
         )
-elif _impl == "python":
+elif _impl == "python":  # pragma: no cover
     from rapidfuzz.distance.metrics_py import (
         postfix_distance as distance,
         postfix_normalized_distance as normalized_distance,
@@ -62,7 +62,7 @@ else:
 
             _imported = True
 
-    if not _imported:
+    if not _imported:  # pragma: no cover
         from rapidfuzz.distance.metrics_py import (
             postfix_distance as distance,
             postfix_normalized_distance as normalized_distance,

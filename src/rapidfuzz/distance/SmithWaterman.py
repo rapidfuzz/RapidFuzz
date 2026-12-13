@@ -17,7 +17,7 @@ __all__ = [
 ]
 
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
-if _impl == "cpp":
+if _impl == "cpp":  # pragma: no cover
     _imported = False
     if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
@@ -39,7 +39,7 @@ if _impl == "cpp":
             smith_waterman_normalized_similarity as normalized_similarity,
             smith_waterman_similarity as similarity,
         )
-elif _impl == "python":
+elif _impl == "python":  # pragma: no cover
     from rapidfuzz.distance.metrics_py import (
         smith_waterman_alignment as alignment,
         smith_waterman_distance as distance,
@@ -73,7 +73,7 @@ else:
 
             _imported = True
 
-    if not _imported:
+    if not _imported:  # pragma: no cover
         from rapidfuzz.distance.metrics_py import (
             smith_waterman_alignment as alignment,
             smith_waterman_distance as distance,

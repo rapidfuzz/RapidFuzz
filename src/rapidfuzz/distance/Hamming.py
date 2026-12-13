@@ -18,7 +18,7 @@ __all__ = [
 ]
 
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
-if _impl == "cpp":
+if _impl == "cpp":  # pragma: no cover
     _imported = False
     if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
@@ -42,7 +42,7 @@ if _impl == "cpp":
             hamming_opcodes as opcodes,
             hamming_similarity as similarity,
         )
-elif _impl == "python":
+elif _impl == "python":  # pragma: no cover
     from rapidfuzz.distance.metrics_py import (
         hamming_distance as distance,
         hamming_editops as editops,
@@ -79,7 +79,7 @@ else:
 
             _imported = True
 
-    if not _imported:
+    if not _imported:  # pragma: no cover
         from rapidfuzz.distance.metrics_py import (
             hamming_distance as distance,
             hamming_editops as editops,

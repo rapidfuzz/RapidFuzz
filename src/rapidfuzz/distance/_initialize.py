@@ -6,36 +6,19 @@ from __future__ import annotations
 import contextlib
 import os
 
-from rapidfuzz._feature_detector import X86_64_V3, supports
-
 __all__ = ["Editop", "Editops", "MatchingBlock", "Opcode", "Opcodes", "ScoreAlignment"]
 
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
-if _impl == "cpp":
-    _imported = False
-    if supports(X86_64_V3):
-        with contextlib.suppress(ImportError):
-            from rapidfuzz.distance._initialize_cpp_x86_64_v3 import (  # pyright: ignore[reportMissingImports]
-                Editop,
-                Editops,
-                MatchingBlock,
-                Opcode,
-                Opcodes,
-                ScoreAlignment,
-            )
-
-            _imported = True
-
-    if not _imported:
-        from rapidfuzz.distance._initialize_cpp import (  # pyright: ignore[reportMissingImports]
-            Editop,
-            Editops,
-            MatchingBlock,
-            Opcode,
-            Opcodes,
-            ScoreAlignment,
-        )
-elif _impl == "python":
+if _impl == "cpp":  # pragma: no cover
+    from rapidfuzz.distance._initialize_cpp import (  # pyright: ignore[reportMissingImports]
+        Editop,
+        Editops,
+        MatchingBlock,
+        Opcode,
+        Opcodes,
+        ScoreAlignment,
+    )
+elif _impl == "python":  # pragma: no cover
     from rapidfuzz.distance._initialize_py import (
         Editop,
         Editops,
@@ -46,33 +29,19 @@ elif _impl == "python":
     )
 else:
     _imported = False
-    if supports(X86_64_V3):
-        with contextlib.suppress(ImportError):
-            from rapidfuzz.distance._initialize_cpp_x86_64_v3 import (  # pyright: ignore[reportMissingImports]
-                Editop,
-                Editops,
-                MatchingBlock,
-                Opcode,
-                Opcodes,
-                ScoreAlignment,
-            )
+    with contextlib.suppress(ImportError):
+        from rapidfuzz.distance._initialize_cpp import (  # pyright: ignore[reportMissingImports]
+            Editop,
+            Editops,
+            MatchingBlock,
+            Opcode,
+            Opcodes,
+            ScoreAlignment,
+        )
 
-            _imported = True
+        _imported = True
 
-    if not _imported:
-        with contextlib.suppress(ImportError):
-            from rapidfuzz.distance._initialize_cpp import (  # pyright: ignore[reportMissingImports]
-                Editop,
-                Editops,
-                MatchingBlock,
-                Opcode,
-                Opcodes,
-                ScoreAlignment,
-            )
-
-            _imported = True
-
-    if not _imported:
+    if not _imported:  # pragma: no cover
         from rapidfuzz.distance._initialize_py import (
             Editop,
             Editops,

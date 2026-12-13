@@ -23,7 +23,7 @@ __all__ = [
 ]
 
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
-if _impl == "cpp":
+if _impl == "cpp":  # pragma: no cover
     _imported = False
     if supports(X86_64_V3):
         with contextlib.suppress(ImportError):
@@ -57,7 +57,7 @@ if _impl == "cpp":
             token_set_ratio,
             token_sort_ratio,
         )
-elif _impl == "python":
+elif _impl == "python":  # pragma: no cover
     from rapidfuzz.fuzz_py import (
         QRatio,
         WRatio,
@@ -109,7 +109,7 @@ else:
 
             _imported = True
 
-    if not _imported:
+    if not _imported:  # pragma: no cover
         from rapidfuzz.fuzz_py import (
             QRatio,
             WRatio,
