@@ -13,6 +13,7 @@ from rapidfuzz.distance import (
     OSA_py,
     Postfix_py,
     Prefix_py,
+    SmithWaterman_py,
 )
 
 int_metrics = [
@@ -24,6 +25,7 @@ int_metrics = [
     OSA_py,
     Postfix_py,
     Prefix_py,
+    SmithWaterman_py,
 ]
 
 float_metrics = [Jaro_py, JaroWinkler_py]

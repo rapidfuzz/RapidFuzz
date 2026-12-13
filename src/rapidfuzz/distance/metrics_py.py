@@ -107,6 +107,15 @@ from rapidfuzz.distance.Prefix_py import (
     similarity as prefix_similarity,
 )
 
+# SmithWaterman
+from rapidfuzz.distance.SmithWaterman_py import (
+    alignment as smith_waterman_alignment,
+    distance as smith_waterman_distance,
+    normalized_distance as smith_waterman_normalized_distance,
+    normalized_similarity as smith_waterman_normalized_similarity,
+    similarity as smith_waterman_similarity,
+)
+
 __all__ = []
 
 add_scorer_attrs(osa_distance, dist_attr)
@@ -305,4 +314,18 @@ __all__ += [
     "hamming_normalized_similarity",
     "hamming_opcodes",
     "hamming_similarity",
+]
+
+
+add_scorer_attrs(smith_waterman_distance, dist_attr)
+add_scorer_attrs(smith_waterman_similarity, sim_attr)
+add_scorer_attrs(smith_waterman_normalized_distance, norm_dist_attr)
+add_scorer_attrs(smith_waterman_normalized_similarity, norm_sim_attr)
+
+__all__ += [
+    "smith_waterman_alignment",
+    "smith_waterman_distance",
+    "smith_waterman_normalized_distance",
+    "smith_waterman_normalized_similarity",
+    "smith_waterman_similarity",
 ]

@@ -14,6 +14,7 @@ from . import (
     Levenshtein,
     Postfix,
     Prefix,
+    SmithWaterman,
 )
 from ._initialize import Editop, Editops, MatchingBlock, Opcode, Opcodes, ScoreAlignment
 
@@ -34,4 +35,5 @@ __all__ = [
     "Postfix",
     "Prefix",
     "ScoreAlignment",
+    "SmithWaterman",
 ]
