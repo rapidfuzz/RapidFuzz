@@ -31,16 +31,19 @@ def test_submodules():
             continue
         sub_repo = module.module()  # init class Repo for submodule
         assert not sub_repo.bare
-        current_tag = next(
-            (tag for tag in sub_repo.tags if tag.commit == sub_repo.head.commit), None
-        )  # find current tag in local repo
-
-        assert current_tag is not None, f"You don't use tag for '{module.name}'!"
-
-        current_tag = current_tag.name  # git.Tag to str
         remote_tag = lsremote(module.url)  # find last tag in remote module
+        local_tags = {tag.name: tag for tag in sub_repo.tags}
+        assert remote_tag in local_tags, (
+            f"Latest remote tag {remote_tag} of '{module.name}' not found locally. Try `git fetch --tags` in the submodule."
+        )
 
-        assert current_tag == remote_tag, f"Local submodule tag {current_tag} does not match remote {remote_tag}"
+        # the submodule may be on the latest tag or on a newer commit (e.g. during development),
+        # but it must contain the latest remote tag
+        tag_commit = local_tags[remote_tag].commit
+        head_commit = sub_repo.head.commit
+        assert tag_commit == head_commit or sub_repo.is_ancestor(
+            tag_commit, head_commit
+        ), f"Local submodule '{module.name}' at {head_commit.hexsha[:10]} is older than latest remote tag {remote_tag}"
 
 
 if __name__ == "__main__":
