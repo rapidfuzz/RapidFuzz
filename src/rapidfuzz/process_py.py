@@ -437,6 +437,11 @@ def _dtype_to_type_num(
 
 
 def _is_symmetric(scorer, scorer_kwargs):
+    # functools.wraps copies the original scorer's flags, but the wrapper
+    # need not preserve its symmetry.
+    if getattr(scorer, "_RF_OriginalScorer", scorer) is not scorer:
+        return False
+
     params = getattr(scorer, "_RF_ScorerPy", None)
     if params is not None:
         flags = params["get_scorer_flags"](**scorer_kwargs)

@@ -688,6 +688,19 @@ def test_wrapped_function(scorer):
         assert process.cpdist(["test"], [pd.NA], scorer=scorer)[0] == 100
 
 
+def test_cdist_wrapped_scorer_not_symmetric():
+    from functools import wraps
+
+    np = pytest.importorskip("numpy")
+
+    @wraps(fuzz.ratio)
+    def prefix_ratio(query, choice, **kwargs):
+        return fuzz.ratio(query, choice[: len(query)], **kwargs)
+
+    strings = ["ab", "abcdef"]
+    assert np.array_equal(process.cdist(strings, strings, scorer=prefix_ratio), [[100, 100], [50, 100]])
+
+
 def test_cdist_not_symmetric():
     np = pytest.importorskip("numpy")
     strings = ["test", "test2"]
