@@ -8,92 +8,80 @@ from math import nextafter
 import pytest
 
 from rapidfuzz import fuzz_cpp, fuzz_py, utils_cpp, utils_py
+from rapidfuzz._feature_detector import X86_64_V3, supports
 from rapidfuzz.distance import ScoreAlignment
 
 from .common import requires_double_precision, symmetric_scorer_tester
+
+# every implementation, the first one is the pure Python reference
+fuzz_modules = [fuzz_py, fuzz_cpp]
+try:
+    if supports(X86_64_V3):
+        from rapidfuzz import fuzz_cpp_x86_64_v3
+
+        fuzz_modules.append(fuzz_cpp_x86_64_v3)
+except ImportError:
+    pass
+
+
+def _compare_all(name, *args, **kwargs):
+    results = [symmetric_scorer_tester(getattr(mod, name), *args, **kwargs) for mod in fuzz_modules]
+    for res in results[1:]:
+        assert pytest.approx(res) == results[0]
+    return results[0]
 
 
 class fuzz:
     @staticmethod
     def ratio(*args, **kwargs):
-        dist1 = symmetric_scorer_tester(fuzz_cpp.ratio, *args, **kwargs)
-        dist2 = symmetric_scorer_tester(fuzz_py.ratio, *args, **kwargs)
-        assert pytest.approx(dist1) == dist2
-        return dist1
+        return _compare_all("ratio", *args, **kwargs)
 
     @staticmethod
     def partial_ratio(*args, **kwargs):
-        dist1 = symmetric_scorer_tester(fuzz_cpp.partial_ratio, *args, **kwargs)
-        dist2 = symmetric_scorer_tester(fuzz_py.partial_ratio, *args, **kwargs)
-        assert pytest.approx(dist1) == dist2
-        return dist1
+        return _compare_all("partial_ratio", *args, **kwargs)
 
     @staticmethod
     def partial_ratio_alignment(*args, **kwargs):
-        dist1 = fuzz_cpp.partial_ratio_alignment(*args, **kwargs)
-        dist2 = fuzz_py.partial_ratio_alignment(*args, **kwargs)
-        if dist1 is None or dist2 is None:
-            assert dist1 == dist2
-        else:
-            assert pytest.approx(dist1[0]) == dist2[0]
-            assert list(dist1)[1:] == list(dist2)[1:]
-        return dist1
+        results = [mod.partial_ratio_alignment(*args, **kwargs) for mod in fuzz_modules]
+        for res in results[1:]:
+            if res is None or results[0] is None:
+                assert res == results[0]
+            else:
+                assert pytest.approx(res[0]) == results[0][0]
+                assert list(res)[1:] == list(results[0])[1:]
+        return results[0]
 
     @staticmethod
     def token_sort_ratio(*args, **kwargs):
-        dist1 = symmetric_scorer_tester(fuzz_cpp.token_sort_ratio, *args, **kwargs)
-        dist2 = symmetric_scorer_tester(fuzz_py.token_sort_ratio, *args, **kwargs)
-        assert pytest.approx(dist1) == dist2
-        return dist1
+        return _compare_all("token_sort_ratio", *args, **kwargs)
 
     @staticmethod
     def token_set_ratio(*args, **kwargs):
-        dist1 = symmetric_scorer_tester(fuzz_cpp.token_set_ratio, *args, **kwargs)
-        dist2 = symmetric_scorer_tester(fuzz_py.token_set_ratio, *args, **kwargs)
-        assert pytest.approx(dist1) == dist2
-        return dist1
+        return _compare_all("token_set_ratio", *args, **kwargs)
 
     @staticmethod
     def token_ratio(*args, **kwargs):
-        dist1 = symmetric_scorer_tester(fuzz_cpp.token_ratio, *args, **kwargs)
-        dist2 = symmetric_scorer_tester(fuzz_py.token_ratio, *args, **kwargs)
-        assert pytest.approx(dist1) == dist2
-        return dist1
+        return _compare_all("token_ratio", *args, **kwargs)
 
     @staticmethod
     def partial_token_sort_ratio(*args, **kwargs):
-        dist1 = symmetric_scorer_tester(fuzz_cpp.partial_token_sort_ratio, *args, **kwargs)
-        dist2 = symmetric_scorer_tester(fuzz_py.partial_token_sort_ratio, *args, **kwargs)
-        assert pytest.approx(dist1) == dist2
-        return dist1
+        return _compare_all("partial_token_sort_ratio", *args, **kwargs)
 
     @staticmethod
     def partial_token_set_ratio(*args, **kwargs):
-        dist1 = symmetric_scorer_tester(fuzz_cpp.partial_token_set_ratio, *args, **kwargs)
-        dist2 = symmetric_scorer_tester(fuzz_py.partial_token_set_ratio, *args, **kwargs)
-        assert pytest.approx(dist1) == dist2
-        return dist1
+        return _compare_all("partial_token_set_ratio", *args, **kwargs)
 
     @staticmethod
     def partial_token_ratio(*args, **kwargs):
-        dist1 = symmetric_scorer_tester(fuzz_cpp.partial_token_ratio, *args, **kwargs)
-        dist2 = symmetric_scorer_tester(fuzz_py.partial_token_ratio, *args, **kwargs)
-        assert pytest.approx(dist1) == dist2
-        return dist1
+        return _compare_all("partial_token_ratio", *args, **kwargs)
 
     @staticmethod
     def WRatio(*args, **kwargs):
-        dist1 = symmetric_scorer_tester(fuzz_cpp.WRatio, *args, **kwargs)
-        dist2 = symmetric_scorer_tester(fuzz_py.WRatio, *args, **kwargs)
-        assert pytest.approx(dist1) == dist2
-        return dist1
+        return _compare_all("WRatio", *args, **kwargs)
 
     @staticmethod
     def QRatio(*args, **kwargs):
-        dist1 = symmetric_scorer_tester(fuzz_cpp.QRatio, *args, **kwargs)
-        dist2 = symmetric_scorer_tester(fuzz_py.QRatio, *args, **kwargs)
-        assert pytest.approx(dist1) == dist2
-        return dist1
+        return _compare_all("QRatio", *args, **kwargs)
 
 
 scorers = [
@@ -130,7 +118,7 @@ SCORERS = [
 
 
 @requires_double_precision
-@pytest.mark.parametrize("module", [fuzz_cpp, fuzz_py])
+@pytest.mark.parametrize("module", fuzz_modules)
 @pytest.mark.parametrize("scorer", SCORERS)
 def test_scorer_at_exact_score_cutoff(module, scorer):
     func = getattr(module, scorer)
@@ -275,7 +263,7 @@ def test_issue138():
     assert pytest.approx(fuzz.partial_ratio(str1, str2)) == 99.22481
 
 
-@pytest.mark.parametrize("impl", [fuzz_cpp, fuzz_py])
+@pytest.mark.parametrize("impl", fuzz_modules)
 def test_partial_ratio_at_exact_score_cutoff(impl):
     left, right = "aaaaba", "aab aaa bab"
     alignment = impl.partial_ratio_alignment(left, right)
@@ -345,7 +333,7 @@ def test_wratio_score_cutoff():
     assert fuzz.WRatio("b", " b daadabbb", score_cutoff=61) == 0.0
 
 
-@pytest.mark.parametrize("impl", [fuzz_cpp, fuzz_py])
+@pytest.mark.parametrize("impl", fuzz_modules)
 @pytest.mark.parametrize(
     "scorer_name",
     [

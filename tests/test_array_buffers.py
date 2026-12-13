@@ -7,11 +7,18 @@ from array import array, typecodes
 
 import pytest
 
+from rapidfuzz._feature_detector import X86_64_V3, supports
 from rapidfuzz.distance import metrics_cpp, metrics_py
+
+metrics_modules = [metrics_py, metrics_cpp]
+if supports(X86_64_V3):
+    from rapidfuzz.distance import metrics_cpp_x86_64_v3
+
+    metrics_modules.append(metrics_cpp_x86_64_v3)
 
 SCORERS = [
     getattr(mod, name)
-    for mod in (metrics_py, metrics_cpp)
+    for mod in metrics_modules
     for name in ("levenshtein_distance", "hamming_distance", "indel_distance")
 ]
 
