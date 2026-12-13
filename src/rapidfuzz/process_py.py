@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import heapq
+from typing import Any, NamedTuple
 
 from rapidfuzz._utils import ScorerFlag, is_none, setupPandas
 from rapidfuzz.fuzz import WRatio, ratio
@@ -690,6 +691,22 @@ def cpdist(
     return results
 
 
+class TopKResult(NamedTuple):
+    """
+    Result of :meth:`Matcher.topk`.
+
+    Both arrays have the shape ``(len(queries), min(k, len(choices)))`` and are sorted from the best to the
+    worst match.
+    When a query has less than k matches, the remaining entries have the index -1 and the worst score
+    of the scorer. For distances without an upper bound this is the maximum value of the dtype.
+    """
+
+    indices: Any
+    """indices of the matched choices in :attr:`Matcher.choices` (np.int64)"""
+    scores: Any
+    """scores of the matches (np.float64, np.int64 or np.uint64 depending on the result type of the scorer)"""
+
+
 class Matcher:
     """
     Compares queries with a fixed collection of choices.
@@ -720,16 +737,39 @@ class Matcher:
 
         if processor is False:
             processor = None
-        if hasattr(choices, "items"):
-            choices = [value for _, value in choices.items()]
 
+        keys = None
+        if hasattr(choices, "items"):
+            keys = []
+            values = []
+            for key, value in choices.items():
+                keys.append(key)
+                values.append(value)
+            keys = tuple(keys)
+            choices = values
+
+        self._keys = keys
+        self._choices = tuple(choices)
         self._scorer = scorer
         self._processor = processor
         self._scorer_kwargs = dict(scorer_kwargs) if scorer_kwargs else {}
-        self._proc_choices = _preprocess_list(choices, processor)
+        self._proc_choices = _preprocess_list(self._choices, processor)
 
     def __len__(self):
         return len(self._proc_choices)
+
+    @property
+    def choices(self):
+        """
+        tuple of the choices (the values for mappings) in the order of the columns and of the indices
+        returned by :meth:`topk`. Note that the index -1 for missing matches would select the last choice.
+        """
+        return self._choices
+
+    @property
+    def keys(self):
+        """tuple of the keys of the choices in the same order as :attr:`choices` for mappings, otherwise None"""
+        return self._keys
 
     def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1):
         """
@@ -796,3 +836,103 @@ class Matcher:
             dtype,
             self._scorer_kwargs,
         )
+
+    def topk(self, queries=None, k=1, *, score_cutoff=None, score_hint=None, exclude_self=False, workers=1):
+        """
+        Find the k best matches of each query.
+
+        Matches with the same score are ordered by their index, so the result is deterministic. ``None``
+        choices are never matched and ``None`` queries have no matches.
+
+        Parameters
+        ----------
+        queries : Collection[Sequence[Hashable]], optional
+            strings to find the best matches for. When not given, the choices are compared
+            with themselves.
+        k : int, optional
+            number of matches returned for each query. Default is 1. There are at most ``len(choices)``
+            matches, so larger values return ``len(choices)`` columns.
+        score_cutoff : Any, optional
+            Optional argument for a score threshold. Matches with a worse score are not returned. When an
+            edit distance is used this represents the maximum edit distance, otherwise the minimum similarity.
+            Default is None, which deactivates this behaviour.
+        score_hint : Any, optional
+            Optional argument for an expected score to be passed to the scorer.
+            This is used to select a faster implementation. Default is None,
+            which deactivates this behaviour.
+        exclude_self : bool, optional
+            Do not match a choice with itself. Only supported when comparing the choices with themselves.
+            Default is False.
+        workers : int, optional
+            The calculation is subdivided into workers sections and evaluated in parallel.
+            Supply -1 to use all available CPU cores.
+            This only has an effect for scorers using the RapidFuzz C-API, since they can run
+            without the Python GIL. Other scorers ignore it and run on a single thread.
+
+        Returns
+        -------
+        TopKResult
+            named tuple of the arrays ``indices`` and ``scores`` with shape ``(len(queries), min(k, len(choices)))``.
+            Use :attr:`keys` to look up the keys of the matches, when the choices are a mapping.
+        """
+        import numpy as np
+
+        _ = workers, score_hint
+        setupPandas()
+
+        if k < 0:
+            msg = "k must be a non-negative integer"
+            raise ValueError(msg)
+
+        if queries is None:
+            proc_queries = self._proc_choices
+        else:
+            if exclude_self:
+                msg = "exclude_self is only supported when comparing the choices with themselves"
+                raise ValueError(msg)
+            proc_queries = _preprocess_list(queries, self._processor)
+
+        worst_score, optimal_score = _get_scorer_flags_py(self._scorer, self._scorer_kwargs)
+        lowest_score_worst = optimal_score > worst_score
+        if score_cutoff is None:
+            score_cutoff = worst_score
+
+        # scores keep the result type of the scorer
+        dtype = np.float64
+        params = getattr(self._scorer, "_RF_ScorerPy", None)
+        if params is not None:
+            flags = params["get_scorer_flags"](**self._scorer_kwargs)["flags"]
+            if flags & ScorerFlag.RESULT_SIZE_T:
+                dtype = np.uint64
+            elif flags & ScorerFlag.RESULT_I64:
+                dtype = np.int64
+        # distances without an upper bound (the worst score is the maximum of the scorer's result type)
+        # are padded with the maximum of the dtype
+        padding = worst_score
+        if dtype != np.float64 and worst_score >= np.iinfo(np.int64).max:
+            padding = np.iinfo(dtype).max
+
+        # there can not be more matches than choices
+        k = min(k, len(self._proc_choices))
+        scores = np.full((len(proc_queries), k), padding, dtype=dtype)
+        indices = np.full((len(proc_queries), k), -1, dtype=np.int64)
+
+        for i, proc_query in enumerate(proc_queries):
+            if is_none(proc_query):
+                continue
+
+            matches = []
+            for j, proc_choice in enumerate(self._proc_choices):
+                if is_none(proc_choice) or (exclude_self and i == j):
+                    continue
+                score = self._scorer(proc_query, proc_choice, score_cutoff=score_cutoff, **self._scorer_kwargs)
+                if score >= score_cutoff if lowest_score_worst else score <= score_cutoff:
+                    matches.append((score, j))
+
+            # both are stable, so matches with the same score stay ordered by their index
+            select = heapq.nlargest if lowest_score_worst else heapq.nsmallest
+            for n, (score, j) in enumerate(select(k, matches, key=lambda match: match[0])):
+                scores[i, n] = score
+                indices[i, n] = j
+
+        return TopKResult(indices, scores)

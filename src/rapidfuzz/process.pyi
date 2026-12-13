@@ -11,6 +11,7 @@ from collections.abc import (
 )
 from typing import (
     Any,
+    NamedTuple,
     Protocol,
     TypeVar,
     overload,
@@ -521,7 +522,15 @@ try:
         scorer_kwargs: dict[str, Any] | None = None,
     ) -> npt.NDArray[Any]: ...
 
+    class TopKResult(NamedTuple):
+        indices: npt.NDArray[Any]
+        scores: npt.NDArray[Any]
+
     class Matcher:
+        @property
+        def choices(self) -> tuple[Any, ...]: ...
+        @property
+        def keys(self) -> tuple[Any, ...] | None: ...
         def __init__(
             self,
             choices: Collection[Any | None] | Mapping[Any, Any | None],
@@ -541,6 +550,16 @@ try:
             dtype: npt.DTypeLike | None = None,
             workers: int = 1,
         ) -> npt.NDArray[Any]: ...
+        def topk(
+            self,
+            queries: Collection[Any | None] | None = None,
+            k: int = 1,
+            *,
+            score_cutoff: float | None = None,
+            score_hint: float | None = None,
+            exclude_self: bool = False,
+            workers: int = 1,
+        ) -> TopKResult: ...
 
 except ImportError:
     pass

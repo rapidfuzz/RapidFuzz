@@ -24,4 +24,7 @@ extractOne
 Matcher
 -------
 .. autoclass:: rapidfuzz.process.Matcher
-   :members: all
+   :members: all, topk, choices, keys
+
+.. autoclass:: rapidfuzz.process_py.TopKResult
+   :members: indices, scores

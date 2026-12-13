@@ -9,6 +9,8 @@
 #include <atomic>
 #include <cassert>
 #include <exception>
+#include <limits>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <thread>
@@ -347,14 +349,13 @@ struct Matrix {
 
     Matrix(MatrixType dtype, size_t rows, size_t cols) : m_dtype(dtype), m_rows(rows), m_cols(cols)
     {
-
-        m_matrix = malloc(get_dtype_size() * m_rows * m_cols);
+        m_matrix = malloc(std::max<size_t>(get_dtype_size() * m_rows * m_cols, 1));
         if (m_matrix == nullptr) throw std::bad_alloc();
     }
 
     Matrix(const Matrix& other) : m_dtype(other.m_dtype), m_rows(other.m_rows), m_cols(other.m_cols)
     {
-        m_matrix = malloc(get_dtype_size() * m_rows * m_cols);
+        m_matrix = malloc(std::max<size_t>(get_dtype_size() * m_rows * m_cols, 1));
         if (m_matrix == nullptr) throw std::bad_alloc();
 
         memcpy(m_matrix, other.m_matrix, get_dtype_size() * m_rows * m_cols);
@@ -647,8 +648,10 @@ struct CdistBlocks {
  * into simd vectors from the longest to the shortest length class. Within a group the original
  * order is preserved.
  */
-static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>& strings, bool multi_string)
+static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>& strings,
+                                             const RF_ScorerFlags* scorer_flags)
 {
+    bool multi_string = scorer_flags->flags & RF_SCORER_FLAG_MULTI_STRING_INIT;
     enum : uint8_t { NONE, SINGLE, SIMD64, SIMD32, SIMD16, SIMD8, GROUP_COUNT };
 
     size_t n = strings.size();
@@ -757,18 +760,6 @@ static inline void cdist_run_tiles(int workers, const std::vector<Tile>& tiles, 
     });
 }
 
-/* fills the rows of a None block for the columns [col_begin, col_end) with the worst score */
-template <typename OutT, typename T>
-static inline void cdist_fill_none_block(OutT* out, int64_t cols, const int64_t* order, const CdistBlock& block,
-                                         int64_t col_begin, int64_t col_end, T worst)
-{
-    for (int64_t q = block.begin; q < block.end; ++q) {
-        OutT* row = out + order[q] * cols;
-        for (int64_t col = col_begin; col < col_end; ++col)
-            cdist_store(row + col, worst);
-    }
-}
-
 /* scorer for the strings of a block */
 template <typename T>
 struct CdistBlockScorer {
@@ -849,106 +840,128 @@ static void cdist_mirror(OutT* out, int64_t n, const std::vector<int64_t>& pos, 
     });
 }
 
-template <typename T>
-static Matrix cdist_single_list_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kwargs,
-                                     RF_Scorer* scorer, const std::vector<RF_StringWrapper>& queries,
-                                     MatrixType dtype, int workers, T score_cutoff, T score_hint,
-                                     T score_multiplier, T worst_score)
+/**
+ * @brief compares the queries with the choices and passes all scores to sink
+ *
+ * blocks has to be built from the queries using cdist_build_blocks.
+ * When choices is nullptr the queries are compared with themselves and every pair is only passed once
+ * (the triangle at or above the diagonal in the position space of the blocks). This requires a symmetric
+ * scorer. Columns are then passed as original indices as well.
+ *
+ * The sink receives:
+ * - none_rows(rows, count, col_begin, col_end): rows of None queries. Over all calls the columns cover
+ *   [0, cols) for each of these rows
+ * - tile(rows, count, col_begin): the state for comparing the queries with the original indices rows with
+ *   the columns starting at col_begin. The state provides:
+ *   - T cutoff(): score_cutoff for the next scorer call
+ *   - bool done(): skip the rest of the columns
+ *   - add(col, scores, n): scores of the first n rows compared with col. n is smaller than count in the
+ *     triangle, where the later rows are compared with col when their own column is reached
+ *   - none_col(col): col is None (only without triangle)
+ *   - finish(): called after the last column of the tile
+ */
+template <typename T, typename Sink>
+static void cdist_kernel(const RF_Kwargs* kwargs, RF_Scorer* scorer,
+                         const std::vector<RF_StringWrapper>& queries,
+                         const std::vector<RF_StringWrapper>* choices, const CdistBlocks& blocks, int workers,
+                         T score_hint, Sink& sink)
 {
-    int64_t n = static_cast<int64_t>(queries.size());
-    Matrix matrix(dtype, static_cast<size_t>(n), static_cast<size_t>(n));
-    if (n == 0) return matrix;
-
-    bool multi_string = scorer_flags->flags & RF_SCORER_FLAG_MULTI_STRING_INIT;
-    CdistBlocks blocks = cdist_build_blocks(queries, multi_string);
-    workers = resolve_workers(workers);
-    int64_t col_chunk = cdist_col_chunk(workers, static_cast<int64_t>(blocks.blocks.size()), n);
-
-    /* each pair is only computed and written once: None blocks fill their rows, all other blocks
-     * compare their strings with the strings at the same or a later position in blocks.order.
-     * Since None elements are placed first, this covers all pairs. The other half of the matrix
-     * is filled afterwards by cdist_mirror. */
-    std::vector<CdistTile> tiles = cdist_build_tiles(blocks, n, col_chunk, /*triangle=*/true);
-
-    const T worst = worst_score * score_multiplier;
-    const int64_t* order = blocks.order.data();
-
-    std::vector<int64_t> pos(static_cast<size_t>(n));
-    for (int64_t p = 0; p < n; ++p)
-        pos[static_cast<size_t>(order[p])] = p;
-
-    visit_matrix_data(matrix, [&](auto* out) {
-        cdist_run_tiles(workers, tiles, n * n / 2, [&](const CdistTile& tile) {
-            const CdistBlock& block = blocks.blocks[static_cast<size_t>(tile.block)];
-
-            if (block.none) return cdist_fill_none_block(out, n, order, block, tile.col_begin, tile.col_end, worst);
-
-            CdistBlockScorer<T> block_scorer(scorer, kwargs, queries, order + block.begin, block.end - block.begin);
-            for (int64_t p = tile.col_begin; p < tile.col_end; ++p) {
-                int64_t j = order[p];
-                const T* scores = block_scorer.score(&queries[static_cast<size_t>(j)].string, score_cutoff, score_hint);
-
-                /* rows after p are paired with j when their own column is reached */
-                int64_t q_end = std::min(block.end, p + 1);
-                for (int64_t q = block.begin; q < q_end; ++q)
-                    cdist_store(out + order[q] * n + j, scores[q - block.begin] * score_multiplier);
-            }
-        });
-
-        cdist_mirror(out, n, pos, workers);
-    });
-
-    return matrix;
-}
-
-template <typename T>
-static Matrix cdist_two_lists_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kwargs,
-                                   RF_Scorer* scorer, const std::vector<RF_StringWrapper>& queries,
-                                   const std::vector<RF_StringWrapper>& choices, MatrixType dtype,
-                                   int workers, T score_cutoff, T score_hint, T score_multiplier,
-                                   T worst_score)
-{
+    const bool triangle = (choices == nullptr);
     int64_t rows = static_cast<int64_t>(queries.size());
-    int64_t cols = static_cast<int64_t>(choices.size());
-    Matrix matrix(dtype, static_cast<size_t>(rows), static_cast<size_t>(cols));
-    if (rows == 0 || cols == 0) return matrix;
+    int64_t cols = triangle ? rows : static_cast<int64_t>(choices->size());
+    if (rows == 0 || cols == 0) return;
 
-    bool multi_string = scorer_flags->flags & RF_SCORER_FLAG_MULTI_STRING_INIT;
-    CdistBlocks blocks = cdist_build_blocks(queries, multi_string);
     workers = resolve_workers(workers);
     int64_t col_chunk = cdist_col_chunk(workers, static_cast<int64_t>(blocks.blocks.size()), cols);
-
-    std::vector<CdistTile> tiles = cdist_build_tiles(blocks, cols, col_chunk, /*triangle=*/false);
-
-    const T worst = worst_score * score_multiplier;
+    std::vector<CdistTile> tiles = cdist_build_tiles(blocks, cols, col_chunk, triangle);
     const int64_t* order = blocks.order.data();
 
-    visit_matrix_data(matrix, [&](auto* out) {
-        cdist_run_tiles(workers, tiles, rows * cols, [&](const CdistTile& tile) {
-            const CdistBlock& block = blocks.blocks[static_cast<size_t>(tile.block)];
+    cdist_run_tiles(workers, tiles, triangle ? rows * rows / 2 : rows * cols, [&](const CdistTile& tile) {
+        const CdistBlock& block = blocks.blocks[static_cast<size_t>(tile.block)];
+        const int64_t* block_rows = order + block.begin;
+        int64_t count = block.end - block.begin;
 
-            if (block.none)
-                return cdist_fill_none_block(out, cols, order, block, tile.col_begin, tile.col_end, worst);
+        if (block.none) return sink.none_rows(block_rows, count, tile.col_begin, tile.col_end);
 
-            int64_t count = block.end - block.begin;
-            CdistBlockScorer<T> block_scorer(scorer, kwargs, queries, order + block.begin, count);
-            for (int64_t col = tile.col_begin; col < tile.col_end; ++col) {
-                const RF_StringWrapper& choice = choices[static_cast<size_t>(col)];
+        CdistBlockScorer<T> block_scorer(scorer, kwargs, queries, block_rows, count);
+        auto state = sink.tile(block_rows, count, tile.col_begin);
+        for (int64_t c = tile.col_begin; c < tile.col_end; ++c) {
+            if (state.done()) break;
+
+            if (triangle) {
+                /* None elements are placed first, so they are never in the columns of a string block */
+                int64_t j = order[c];
+                const T* scores = block_scorer.score(&queries[static_cast<size_t>(j)].string, state.cutoff(),
+                                                     score_hint);
+                state.add(j, scores, std::min(block.end, c + 1) - block.begin);
+            }
+            else {
+                const RF_StringWrapper& choice = (*choices)[static_cast<size_t>(c)];
                 if (choice.is_none()) {
-                    for (int64_t k = 0; k < count; ++k)
-                        cdist_store(out + order[block.begin + k] * cols + col, worst);
+                    state.none_col(c);
                     continue;
                 }
-
-                const T* scores = block_scorer.score(&choice.string, score_cutoff, score_hint);
-                for (int64_t k = 0; k < count; ++k)
-                    cdist_store(out + order[block.begin + k] * cols + col, scores[k] * score_multiplier);
+                state.add(c, block_scorer.score(&choice.string, state.cutoff(), score_hint), count);
             }
-        });
+        }
+        state.finish();
     });
-
-    return matrix;
 }
+
+/* sink of cdist_kernel storing all scores in a matrix */
+template <typename OutT, typename T>
+struct CdistMatrixSink {
+    OutT* out;
+    int64_t cols;
+    T score_cutoff;
+    T score_multiplier;
+    T worst; /* worst score already multiplied with score_multiplier */
+
+    void none_rows(const int64_t* rows, int64_t count, int64_t col_begin, int64_t col_end)
+    {
+        for (int64_t r = 0; r < count; ++r) {
+            OutT* row = out + rows[r] * cols;
+            for (int64_t col = col_begin; col < col_end; ++col)
+                cdist_store(row + col, worst);
+        }
+    }
+
+    struct Tile {
+        const CdistMatrixSink* sink;
+        const int64_t* rows;
+        int64_t count;
+
+        T cutoff() const
+        {
+            return sink->score_cutoff;
+        }
+
+        bool done() const
+        {
+            return false;
+        }
+
+        void add(int64_t col, const T* scores, int64_t n)
+        {
+            for (int64_t r = 0; r < n; ++r)
+                cdist_store(sink->out + rows[r] * sink->cols + col, scores[r] * sink->score_multiplier);
+        }
+
+        void none_col(int64_t col)
+        {
+            for (int64_t r = 0; r < count; ++r)
+                cdist_store(sink->out + rows[r] * sink->cols + col, sink->worst);
+        }
+
+        void finish()
+        {}
+    };
+
+    Tile tile(const int64_t* rows, int64_t count, int64_t) const
+    {
+        return {this, rows, count};
+    }
+};
 
 /* compares queries with choices, or with themselves when choices is nullptr (requires a symmetric scorer) */
 template <typename T>
@@ -957,12 +970,303 @@ static Matrix cdist_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kw
                          MatrixType dtype, int workers, T score_cutoff, T score_hint, T score_multiplier,
                          T worst_score)
 {
-    if (!choices)
-        return cdist_single_list_impl<T>(scorer_flags, kwargs, scorer, queries, dtype, workers, score_cutoff,
-                                         score_hint, score_multiplier, worst_score);
+    int64_t rows = static_cast<int64_t>(queries.size());
+    int64_t cols = choices ? static_cast<int64_t>(choices->size()) : rows;
+    Matrix matrix(dtype, static_cast<size_t>(rows), static_cast<size_t>(cols));
+    if (rows == 0 || cols == 0) return matrix;
 
-    return cdist_two_lists_impl<T>(scorer_flags, kwargs, scorer, queries, *choices, dtype, workers, score_cutoff,
-                                   score_hint, score_multiplier, worst_score);
+    workers = resolve_workers(workers);
+    CdistBlocks blocks = cdist_build_blocks(queries, scorer_flags);
+    visit_matrix_data(matrix, [&](auto* out) {
+        using OutT = std::remove_pointer_t<decltype(out)>;
+        CdistMatrixSink<OutT, T> sink{out, cols, score_cutoff, score_multiplier, worst_score * score_multiplier};
+        cdist_kernel<T>(kwargs, scorer, queries, choices, blocks, workers, score_hint, sink);
+
+        /* the triangle only wrote each pair once */
+        if (!choices) {
+            std::vector<int64_t> pos(static_cast<size_t>(rows));
+            for (int64_t p = 0; p < rows; ++p)
+                pos[static_cast<size_t>(blocks.order[static_cast<size_t>(p)])] = p;
+            cdist_mirror(out, rows, pos, workers);
+        }
+    });
+
+    return matrix;
+}
+
+/* a match of a query in TopKSink */
+template <typename T>
+struct TopKEntry {
+    T score;
+    int64_t index;
+};
+
+/**
+ * @brief sink of cdist_kernel keeping the k best matches of each query
+ *
+ * Matches are ordered by score and then by index, so the result does not depend on the order in which the
+ * tiles are processed. Each tile keeps its own top k for its rows and merges them into the result when it is
+ * finished. When the columns are split into multiple tiles, the tiles share the score of the k-th match of
+ * each row: k matches with at least this score exist, so it is a valid score_cutoff for all other tiles.
+ */
+template <typename T, typename ScoreT>
+struct TopKSink {
+    int64_t k;
+    T score_cutoff;
+    T optimal_score;
+    bool higher_is_better;
+    bool exclude_self; /* skip the column with the same index as the query */
+
+    ScoreT* scores;             /* rows x k, sorted best first. Represents every value of T exactly */
+    int64_t* indices;           /* rows x k */
+    std::vector<int64_t> found; /* matches stored for each row */
+    std::vector<std::atomic<T>> shared_cutoff;
+    /* largest index of k optimal matches found by a tile, so tiles starting after it can stop */
+    std::vector<std::atomic<int64_t>> shared_optimal_index;
+    /* lock for merging a tile into its rows. Tiles of the same block share rows[0] */
+    std::array<std::mutex, 64> merge_locks;
+
+    TopKSink(int64_t rows, int64_t k_, T score_cutoff_, T optimal_score_, T worst_score, bool exclude_self_,
+             ScoreT* scores_, int64_t* indices_)
+        : k(k_),
+          score_cutoff(score_cutoff_),
+          optimal_score(optimal_score_),
+          higher_is_better(optimal_score_ > worst_score),
+          exclude_self(exclude_self_),
+          scores(scores_),
+          indices(indices_),
+          found(static_cast<size_t>(rows), 0),
+          shared_cutoff(static_cast<size_t>(rows)),
+          shared_optimal_index(static_cast<size_t>(rows))
+    {
+        assert(k > 0);
+        for (auto& cutoff : shared_cutoff)
+            cutoff.store(score_cutoff, std::memory_order_relaxed);
+        for (auto& index : shared_optimal_index)
+            index.store(INT64_MAX, std::memory_order_relaxed);
+    }
+
+    bool is_better(T a, T b) const
+    {
+        return higher_is_better ? a > b : a < b;
+    }
+
+    bool is_better(const TopKEntry<T>& a, const TopKEntry<T>& b) const
+    {
+        if (a.score != b.score) return is_better(a.score, b.score);
+        return a.index < b.index;
+    }
+
+    T better_score(T a, T b) const
+    {
+        return is_better(a, b) ? a : b;
+    }
+
+    /* None queries have no matches */
+    void none_rows(const int64_t*, int64_t, int64_t, int64_t)
+    {}
+
+    struct Tile {
+        /* columns between two reads of the cutoffs shared by other tiles */
+        static constexpr int64_t refresh_interval = 64;
+
+        TopKSink* sink;
+        const int64_t* rows;
+        int64_t count;
+        int64_t col_begin;
+        /* candidates of each row. Once a buffer holds 2k candidates only the best k are kept, so inserting
+         * is amortized O(1) */
+        std::array<std::vector<TopKEntry<T>>, cdist_block_size> candidates;
+        std::array<T, cdist_block_size> row_cutoff;
+        std::array<bool, cdist_block_size> row_optimal{};
+        T call_cutoff;            /* cutoff passed to the last scorer call */
+        int64_t optimal_rows = 0; /* rows with k optimal matches */
+        int64_t until_refresh = 0;
+
+        Tile(TopKSink* sink_, const int64_t* rows_, int64_t count_, int64_t col_begin_)
+            : sink(sink_), rows(rows_), count(count_), col_begin(col_begin_)
+        {
+            row_cutoff.fill(sink->score_cutoff);
+            call_cutoff = sink->score_cutoff;
+        }
+
+        /* the worst cutoff of all rows, since the scorer receives a single cutoff for the whole block */
+        T cutoff()
+        {
+            if (until_refresh-- <= 0) {
+                until_refresh = refresh_interval;
+                for (int64_t r = 0; r < count; ++r) {
+                    size_t row = static_cast<size_t>(rows[r]);
+                    row_cutoff[r] = sink->better_score(row_cutoff[r],
+                                                       sink->shared_cutoff[row].load(std::memory_order_relaxed));
+                    /* another tile found k optimal matches with smaller indices than all columns of this tile */
+                    if (sink->shared_optimal_index[row].load(std::memory_order_relaxed) < col_begin)
+                        mark_optimal(r);
+                }
+            }
+
+            T cutoff = row_cutoff[0];
+            for (int64_t r = 1; r < count; ++r)
+                if (sink->is_better(cutoff, row_cutoff[r])) cutoff = row_cutoff[r];
+
+            call_cutoff = cutoff;
+            return cutoff;
+        }
+
+        void mark_optimal(int64_t r)
+        {
+            if (row_optimal[static_cast<size_t>(r)]) return;
+            row_optimal[static_cast<size_t>(r)] = true;
+            ++optimal_rows;
+        }
+
+        /* columns are processed in ascending order, so k optimal matches can not be replaced anymore */
+        bool done() const
+        {
+            return optimal_rows == count;
+        }
+
+        void add(int64_t col, const T* scores, int64_t n)
+        {
+            for (int64_t r = 0; r < n; ++r) {
+                /* scores not reaching the cutoff passed to the scorer are not exact */
+                if (sink->is_better(call_cutoff, scores[r]) || sink->is_better(row_cutoff[r], scores[r])) continue;
+                if (sink->exclude_self && rows[r] == col) continue;
+                insert(r, {scores[r], col});
+            }
+        }
+
+        void none_col(int64_t)
+        {}
+
+        void insert(int64_t r, TopKEntry<T> entry)
+        {
+            auto& row = candidates[static_cast<size_t>(r)];
+            size_t k = static_cast<size_t>(sink->k);
+            if (row.empty()) row.reserve(std::min<size_t>(2 * k, 1024));
+            row.push_back(entry);
+            if (row.size() == k || row.size() == 2 * k) shrink(r);
+        }
+
+        /* keeps the best k candidates of row r and raises its cutoff to the k-th best score */
+        void shrink(int64_t r)
+        {
+            auto& row = candidates[static_cast<size_t>(r)];
+            size_t k = static_cast<size_t>(sink->k);
+            auto comp = [&](const TopKEntry<T>& a, const TopKEntry<T>& b) { return sink->is_better(a, b); };
+            std::nth_element(row.begin(), row.begin() + static_cast<ptrdiff_t>(k - 1), row.end(), comp);
+            row.resize(k);
+
+            /* k matches with at least this score exist */
+            T kth = row[k - 1].score;
+            if (kth == sink->optimal_score) {
+                mark_optimal(r);
+                /* all k matches are optimal, so row[k - 1] has the largest index */
+                std::atomic<int64_t>& shared_index = sink->shared_optimal_index[static_cast<size_t>(rows[r])];
+                int64_t index = shared_index.load(std::memory_order_relaxed);
+                while (row[k - 1].index < index &&
+                       !shared_index.compare_exchange_weak(index, row[k - 1].index, std::memory_order_relaxed))
+                {}
+            }
+            if (!sink->is_better(kth, row_cutoff[r])) return;
+            row_cutoff[r] = kth;
+
+            std::atomic<T>& shared = sink->shared_cutoff[static_cast<size_t>(rows[r])];
+            T current = shared.load(std::memory_order_relaxed);
+            while (sink->is_better(kth, current) &&
+                   !shared.compare_exchange_weak(current, kth, std::memory_order_relaxed))
+            {}
+        }
+
+        /* merges the matches of the tile into the result of each row */
+        void finish()
+        {
+            int64_t k = sink->k;
+            auto comp = [&](const TopKEntry<T>& a, const TopKEntry<T>& b) { return sink->is_better(a, b); };
+            std::vector<TopKEntry<T>> merged;
+            merged.reserve(static_cast<size_t>(k));
+
+            std::lock_guard<std::mutex> lock(sink->merge_locks[static_cast<size_t>(rows[0]) % 64]);
+            for (int64_t r = 0; r < count; ++r) {
+                auto& local = candidates[static_cast<size_t>(r)];
+                if (local.empty()) continue;
+                if (static_cast<int64_t>(local.size()) > k) shrink(r);
+                std::sort(local.begin(), local.end(), comp);
+
+                int64_t row = rows[r];
+                ScoreT* out_scores = sink->scores + row * k;
+                int64_t* out_indices = sink->indices + row * k;
+                int64_t old_size = sink->found[static_cast<size_t>(row)];
+                int64_t local_size = static_cast<int64_t>(local.size());
+
+                merged.clear();
+                int64_t a = 0, b = 0;
+                while (static_cast<int64_t>(merged.size()) < k && (a < old_size || b < local_size)) {
+                    TopKEntry<T> old_entry{a < old_size ? static_cast<T>(out_scores[a]) : T(),
+                                           a < old_size ? out_indices[a] : 0};
+                    if (b == local_size || (a < old_size && sink->is_better(old_entry, local[static_cast<size_t>(b)]))) {
+                        merged.push_back(old_entry);
+                        ++a;
+                    }
+                    else {
+                        merged.push_back(local[static_cast<size_t>(b++)]);
+                    }
+                }
+
+                for (size_t i = 0; i < merged.size(); ++i) {
+                    out_scores[i] = static_cast<ScoreT>(merged[i].score);
+                    out_indices[i] = merged[i].index;
+                }
+                sink->found[static_cast<size_t>(row)] = static_cast<int64_t>(merged.size());
+            }
+        }
+    };
+
+    Tile tile(const int64_t* rows, int64_t count, int64_t col_begin)
+    {
+        return Tile(this, rows, count, col_begin);
+    }
+};
+
+/**
+ * @brief finds the k best matches of each query in choices
+ *
+ * scores and indices are set to matrices of shape (queries, min(k, choices)), since there can not be more
+ * matches. Rows with less matches are filled with the index -1 and the worst score. For distances without
+ * an upper bound (the worst score is the maximum of T) this is the maximum of the result type. With
+ * exclude_self the queries have to be the choices, and a query is not matched with itself.
+ */
+template <typename T>
+static void topk_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kwargs, RF_Scorer* scorer,
+                      const std::vector<RF_StringWrapper>& queries, const std::vector<RF_StringWrapper>& choices,
+                      int64_t k, bool exclude_self, int workers, T score_cutoff, T score_hint, T optimal_score,
+                      T worst_score, Matrix& scores, Matrix& indices)
+{
+    /* scores keep the type of the scorer */
+    using ScoreT = std::conditional_t<std::is_floating_point_v<T>, double,
+                                      std::conditional_t<std::is_signed_v<T>, int64_t, uint64_t>>;
+    constexpr MatrixType score_type = std::is_floating_point_v<T> ? MatrixType::FLOAT64
+                                      : std::is_signed_v<T>       ? MatrixType::INT64
+                                                                  : MatrixType::UINT64;
+    int64_t rows = static_cast<int64_t>(queries.size());
+    k = std::min(k, static_cast<int64_t>(choices.size()));
+    scores = Matrix(score_type, static_cast<size_t>(rows), static_cast<size_t>(k));
+    indices = Matrix(MatrixType::INT64, static_cast<size_t>(rows), static_cast<size_t>(k));
+
+    ScoreT padding = static_cast<ScoreT>(worst_score);
+    if constexpr (!std::is_floating_point_v<T>)
+        if (worst_score == std::numeric_limits<T>::max()) padding = std::numeric_limits<ScoreT>::max();
+
+    ScoreT* score_data = static_cast<ScoreT*>(scores.m_matrix);
+    int64_t* index_data = static_cast<int64_t*>(indices.m_matrix);
+    std::fill(score_data, score_data + rows * k, padding);
+    std::fill(index_data, index_data + rows * k, int64_t(-1));
+    if (rows == 0 || k == 0) return;
+
+    TopKSink<T, ScoreT> sink(rows, k, score_cutoff, optimal_score, worst_score, exclude_self, score_data,
+                             index_data);
+    CdistBlocks blocks = cdist_build_blocks(queries, scorer_flags);
+    cdist_kernel<T>(kwargs, scorer, queries, &choices, blocks, workers, score_hint, sink);
 }
 
 template <typename T>

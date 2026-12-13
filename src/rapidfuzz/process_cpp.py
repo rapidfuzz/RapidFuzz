@@ -16,12 +16,14 @@ from rapidfuzz.process_cpp_impl import (
     UINT32 as _UINT32,
     UINT64 as _UINT64,
     Matcher as _Matcher,
+    _supports_capi,
     cdist as _cdist,
     cpdist as _cpdist,
     extract,
     extract_iter,
     extractOne,
 )
+from rapidfuzz.process_py import TopKResult
 
 __all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"]
 
@@ -128,16 +130,37 @@ cpdist.__doc__ = _cpdist.__doc__
 
 
 class Matcher:
-    __slots__ = ("_impl",)
+    __slots__ = ("_impl", "_uses_capi")
 
     def __init__(self, choices, scorer, *, processor=None, scorer_kwargs=None):
-        self._impl = _Matcher(choices, scorer, processor=processor, scorer_kwargs=scorer_kwargs)
+        # scorers without the RapidFuzz C-API are called through Python anyway
+        self._uses_capi = _supports_capi(scorer)
+        impl = _Matcher if self._uses_capi else process_py.Matcher
+        self._impl = impl(choices, scorer, processor=processor, scorer_kwargs=scorer_kwargs)
 
     def __len__(self):
         return len(self._impl)
 
+    @property
+    def choices(self):
+        return self._impl.choices
+
+    @property
+    def keys(self):
+        return self._impl.keys
+
     def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1):
         import numpy as np
+
+        if not self._uses_capi:
+            return self._impl.all(
+                queries,
+                score_cutoff=score_cutoff,
+                score_hint=score_hint,
+                score_multiplier=score_multiplier,
+                dtype=dtype,
+                workers=workers,
+            )
 
         return np.asarray(
             self._impl.all(
@@ -150,6 +173,22 @@ class Matcher:
             )
         )
 
+    def topk(self, queries=None, k=1, *, score_cutoff=None, score_hint=None, exclude_self=False, workers=1):
+        import numpy as np
+
+        if not self._uses_capi:
+            return self._impl.topk(
+                queries, k, score_cutoff=score_cutoff, score_hint=score_hint, exclude_self=exclude_self, workers=workers
+            )
+
+        indices, scores = self._impl.topk(
+            queries, k, score_cutoff=score_cutoff, score_hint=score_hint, exclude_self=exclude_self, workers=workers
+        )
+        return TopKResult(np.asarray(indices), np.asarray(scores))
+
 
 Matcher.__doc__ = process_py.Matcher.__doc__
 Matcher.all.__doc__ = process_py.Matcher.all.__doc__
+Matcher.topk.__doc__ = process_py.Matcher.topk.__doc__
+Matcher.choices.__doc__ = process_py.Matcher.choices.__doc__
+Matcher.keys.__doc__ = process_py.Matcher.keys.__doc__

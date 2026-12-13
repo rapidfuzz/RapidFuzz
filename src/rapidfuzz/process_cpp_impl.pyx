@@ -152,6 +152,9 @@ cdef extern from "process_cpp.hpp":
 
     RfMatrix cdist_impl[T](const RF_ScorerFlags* scorer_flags, const RF_Kwargs*, RF_Scorer*,
         const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]*, MatrixType, int, T, T, T, T) except +
+    void topk_impl[T](const RF_ScorerFlags*, const RF_Kwargs*, RF_Scorer*,
+        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, int64_t, bool, int,
+        T, T, T, T, RfMatrix&, RfMatrix&) except +
     RfMatrix cpdist_cpp_impl[T](const RF_Kwargs*, RF_Scorer*,
         const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, MatrixType, int, T, T, T, T) except +
 
@@ -2061,88 +2064,134 @@ def cpdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None,
 SetFuncAttrs(cpdist, process_py.cpdist)
 
 
+cdef RF_Scorer* get_capi_scorer(scorer) except? NULL:
+    """the C-API of scorer, or NULL when it has to be called through Python"""
+    cdef RF_Scorer* scorer_context = NULL
+    scorer_capsule = getattr(scorer, "_RF_Scorer", scorer)
+    if PyCapsule_IsValid(scorer_capsule, NULL):
+        scorer_context = <RF_Scorer*>PyCapsule_GetPointer(scorer_capsule, NULL)
+
+    if (
+        scorer_context == NULL
+        or getattr(scorer, "_RF_OriginalScorer", None) is not scorer
+        or scorer_context.version != SCORER_STRUCT_VERSION
+    ):
+        return NULL
+    return scorer_context
+
+
+def _supports_capi(scorer):
+    """whether Matcher supports scorer, which requires the RapidFuzz C-API"""
+    return get_capi_scorer(scorer) != NULL
+
+
 cdef class Matcher:
     """
-    C++ implementation of process_py.Matcher. The choices are preprocessed once on creation.
+    C++ implementation of process_py.Matcher for scorers supporting the RapidFuzz C-API. The choices are
+    preprocessed once on creation.
     """
-    cdef object _scorer
+    cdef readonly tuple choices
+    cdef readonly object keys
     cdef object _processor
     cdef dict _scorer_kwargs
-    cdef bint _use_capi
     cdef RF_Scorer* _scorer_context
     cdef RF_ScorerFlags _scorer_flags
     cdef RF_KwargsWrapper _kwargs_context
-    # preprocessed choices, when the scorer supports the C-API
     cdef vector[RF_StringWrapper] _proc_choices
-    # preprocessed choices for all other scorers
-    cdef vector[PyObjectWrapper] _proc_choices_py
-    cdef int64_t _choice_count
 
     # initialized in __cinit__, so __init__ can not reinitialize an object, which might be used by other threads
     def __cinit__(self, choices, scorer, *, processor=None, scorer_kwargs=None):
-        cdef RF_Scorer* scorer_context = NULL
-
         setupPandas()
 
+        self._scorer_context = get_capi_scorer(scorer)
+        if self._scorer_context == NULL:
+            raise TypeError("scorer does not support the RapidFuzz C-API")
+
+        self.keys = None
         if hasattr(choices, "items"):
-            choices = [value for _, value in choices.items()]
+            keys = []
+            values = []
+            for key, value in choices.items():
+                keys.append(key)
+                values.append(value)
+            self.keys = tuple(keys)
+            choices = values
 
-        scorer_capsule = getattr(scorer, "_RF_Scorer", scorer)
-        if PyCapsule_IsValid(scorer_capsule, NULL):
-            scorer_context = <RF_Scorer*>PyCapsule_GetPointer(scorer_capsule, NULL)
+        # the preprocessed strings do not necessarily reference the original choices
+        self.choices = tuple(choices)
 
-        self._scorer = scorer
         self._processor = processor
         self._scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
-        self._use_capi = (
-            getattr(scorer, "_RF_OriginalScorer", None) is scorer
-            and scorer_context != NULL
-            and scorer_context.version == SCORER_STRUCT_VERSION
-        )
-
-        if self._use_capi:
-            self._scorer_context = scorer_context
-            scorer_context.kwargs_init(&self._kwargs_context.kwargs, self._scorer_kwargs)
-            scorer_context.get_scorer_flags(&self._kwargs_context.kwargs, &self._scorer_flags)
-            self._proc_choices = preprocess(&self._scorer_flags, choices, processor, 1)
-            self._choice_count = <int64_t>self._proc_choices.size()
-        else:
-            self._proc_choices_py = preprocess_py(choices, processor)
-            self._choice_count = <int64_t>self._proc_choices_py.size()
+        self._scorer_context.kwargs_init(&self._kwargs_context.kwargs, self._scorer_kwargs)
+        self._scorer_context.get_scorer_flags(&self._kwargs_context.kwargs, &self._scorer_flags)
+        self._proc_choices = preprocess(&self._scorer_flags, self.choices, processor, 1)
 
     def __len__(self):
-        return self._choice_count
+        return self._proc_choices.size()
 
     def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1):
         cdef vector[RF_StringWrapper] proc_queries
+        cdef const vector[RF_StringWrapper]* proc_choices = &self._proc_choices
         cdef int c_workers = workers
 
         setupPandas()
 
-        if not self._use_capi:
-            if queries is None:
-                return cdist_py(
-                    self._proc_choices_py, self._proc_choices_py, self._scorer,
-                    score_cutoff, score_multiplier, dtype, self._scorer_kwargs.copy())
-            return cdist_py(
-                preprocess_py(queries, self._processor), self._proc_choices_py, self._scorer,
-                score_cutoff, score_multiplier, dtype, self._scorer_kwargs.copy())
-
         if queries is None:
-            # scorer(choices[i], choices[j]) == scorer(choices[j], choices[i])
+            # scorer(choices[i], choices[j]) == scorer(choices[j], choices[i]), so only half of the matrix is computed
             if self._scorer_flags.flags & RF_SCORER_FLAG_SYMMETRIC:
-                return cdist_cpp(
-                    self._proc_choices, NULL, self._scorer_context, &self._scorer_flags,
-                    score_cutoff, score_hint, score_multiplier,
-                    dtype, c_workers, &self._kwargs_context.kwargs)
-
+                proc_choices = NULL
             return cdist_cpp(
-                self._proc_choices, &self._proc_choices, self._scorer_context, &self._scorer_flags,
+                self._proc_choices, proc_choices, self._scorer_context, &self._scorer_flags,
                 score_cutoff, score_hint, score_multiplier,
                 dtype, c_workers, &self._kwargs_context.kwargs)
 
         proc_queries = preprocess(&self._scorer_flags, queries, self._processor, c_workers)
         return cdist_cpp(
-            proc_queries, &self._proc_choices, self._scorer_context, &self._scorer_flags,
+            proc_queries, proc_choices, self._scorer_context, &self._scorer_flags,
             score_cutoff, score_hint, score_multiplier,
             dtype, c_workers, &self._kwargs_context.kwargs)
+
+    def topk(self, queries=None, int64_t k=1, *, score_cutoff=None, score_hint=None, bint exclude_self=False, workers=1):
+        cdef vector[RF_StringWrapper] proc_queries
+        cdef const vector[RF_StringWrapper]* queries_ptr = &self._proc_choices
+        cdef const RF_ScorerFlags* flags = &self._scorer_flags
+        cdef int c_workers = workers
+        cdef Matrix indices = Matrix()
+        cdef Matrix scores = Matrix()
+
+        setupPandas()
+
+        if k < 0:
+            raise ValueError("k must be a non-negative integer")
+
+        if queries is not None:
+            if exclude_self:
+                raise ValueError("exclude_self is only supported when comparing the choices with themselves")
+            proc_queries = preprocess(flags, queries, self._processor, c_workers)
+            queries_ptr = &proc_queries
+
+        if flags.flags & RF_SCORER_FLAG_RESULT_F64:
+            topk_impl[double](
+                flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], self._proc_choices,
+                k, exclude_self, c_workers,
+                get_score_cutoff_f64(score_cutoff, flags.worst_score.f64, flags.optimal_score.f64),
+                get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64),
+                flags.optimal_score.f64, flags.worst_score.f64, scores.matrix, indices.matrix)
+        elif flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
+            topk_impl[size_t](
+                flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], self._proc_choices,
+                k, exclude_self, c_workers,
+                get_score_cutoff_size_t(score_cutoff, flags.worst_score.sizet, flags.optimal_score.sizet),
+                get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet),
+                flags.optimal_score.sizet, flags.worst_score.sizet, scores.matrix, indices.matrix)
+        elif flags.flags & RF_SCORER_FLAG_RESULT_I64:
+            topk_impl[int64_t](
+                flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], self._proc_choices,
+                k, exclude_self, c_workers,
+                get_score_cutoff_i64(score_cutoff, flags.worst_score.i64, flags.optimal_score.i64),
+                get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64),
+                flags.optimal_score.i64, flags.worst_score.i64, scores.matrix, indices.matrix)
+        else:
+            raise ValueError("scorer does not properly use the C-API")
+
+        return indices, scores

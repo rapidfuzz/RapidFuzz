@@ -15,7 +15,8 @@ Added
   on multiple threads when ``workers`` is set. This bumps ``PREPROCESSOR_STRUCT_VERSION`` to 2, processors
   using version 1 of the struct are called through Python
 * add the class ``process.Matcher``, which preprocesses a collection of choices once.
-  ``Matcher.all`` compares them with queries like ``cdist``, or with themselves when no queries are given
+  ``Matcher.all`` compares them with queries like ``cdist``, or with themselves when no queries are given.
+  ``Matcher.topk`` finds the k best matches of each query
 
 Fixed
 ~~~~~

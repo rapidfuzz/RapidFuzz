@@ -1194,3 +1194,168 @@ def test_matcher_requires_scorer(impl):
     with pytest.raises(TypeError):
         impl.Matcher(["a", "b"])
     assert len(impl.Matcher(["a", "b"], fuzz.ratio)) == 2
+
+
+def _topk_reference(np, queries, choices, scorer, k, score_cutoff=None, exclude_self=False):
+    """top k computed from the full cdist matrix"""
+    k = min(k, len(choices))
+    matrix = process_cpp.cdist(queries, choices, scorer=scorer, dtype=np.float64)
+    worst_score, optimal_score = process_py._get_scorer_flags_py(scorer, {})
+    higher_is_better = optimal_score > worst_score
+    cutoff = worst_score if score_cutoff is None else score_cutoff
+
+    # distances without an upper bound are padded with the maximum of the dtype
+    padding = np.iinfo(np.uint64).max if worst_score == 2**63 - 1 else worst_score
+    indices = []
+    scores = []
+    for i, query in enumerate(queries):
+        row = []
+        if query is not None:
+            for j, choice in enumerate(choices):
+                if choice is None or (exclude_self and i == j):
+                    continue
+                score = matrix[i, j]
+                if (score >= cutoff) if higher_is_better else (score <= cutoff):
+                    row.append((-score if higher_is_better else score, j))
+        row.sort()
+        row = row[:k]
+        indices.append([j for _, j in row] + [-1] * (k - len(row)))
+        scores.append([abs(s) if higher_is_better else s for s, _ in row] + [padding] * (k - len(row)))
+    return indices, scores
+
+
+@pytest.mark.parametrize(
+    "scorer",
+    [fuzz.ratio, fuzz.WRatio, Levenshtein.distance, Levenshtein.normalized_similarity, Levenshtein.similarity],
+)
+@pytest.mark.parametrize("k", [1, 3, 500])
+@pytest.mark.parametrize("workers", [1, -1])
+def test_matcher_topk(scorer, k, workers):
+    """
+    topk has to return the k best matches ordered by score and then by index in both implementations
+    """
+    np = pytest.importorskip("numpy")
+    rng = random.Random(4)
+    # few distinct strings, so there are many matches with the same score
+    pool = _random_strings(rng, 40, 12)
+    choices = [rng.choice(pool) for _ in range(300)]
+    queries = [rng.choice(pool) for _ in range(30)]
+    if scorer not in {Levenshtein.distance, Levenshtein.similarity}:
+        choices[::11] = [None] * len(choices[::11])
+        queries[2::9] = [None] * len(queries[2::9])
+
+    exp_indices, exp_scores = _topk_reference(np, queries, choices, scorer, k)
+    for impl in (process_cpp, process_py):
+        res = impl.Matcher(choices, scorer).topk(queries, k, workers=workers)
+        assert res.indices.shape == res.scores.shape == (len(queries), min(k, len(choices)))
+        assert res.indices.tolist() == exp_indices
+        assert np.array_equal(res.scores, np.array(exp_scores, dtype=res.scores.dtype))
+        assert res.indices.dtype == np.int64
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_matcher_topk_score_cutoff_and_self(impl):
+    np = pytest.importorskip("numpy")
+    rng = random.Random(5)
+    pool = _random_strings(rng, 20, 10)
+    choices = [rng.choice(pool) for _ in range(200)]
+    choices[7] = None
+
+    for scorer, cutoff in [(fuzz.ratio, 70), (Levenshtein.distance, 2)]:
+        strings = choices if scorer is fuzz.ratio else [x or "" for x in choices]
+        matcher = impl.Matcher(strings, scorer)
+        for exclude_self in (False, True):
+            exp_indices, exp_scores = _topk_reference(
+                np, strings, strings, scorer, 4, score_cutoff=cutoff, exclude_self=exclude_self
+            )
+            res = matcher.topk(k=4, score_cutoff=cutoff, exclude_self=exclude_self)
+            assert res.indices.tolist() == exp_indices
+            assert np.array_equal(res.scores, np.array(exp_scores, dtype=res.scores.dtype))
+
+    with pytest.raises(ValueError, match="exclude_self"):
+        impl.Matcher(choices, fuzz.ratio).topk(["a"], exclude_self=True)
+    with pytest.raises(ValueError, match="k must be"):
+        impl.Matcher(choices, fuzz.ratio).topk(["a"], k=-1)
+
+
+@pytest.mark.parametrize("k", [1, 5])
+@pytest.mark.parametrize("workers", [1, 8])
+def test_matcher_topk_split_columns(k, workers):
+    """
+    few queries with many choices split the columns of a row between multiple tiles, which share their
+    cutoffs and are merged afterwards. Many equal scores check that ties are still ordered by index
+    """
+    np = pytest.importorskip("numpy")
+    rng = random.Random(6)
+    pool = _random_strings(rng, 50, 15)
+    choices = [rng.choice(pool) for _ in range(20000)]
+    queries = [rng.choice(pool) for _ in range(3)] + ["zzzzzzzz"]
+
+    for scorer in (fuzz.ratio, Levenshtein.distance):
+        exp_indices, exp_scores = _topk_reference(np, queries, choices, scorer, k)
+        res = process_cpp.Matcher(choices, scorer).topk(queries, k, workers=workers)
+        assert res.indices.tolist() == exp_indices
+        assert np.array_equal(res.scores, np.array(exp_scores, dtype=res.scores.dtype))
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_matcher_topk_edge_cases(impl):
+    np = pytest.importorskip("numpy")
+    res = impl.Matcher(["a", "b"], fuzz.ratio).topk(["a"], k=0)
+    assert res.indices.shape == res.scores.shape == (1, 0)
+
+    res = impl.Matcher([], fuzz.ratio).topk(["a", None], k=2)
+    assert res.indices.shape == res.scores.shape == (2, 0)
+    assert res.scores.dtype == np.float64
+
+    # there can not be more matches than choices, so k is limited to len(choices)
+    res = impl.Matcher(["a", "b", None], fuzz.ratio).topk(["a", None], k=10**12)
+    assert res.indices.tolist() == [[0, 1, -1], [-1, -1, -1]]
+    assert res.scores.tolist() == [[100, 0, 0], [0, 0, 0]]
+
+    res = impl.Matcher(["a", "b"], Levenshtein.distance).topk([], k=2)
+    assert res.indices.shape == (0, 2)
+    assert res.scores.dtype == np.uint64
+
+    res = impl.Matcher(["a", "bcd"], Levenshtein.distance).topk(["a"], k=2, score_cutoff=1)
+    assert res.indices.tolist() == [[0, -1]]
+    assert res.scores.tolist() == [[0, np.iinfo(np.uint64).max]]
+    assert impl.Matcher(["a"], Levenshtein.similarity).topk(["b"], k=1).scores.dtype == np.uint64
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+@pytest.mark.parametrize("processor", [None, default_process, str.upper])
+def test_matcher_choices_and_keys(impl, processor):
+    """
+    choices and keys map the indices of topk back to the original choices, independent of the processor
+    """
+    matcher = impl.Matcher(["Apple", "Banana"], fuzz.ratio, processor=processor)
+    assert matcher.choices == ("Apple", "Banana")
+    assert matcher.keys is None
+
+    matcher = impl.Matcher({"x": "Apple", "y": "Banana"}, fuzz.ratio, processor=processor)
+    assert matcher.choices == ("Apple", "Banana")
+    assert matcher.keys == ("x", "y")
+    res = matcher.topk(["banan"])
+    assert matcher.choices[res.indices[0, 0]] == "Banana"
+    assert matcher.keys[res.indices[0, 0]] == "y"
+
+
+def test_matcher_topk_python_scorer():
+    """scorers without the C-API use the pure Python implementation"""
+    np = pytest.importorskip("numpy")
+    choices = ["apple", "apply", None, "banana"]
+    res = process_cpp.Matcher(choices, _ratio_without_capi).topk(["appel", "banan"], k=2)
+    exp = process_py.Matcher(choices, fuzz.ratio).topk(["appel", "banan"], k=2)
+    assert res.indices.tolist() == exp.indices.tolist()
+    assert np.array_equal(res.scores, exp.scores)
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_matcher_processor_false(impl):
+    """processor=False is the legacy spelling of processor=None"""
+    np = pytest.importorskip("numpy")
+    for processor in (None, False):
+        matcher = impl.Matcher(["A", "a"], fuzz.ratio, processor=processor)
+        assert np.array_equal(matcher.all(["a"]), [[0, 100]])
+        assert matcher.topk(["a"]).indices.tolist() == [[1]]
