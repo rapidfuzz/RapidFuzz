@@ -544,6 +544,21 @@ def test_extract_limits():
     assert process.extract("test", ["te", "test"], limit=0) == []
 
 
+@pytest.mark.parametrize("limit", [2, 3, 4, 5, 6])
+@pytest.mark.parametrize("mapping", [False, True])
+@pytest.mark.parametrize(
+    ("scorer", "cutoff"),
+    [(fuzz.WRatio, 40.5), (fuzz.ratio, 0), (Levenshtein.distance, 3)],
+)
+def test_extract_small_limits(limit, mapping, scorer, cutoff):
+    choices = ["bad", "can", None, "can", "cane", "car", "cat", "cat", "cat", "cap"]
+    if mapping:
+        choices = {str(i): choice for i, choice in enumerate(choices)}
+    kwargs = {"scorer": scorer, "score_cutoff": cutoff}
+    ranked = process_cpp.extract("cat", choices, limit=None, **kwargs)
+    assert process_cpp.extract("cat", choices, limit=limit, **kwargs) == ranked[:limit]
+
+
 @pytest.mark.parametrize("limit", [-1, -5])
 def test_extract_negative_limit(limit):
     """

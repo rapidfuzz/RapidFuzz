@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <chrono>
 #include "cpp_common.hpp"
 #include "rapidfuzz.h"
@@ -228,14 +229,35 @@ T get_optimal_score(const RF_ScorerFlags* scorer_flags)
     }
 }
 
+template <typename T, typename Match, typename... Args>
+void add_match(std::vector<Match>& results, size_t limit, const RF_ScorerFlags* flags, T& cutoff, T score,
+               const Args&... args)
+{
+    if (!limit || limit > 5) {
+        results.emplace_back(score, args...);
+        return;
+    }
+
+    // The worst retained match is at the front. A later tie cannot displace it.
+    ExtractComp better(flags);
+    if (results.size() == limit) {
+        if (score == cutoff) return;
+        std::pop_heap(results.begin(), results.end(), better);
+        results.pop_back();
+    }
+    results.emplace_back(score, args...);
+    std::push_heap(results.begin(), results.end(), better);
+    if (results.size() == limit) cutoff = results.front().score;
+}
+
 template <typename T>
 std::vector<DictMatchElem<T>> extract_dict_impl(const RF_Kwargs* kwargs, const RF_ScorerFlags* scorer_flags,
                                                 RF_Scorer* scorer, const RF_StringWrapper& query,
                                                 const std::vector<DictStringElem>& choices, T score_cutoff,
-                                                T score_hint)
+                                                T score_hint, size_t limit)
 {
     std::vector<DictMatchElem<T>> results;
-    results.reserve(choices.size());
+    results.reserve(limit && limit <= 5 ? limit : choices.size());
 
     RF_ScorerFunc scorer_func;
     PyErr2RuntimeExn(scorer->scorer_func_init(&scorer_func, kwargs, 1, &query.string));
@@ -250,15 +272,9 @@ std::vector<DictMatchElem<T>> extract_dict_impl(const RF_Kwargs* kwargs, const R
         T score;
         ScorerFunc.call(&choices[i].proc_val.string, score_cutoff, score_hint, &score);
 
-        if (lowest_score_worst) {
-            if (score >= score_cutoff) {
-                results.emplace_back(score, choices[i].index, choices[i].val, choices[i].key);
-            }
-        }
-        else {
-            if (score <= score_cutoff) {
-                results.emplace_back(score, choices[i].index, choices[i].val, choices[i].key);
-            }
+        if (lowest_score_worst ? score >= score_cutoff : score <= score_cutoff) {
+            add_match(results, limit, scorer_flags, score_cutoff, score, choices[i].index, choices[i].val,
+                      choices[i].key);
         }
     }
 
@@ -269,10 +285,10 @@ template <typename T>
 std::vector<ListMatchElem<T>> extract_list_impl(const RF_Kwargs* kwargs, const RF_ScorerFlags* scorer_flags,
                                                 RF_Scorer* scorer, const RF_StringWrapper& query,
                                                 const std::vector<ListStringElem>& choices, T score_cutoff,
-                                                T score_hint)
+                                                T score_hint, size_t limit)
 {
     std::vector<ListMatchElem<T>> results;
-    results.reserve(choices.size());
+    results.reserve(limit && limit <= 5 ? limit : choices.size());
 
     RF_ScorerFunc scorer_func;
     PyErr2RuntimeExn(scorer->scorer_func_init(&scorer_func, kwargs, 1, &query.string));
@@ -287,15 +303,8 @@ std::vector<ListMatchElem<T>> extract_list_impl(const RF_Kwargs* kwargs, const R
         T score;
         ScorerFunc.call(&choices[i].proc_val.string, score_cutoff, score_hint, &score);
 
-        if (lowest_score_worst) {
-            if (score >= score_cutoff) {
-                results.emplace_back(score, choices[i].index, choices[i].val);
-            }
-        }
-        else {
-            if (score <= score_cutoff) {
-                results.emplace_back(score, choices[i].index, choices[i].val);
-            }
+        if (lowest_score_worst ? score >= score_cutoff : score <= score_cutoff) {
+            add_match(results, limit, scorer_flags, score_cutoff, score, choices[i].index, choices[i].val);
         }
     }
 

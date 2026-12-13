@@ -115,11 +115,11 @@ cdef extern from "process_cpp.hpp":
 
     cdef vector[DictMatchElem[T]] extract_dict_impl[T](
         const RF_Kwargs*, const RF_ScorerFlags*, RF_Scorer*,
-        const RF_StringWrapper&, const vector[DictStringElem]&, T, T) except +
+        const RF_StringWrapper&, const vector[DictStringElem]&, T, T, size_t) except +
 
     cdef vector[ListMatchElem[T]] extract_list_impl[T](
         const RF_Kwargs*, const RF_ScorerFlags*, RF_Scorer*,
-        const RF_StringWrapper&, const vector[ListStringElem]&, T, T) except +
+        const RF_StringWrapper&, const vector[ListStringElem]&, T, T, size_t) except +
 
     cdef bool is_lowest_score_worst[T](const RF_ScorerFlags* scorer_flags)
     cdef T get_optimal_score[T](const RF_ScorerFlags* scorer_flags)
@@ -888,7 +888,8 @@ cdef inline extract_dict_f64(
     cdef vector[DictMatchElem[double]] results = extract_dict_impl[double](
         scorer_kwargs, scorer_flags, scorer, proc_query, proc_choices,
         get_score_cutoff_f64(score_cutoff, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
-        get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64)
+        get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
+        limit
     )
 
     # due to score_cutoff not always completely filled
@@ -927,7 +928,8 @@ cdef inline extract_dict_i64(
     cdef vector[DictMatchElem[int64_t]] results = extract_dict_impl[int64_t](
         scorer_kwargs, scorer_flags, scorer, proc_query, proc_choices,
         get_score_cutoff_i64(score_cutoff, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
-        get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64)
+        get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
+        limit
     )
 
     # due to score_cutoff not always completely filled
@@ -966,7 +968,8 @@ cdef inline extract_dict_size_t(
     cdef vector[DictMatchElem[size_t]] results = extract_dict_impl[size_t](
         scorer_kwargs, scorer_flags, scorer, proc_query, proc_choices,
         get_score_cutoff_size_t(score_cutoff, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
-        get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet)
+        get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
+        limit
     )
 
     # due to score_cutoff not always completely filled
@@ -1033,7 +1036,8 @@ cdef inline extract_list_f64(
     cdef vector[ListMatchElem[double]] results = extract_list_impl[double](
         scorer_kwargs, scorer_flags, scorer, proc_query, proc_choices,
         get_score_cutoff_f64(score_cutoff, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
-        get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64)
+        get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
+        limit
     )
 
     # due to score_cutoff not always completely filled
@@ -1072,7 +1076,8 @@ cdef inline extract_list_i64(
     cdef vector[ListMatchElem[int64_t]] results = extract_list_impl[int64_t](
         scorer_kwargs, scorer_flags, scorer, proc_query, proc_choices,
         get_score_cutoff_i64(score_cutoff, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
-        get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64)
+        get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
+        limit
     )
 
     # due to score_cutoff not always completely filled
@@ -1111,7 +1116,8 @@ cdef inline extract_list_size_t(
     cdef vector[ListMatchElem[size_t]] results = extract_list_impl[size_t](
         scorer_kwargs, scorer_flags, scorer, proc_query, proc_choices,
         get_score_cutoff_size_t(score_cutoff, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
-        get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet)
+        get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
+        limit
     )
 
     # due to score_cutoff not always completely filled
