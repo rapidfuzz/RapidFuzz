@@ -26,8 +26,8 @@ Matcher
 .. autoclass:: rapidfuzz.process.Matcher
    :members: all, topk, within, best, choices, keys
 
-.. autoclass:: rapidfuzz.process_py.TopKResult
+.. autoclass:: rapidfuzz.process.TopKResult
    :members: indices, scores
 
-.. autoclass:: rapidfuzz.process_py.WithinResult
+.. autoclass:: rapidfuzz.process.WithinResult
    :members: indptr, indices, scores, matches, query_indices

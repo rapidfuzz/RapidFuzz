@@ -1049,7 +1049,7 @@ class Matcher:
         Returns
         -------
         TopKResult
-            named tuple of the arrays ``indices`` and ``scores`` with shape ``(len(queries), min(k, len(choices)))``.
+            object holding the arrays ``indices`` and ``scores`` (it can be unpacked like a tuple) with shape ``(len(queries), min(k, len(choices)))``.
             Use :attr:`keys` to look up the keys of the matches, when the choices are a mapping.
         """
         import numpy as np
@@ -1220,7 +1220,7 @@ class Matcher:
         Returns
         -------
         WithinResult
-            named tuple of the arrays ``indptr``, ``indices`` and ``scores``, which describe the matches as a
+            object holding the arrays ``indptr``, ``indices`` and ``scores`` (it can be unpacked like a tuple), which describe the matches as a
             sparse matrix of shape ``(len(queries), len(choices))`` in CSR format.
             Use :attr:`keys` to look up the keys of the matches, when the choices are a mapping.
         """

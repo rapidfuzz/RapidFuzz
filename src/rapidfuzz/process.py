@@ -6,7 +6,9 @@ from __future__ import annotations
 import contextlib
 import os
 
-__all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"]
+from rapidfuzz.process_py import TopKResult, WithinResult
+
+__all__ = ["Matcher", "TopKResult", "WithinResult", "cdist", "cpdist", "extract", "extractOne", "extract_iter"]
 
 _impl = os.environ.get("RAPIDFUZZ_IMPLEMENTATION")
 if _impl == "cpp":  # pragma: no cover
