@@ -21,6 +21,7 @@ from array import array
 import sys
 
 from cpp_common cimport (
+    get_fuzz_score_cutoff,
     SetFuncAttrs,
     CreateScorerContext,
     SetMultiStringFlags,
@@ -88,7 +89,7 @@ cdef extern from "fuzz_cpp.hpp":
     bool RatioMultiStringSupport(const RF_Kwargs*) nogil
 
 def ratio(s1, s2, *, processor=None, score_cutoff=None):
-    cdef double c_score_cutoff = 0.0 if score_cutoff is None else score_cutoff
+    cdef double c_score_cutoff = get_fuzz_score_cutoff(score_cutoff)
     cdef RF_StringWrapper s1_proc, s2_proc
 
     setupPandas()
@@ -100,7 +101,7 @@ def ratio(s1, s2, *, processor=None, score_cutoff=None):
 
 
 def partial_ratio(s1, s2, *, processor=None, score_cutoff=None):
-    cdef double c_score_cutoff = 0.0 if score_cutoff is None else score_cutoff
+    cdef double c_score_cutoff = get_fuzz_score_cutoff(score_cutoff)
     cdef RF_StringWrapper s1_proc, s2_proc
 
     setupPandas()
@@ -112,7 +113,7 @@ def partial_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
 
 def partial_ratio_alignment(s1, s2, *, processor=None, score_cutoff=None):
-    cdef double c_score_cutoff = 0.0 if score_cutoff is None else score_cutoff
+    cdef double c_score_cutoff = get_fuzz_score_cutoff(score_cutoff)
     cdef RF_StringWrapper s1_proc, s2_proc
 
     setupPandas()
@@ -129,7 +130,7 @@ def partial_ratio_alignment(s1, s2, *, processor=None, score_cutoff=None):
 
 
 def token_sort_ratio(s1, s2, *, processor=None, score_cutoff=None):
-    cdef double c_score_cutoff = 0.0 if score_cutoff is None else score_cutoff
+    cdef double c_score_cutoff = get_fuzz_score_cutoff(score_cutoff)
     cdef RF_StringWrapper s1_proc, s2_proc
 
     setupPandas()
@@ -141,7 +142,7 @@ def token_sort_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
 
 def token_set_ratio(s1, s2, *, processor=None, score_cutoff=None):
-    cdef double c_score_cutoff = 0.0 if score_cutoff is None else score_cutoff
+    cdef double c_score_cutoff = get_fuzz_score_cutoff(score_cutoff)
     cdef RF_StringWrapper s1_proc, s2_proc
 
     setupPandas()
@@ -153,7 +154,7 @@ def token_set_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
 
 def token_ratio(s1, s2, *, processor=None, score_cutoff=None):
-    cdef double c_score_cutoff = 0.0 if score_cutoff is None else score_cutoff
+    cdef double c_score_cutoff = get_fuzz_score_cutoff(score_cutoff)
     cdef RF_StringWrapper s1_proc, s2_proc
 
     setupPandas()
@@ -165,7 +166,7 @@ def token_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
 
 def partial_token_sort_ratio(s1, s2, *, processor=None, score_cutoff=None):
-    cdef double c_score_cutoff = 0.0 if score_cutoff is None else score_cutoff
+    cdef double c_score_cutoff = get_fuzz_score_cutoff(score_cutoff)
     cdef RF_StringWrapper s1_proc, s2_proc
 
     setupPandas()
@@ -177,7 +178,7 @@ def partial_token_sort_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
 
 def partial_token_set_ratio(s1, s2, *, processor=None, score_cutoff=None):
-    cdef double c_score_cutoff = 0.0 if score_cutoff is None else score_cutoff
+    cdef double c_score_cutoff = get_fuzz_score_cutoff(score_cutoff)
     cdef RF_StringWrapper s1_proc, s2_proc
 
     setupPandas()
@@ -189,7 +190,7 @@ def partial_token_set_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
 
 def partial_token_ratio(s1, s2, *, processor=None, score_cutoff=None):
-    cdef double c_score_cutoff = 0.0 if score_cutoff is None else score_cutoff
+    cdef double c_score_cutoff = get_fuzz_score_cutoff(score_cutoff)
     cdef RF_StringWrapper s1_proc, s2_proc
 
     setupPandas()
@@ -201,7 +202,7 @@ def partial_token_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
 
 def WRatio(s1, s2, *, processor=None, score_cutoff=None):
-    cdef double c_score_cutoff = 0.0 if score_cutoff is None else score_cutoff
+    cdef double c_score_cutoff = get_fuzz_score_cutoff(score_cutoff)
     cdef RF_StringWrapper s1_proc, s2_proc
 
     setupPandas()
@@ -212,7 +213,7 @@ def WRatio(s1, s2, *, processor=None, score_cutoff=None):
     return WRatio_func(s1_proc.string, s2_proc.string, c_score_cutoff)
 
 def QRatio(s1, s2, *, processor=None, score_cutoff=None):
-    cdef double c_score_cutoff = 0.0 if score_cutoff is None else score_cutoff
+    cdef double c_score_cutoff = get_fuzz_score_cutoff(score_cutoff)
     cdef RF_StringWrapper s1_proc, s2_proc
 
     setupPandas()

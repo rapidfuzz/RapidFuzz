@@ -479,11 +479,21 @@ cdef inline RF_String conv_sequence(seq) except *:
 
     return move(c_seq)
 
+cdef inline double get_fuzz_score_cutoff(score_cutoff) except *:
+    cdef double c_score_cutoff = 0.0
+    if score_cutoff is not None:
+        c_score_cutoff = score_cutoff
+        if c_score_cutoff != c_score_cutoff:
+            raise ValueError("score_cutoff must not be NaN")
+    return c_score_cutoff
+
 cdef inline double get_score_cutoff_f64(score_cutoff, double worst_score, double optimal_score, name="score_cutoff") except *:
     cdef double c_score_cutoff = worst_score
 
     if score_cutoff is not None:
         c_score_cutoff = score_cutoff
+        if c_score_cutoff != c_score_cutoff:
+            raise ValueError(f"{name} must not be NaN")
         if optimal_score > worst_score:
             # e.g. 0.0 - 100.0
             if c_score_cutoff < worst_score or c_score_cutoff > optimal_score:
