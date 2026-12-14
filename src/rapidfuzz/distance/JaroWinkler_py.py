@@ -38,7 +38,7 @@ def similarity(
         Second string to compare.
     prefix_weight : float, optional
         Weight used for the common prefix of the two strings.
-        Has to be between 0 and 0.25. Default is 0.1.
+        Has to be between 0 and 1. Default is 0.1.
     processor: callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
@@ -122,7 +122,7 @@ def normalized_similarity(
         Second string to compare.
     prefix_weight : float, optional
         Weight used for the common prefix of the two strings.
-        Has to be between 0 and 0.25. Default is 0.1.
+        Has to be between 0 and 1. Default is 0.1.
     processor: callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
@@ -173,7 +173,7 @@ def distance(
         Second string to compare.
     prefix_weight : float, optional
         Weight used for the common prefix of the two strings.
-        Has to be between 0 and 0.25. Default is 0.1.
+        Has to be between 0 and 1. Default is 0.1.
     processor: callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
@@ -227,7 +227,7 @@ def normalized_distance(
         Second string to compare.
     prefix_weight : float, optional
         Weight used for the common prefix of the two strings.
-        Has to be between 0 and 0.25. Default is 0.1.
+        Has to be between 0 and 1. Default is 0.1.
     processor: callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.

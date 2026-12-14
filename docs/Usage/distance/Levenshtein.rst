@@ -3,6 +3,11 @@ Levenshtein
 
 .. automodule:: rapidfuzz.distance.Levenshtein
 
+The Levenshtein (edit) distance is a string metric to measure the
+difference between two strings/sequences s1 and s2.
+It's defined as the minimum number of insertions, deletions or
+substitutions required to transform s1 into s2.
+
 This implementation supports the usage of different weights for
 Insertion/Deletion/Substitution. The uniform Levenshtein distance refers to ``weights=(1,1,1)``
 and the Indel distance refers to ``weights=(1,1,2)``. All other weights are referred to
