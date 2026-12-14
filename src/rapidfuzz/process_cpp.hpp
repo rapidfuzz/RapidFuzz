@@ -634,8 +634,10 @@ struct CdistBlocks {
  * @brief groups strings into blocks, which share a scorer
  *
  * order: None elements, strings without simd support (one per block), then strings fitting
- * into simd vectors from the longest to the shortest length class. Within a group the original
- * order is preserved.
+ * into simd vectors sorted from the longest to the shortest. Strings of the same length keep their
+ * original order. Sorting by length fills the vectors of a block with strings of the same lane width
+ * and keeps the length range of a block small, so the multi string scorers skip more choices
+ * whose length can not reach the score_cutoff.
  */
 static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>& strings,
                                              const RF_ScorerFlags* scorer_flags)
@@ -645,39 +647,36 @@ static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>
     int64_t max_len = multi_string ? scorer_flags->multi_string_max_len : 0;
     int64_t batch_size = multi_string ? scorer_flags->multi_string_batch_size : 1;
     int64_t block_size = batch_size * std::max<int64_t>(1, cdist_min_block_size / batch_size);
-    /* length classes of the multi string scorers in rapidfuzz. Strings in a class share the lane width,
-     * so a block holding a single class fills its vectors */
-    enum : uint8_t { NONE, SINGLE, SIMD64, SIMD32, SIMD16, SIMD8, GROUP_COUNT };
 
+    /* counting sort by key: None, single strings, then simd strings of length max_len down to 0 */
+    constexpr size_t NONE = 0, SINGLE = 1, SIMD = 2;
+    size_t key_count = SIMD + static_cast<size_t>(max_len) + 1;
     size_t n = strings.size();
-    std::vector<uint8_t> group(n);
-    std::array<int64_t, GROUP_COUNT + 1> start{};
+    std::vector<uint32_t> key(n);
+    std::vector<int64_t> start(key_count + 1, 0);
 
     for (size_t i = 0; i < n; ++i) {
-        uint8_t g;
+        size_t k;
         if (strings[i].is_none())
-            g = NONE;
-        else if (!multi_string)
-            g = SINGLE;
+            k = NONE;
         else {
-            int64_t len = static_cast<int64_t>(strings[i].size());
-            g = (len > max_len) ? SINGLE : (len <= 8) ? SIMD8 : (len <= 16) ? SIMD16 : (len <= 32) ? SIMD32 : SIMD64;
+            int64_t len = strings[i].string.length;
+            k = (!multi_string || len > max_len) ? SINGLE : SIMD + static_cast<size_t>(max_len - len);
         }
-        group[i] = g;
-        start[g + 1]++;
+        key[i] = static_cast<uint32_t>(k);
+        start[k + 1]++;
     }
 
-    for (size_t g = 0; g < GROUP_COUNT; ++g)
-        start[g + 1] += start[g];
+    for (size_t k = 0; k < key_count; ++k)
+        start[k + 1] += start[k];
 
     CdistBlocks res;
     res.none_count = start[NONE + 1];
     res.batch_size = batch_size;
     res.order.resize(n);
-    std::array<int64_t, GROUP_COUNT> pos;
-    std::copy(start.begin(), start.end() - 1, pos.begin());
+    std::vector<int64_t> pos(start.begin(), start.end() - 1);
     for (size_t i = 0; i < n; ++i)
-        res.order[static_cast<size_t>(pos[group[i]]++)] = static_cast<int64_t>(i);
+        res.order[static_cast<size_t>(pos[key[i]]++)] = static_cast<int64_t>(i);
 
     auto add_blocks = [&](int64_t first, int64_t last, int64_t block_size, bool none) {
         for (int64_t b = first; b < last; b += block_size)
@@ -686,10 +685,10 @@ static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>
 
     add_blocks(start[NONE], start[NONE + 1], cdist_none_block_size, true);
     add_blocks(start[SINGLE], start[SINGLE + 1], 1, false);
-    /* the simd groups are cut into blocks as one range, so a block can mix two length classes
-     * (at most three blocks do). The scorer picks its vectors from the longest string, which is a bit
-     * slower for the shorter ones, but small inputs avoid a mostly empty block per length class */
-    add_blocks(start[SIMD64], start[GROUP_COUNT], block_size, false);
+    /* the simd strings are cut into blocks as one range, so a block can mix two lane widths (at most
+     * three blocks do). The scorer picks its vectors from the longest string, which is a bit slower
+     * for the shorter ones, but small inputs avoid a mostly empty block per lane width */
+    add_blocks(start[SIMD], start[key_count], block_size, false);
 
     return res;
 }

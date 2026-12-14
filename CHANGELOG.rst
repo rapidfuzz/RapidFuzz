@@ -64,6 +64,9 @@ Changed
   - with ``workers`` set, calls with only a few queries are split across all threads (up to 8x faster)
   - up to 1.6x faster on a single thread for scorers with SIMD support
 
+* scorers with SIMD support skip strings whose length can not reach the ``score_cutoff``, which makes
+  ``Matcher.within`` up to 4x faster and also speeds up ``cdist`` and ``Matcher.best``/``Matcher.topk``
+  with a ``score_cutoff``
 * use hirschbergs algorithm for ``Indel.editops`` / ``LCS.editops``,
   which reduces the memory usage and is significantly faster for long strings that are similar
 * implement simd backend for arm neon

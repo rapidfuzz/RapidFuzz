@@ -6,7 +6,18 @@ import random
 import pytest
 
 from rapidfuzz import fuzz, process_cpp, process_py
-from rapidfuzz.distance import DamerauLevenshtein, Levenshtein, Levenshtein_py
+from rapidfuzz.distance import (
+    OSA,
+    DamerauLevenshtein,
+    Indel,
+    Jaro,
+    JaroWinkler,
+    LCSseq,
+    Levenshtein,
+    Levenshtein_py,
+    Postfix,
+    Prefix,
+)
 from rapidfuzz.utils import default_process
 
 
@@ -1197,11 +1208,11 @@ def test_matcher_requires_scorer(impl):
     assert len(impl.Matcher(["a", "b"], fuzz.ratio)) == 2
 
 
-def _topk_reference(np, queries, choices, scorer, k, score_cutoff=None, exclude_self=False):
+def _topk_reference(np, queries, choices, scorer, k, score_cutoff=None, exclude_self=False, scorer_kwargs=None):
     """top k computed from the full cdist matrix"""
     k = min(k, len(choices))
-    matrix = process_cpp.cdist(queries, choices, scorer=scorer, dtype=np.float64)
-    worst_score, optimal_score = process_py._get_scorer_flags_py(scorer, {})
+    matrix = process_cpp.cdist(queries, choices, scorer=scorer, dtype=np.float64, scorer_kwargs=scorer_kwargs)
+    worst_score, optimal_score = process_py._get_scorer_flags_py(scorer, scorer_kwargs or {})
     higher_is_better = optimal_score > worst_score
     cutoff = worst_score if score_cutoff is None else score_cutoff
 
@@ -1692,6 +1703,93 @@ def test_matcher_best_split_columns(workers):
     for scorer in (fuzz.ratio, Levenshtein.distance):
         res = process_cpp.Matcher(choices, scorer).best(queries, workers=workers)
         _assert_within(np, res, _best_reference(np, queries, choices, scorer), len(queries))
+
+
+@pytest.mark.parametrize(
+    ("scorer", "scorer_kwargs", "score_cutoff"),
+    [
+        (fuzz.ratio, None, 80),
+        (fuzz.QRatio, None, 70),
+        (Levenshtein.distance, None, 2),
+        (Levenshtein.distance, {"weights": (1, 3, 2)}, 4),
+        (Levenshtein.similarity, {"weights": (3, 1, 1)}, 30),
+        (Levenshtein.normalized_distance, {"weights": (2, 1, 3)}, 0.2),
+        (Indel.normalized_similarity, None, 0.8),
+        (LCSseq.distance, None, 3),
+        (OSA.similarity, None, 20),
+        (DamerauLevenshtein.normalized_distance, None, 0.15),
+        (Jaro.similarity, None, 0.9),
+        (JaroWinkler.distance, {"prefix_weight": 0.2}, 0.05),
+        (Prefix.similarity, None, 6),
+        (Postfix.normalized_similarity, None, 0.5),
+    ],
+)
+def test_matcher_length_bound(scorer, scorer_kwargs, score_cutoff):
+    """
+    Scorers with SIMD support skip choices whose length can not reach the cutoff. The results have to match
+    the reference results, which score every pair, for queries of all lengths, both with a fixed cutoff
+    (within) and with a cutoff that gets stricter while searching (best and topk)
+    """
+    np = pytest.importorskip("numpy")
+    rng = random.Random(17)
+    # lengths covering the simd lane widths and strings too long for simd
+    lengths = [*range(12), 15, 16, 17, 31, 32, 33, 40, 63, 64, 65, 90]
+    pool = ["".join(rng.choices("abc", k=rng.choice(lengths))) for _ in range(150)]
+    choices = pool + [s[: len(s) // 2] + "a" + s[len(s) // 2 :] for s in pool[:50]]
+    queries = [*pool[::3], *(s[1:] for s in pool[1::7])]
+
+    matcher = process_cpp.Matcher(choices, scorer, scorer_kwargs=scorer_kwargs)
+    for workers in (1, 4):
+        res = matcher.within(queries, score_cutoff=score_cutoff, workers=workers)
+        expected = _within_reference(np, queries, choices, scorer, score_cutoff, False, scorer_kwargs)
+        _assert_within(np, res, expected, len(queries))
+
+        for cutoff in (None, score_cutoff):
+            res = matcher.best(queries, score_cutoff=cutoff, workers=workers)
+            expected = _best_reference(np, queries, choices, scorer, cutoff, False, scorer_kwargs)
+            _assert_within(np, res, expected, len(queries))
+
+            res = matcher.topk(queries, k=3, score_cutoff=cutoff, workers=workers)
+            exp_indices, exp_scores = _topk_reference(np, queries, choices, scorer, 3, cutoff, False, scorer_kwargs)
+            assert res.indices.tolist() == exp_indices
+            assert np.array_equal(res.scores, np.array(exp_scores, dtype=res.scores.dtype))
+
+        res = matcher.within(score_cutoff=score_cutoff, exclude_self=True, workers=workers)
+        expected = _within_reference(np, choices, choices, scorer, score_cutoff, True, scorer_kwargs)
+        _assert_within(np, res, expected, len(choices))
+
+
+@pytest.mark.parametrize(
+    ("scorer", "scorer_kwargs"),
+    [
+        (fuzz.ratio, None),
+        (Levenshtein.normalized_similarity, {"weights": (1, 3, 2)}),
+        (Indel.normalized_distance, None),
+        (OSA.distance, None),
+        (LCSseq.similarity, None),
+        (Jaro.similarity, None),
+        (Jaro.normalized_distance, None),
+        (JaroWinkler.similarity, {"prefix_weight": 0.25}),
+        (JaroWinkler.distance, {"prefix_weight": 0.2}),
+    ],
+)
+def test_cdist_length_skip_at_cutoff(scorer, scorer_kwargs):
+    """
+    Strings of a single repeated character reach the best score their lengths allow, which is the bound the
+    length skip compares with the cutoff. With a cutoff exactly at such a score, no string reaching it may be
+    skipped because the bound was rounded differently than the score
+    """
+    np = pytest.importorskip("numpy")
+    scorer_kwargs = scorer_kwargs or {}
+    queries = ["a" * n for n in range(41)]
+    choices = ["a" * n for n in range(71)]
+    scores = {scorer(q, c, **scorer_kwargs) for q in queries for c in choices}
+    for cutoff in random.Random(5).sample(sorted(scores), min(len(scores), 25)):
+        expected = [[scorer(q, c, score_cutoff=cutoff, **scorer_kwargs) for c in choices] for q in queries]
+        res = process_cpp.cdist(
+            queries, choices, scorer=scorer, scorer_kwargs=scorer_kwargs, score_cutoff=cutoff, dtype=np.float64
+        )
+        assert np.array_equal(res, np.array(expected, dtype=np.float64))
 
 
 @pytest.mark.parametrize("impl", [process_cpp, process_py])
