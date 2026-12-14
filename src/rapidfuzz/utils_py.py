@@ -9,7 +9,7 @@ from unicodedata import category
 _alnum_regex = re.compile(r"(?ui)[\W_]")
 
 
-def default_process(sentence: str) -> str:
+def default_process(sentence: str | bytes) -> str:
     """
     This function preprocesses a string by:
 
@@ -21,14 +21,20 @@ def default_process(sentence: str) -> str:
 
     Parameters
     ----------
-    sentence : str
-        String to preprocess
+    sentence : str | bytes
+        String to preprocess. Bytes are interpreted as Latin-1.
 
     Returns
     -------
     processed_string : str
         processed string
     """
+    if isinstance(sentence, bytes):
+        sentence = sentence.decode("latin-1")
+    elif not isinstance(sentence, str):
+        msg = "sentence must be a String"
+        raise TypeError(msg)
+
     string_out = _alnum_regex.sub(" ", sentence)
     return string_out.strip().lower()
 
