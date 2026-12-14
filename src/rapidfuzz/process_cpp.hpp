@@ -1230,6 +1230,19 @@ struct TopKSink {
     }
 };
 
+/* score type of topk and within, which represents every value of T exactly */
+template <typename T>
+using MatchScoreT = std::conditional_t<std::is_floating_point_v<T>, double,
+                                       std::conditional_t<std::is_signed_v<T>, int64_t, uint64_t>>;
+
+template <typename T>
+static constexpr MatrixType match_score_type()
+{
+    return std::is_floating_point_v<T> ? MatrixType::FLOAT64
+           : std::is_signed_v<T>       ? MatrixType::INT64
+                                       : MatrixType::UINT64;
+}
+
 /**
  * @brief finds the k best matches of each query in choices
  *
@@ -1245,11 +1258,8 @@ static void topk_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kwarg
                       T worst_score, Matrix& scores, Matrix& indices)
 {
     /* scores keep the type of the scorer */
-    using ScoreT = std::conditional_t<std::is_floating_point_v<T>, double,
-                                      std::conditional_t<std::is_signed_v<T>, int64_t, uint64_t>>;
-    constexpr MatrixType score_type = std::is_floating_point_v<T> ? MatrixType::FLOAT64
-                                      : std::is_signed_v<T>       ? MatrixType::INT64
-                                                                  : MatrixType::UINT64;
+    using ScoreT = MatchScoreT<T>;
+    constexpr MatrixType score_type = match_score_type<T>();
     int64_t rows = static_cast<int64_t>(queries.size());
     k = std::min(k, static_cast<int64_t>(choices.size()));
     scores = Matrix(score_type, static_cast<size_t>(rows), static_cast<size_t>(k));
@@ -1269,6 +1279,151 @@ static void topk_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kwarg
                              index_data);
     CdistBlocks blocks = cdist_build_blocks(queries, scorer_flags);
     cdist_kernel<T>(kwargs, scorer, queries, &choices, blocks, workers, score_hint, sink);
+}
+
+template <typename ScoreT>
+struct WithinMatch {
+    int64_t row;
+    int64_t col;
+    ScoreT score;
+};
+
+/* sink of cdist_kernel collecting all matches reaching score_cutoff */
+template <typename T, typename ScoreT>
+struct WithinSink {
+    T score_cutoff;
+    bool higher_is_better;
+    bool exclude_self; /* skip the column with the same index as the query */
+
+    /* matches of the finished tiles */
+    std::mutex mutex;
+    std::vector<std::vector<WithinMatch<ScoreT>>> chunks;
+
+    WithinSink(T score_cutoff_, T optimal_score, T worst_score, bool exclude_self_)
+        : score_cutoff(score_cutoff_), higher_is_better(optimal_score > worst_score), exclude_self(exclude_self_)
+    {}
+
+    bool reaches_cutoff(T score) const
+    {
+        return higher_is_better ? score >= score_cutoff : score <= score_cutoff;
+    }
+
+    /* None queries have no matches */
+    void none_rows(const int64_t*, int64_t, int64_t, int64_t)
+    {}
+
+    struct Tile {
+        WithinSink* sink;
+        const int64_t* rows;
+        std::vector<WithinMatch<ScoreT>> matches;
+
+        T cutoff() const
+        {
+            return sink->score_cutoff;
+        }
+
+        bool done() const
+        {
+            return false;
+        }
+
+        void add(int64_t col, const T* scores, int64_t n)
+        {
+            for (int64_t r = 0; r < n; ++r) {
+                if (!sink->reaches_cutoff(scores[r])) continue;
+                if (sink->exclude_self && rows[r] == col) continue;
+                matches.push_back({rows[r], col, static_cast<ScoreT>(scores[r])});
+            }
+        }
+
+        /* None choices are never matched */
+        void none_col(int64_t)
+        {}
+
+        void finish()
+        {
+            if (matches.empty()) return;
+            std::lock_guard<std::mutex> lock(sink->mutex);
+            sink->chunks.push_back(std::move(matches));
+        }
+    };
+
+    Tile tile(const int64_t* rows, int64_t, int64_t)
+    {
+        return Tile{this, rows, {}};
+    }
+};
+
+/**
+ * @brief finds all matches of each query in choices reaching score_cutoff
+ *
+ * The result is a sparse matrix of shape (queries, choices) in CSR format: the matches of query i are
+ * indices[indptr[i]:indptr[i + 1]] with the scores scores[indptr[i]:indptr[i + 1]], ordered by their index.
+ * indptr, indices and scores are set to matrices with a single column.
+ * Without choices the queries are compared with themselves using a symmetric scorer, so only half of the
+ * pairs are scored. With exclude_self the queries have to be the choices, and a query is not matched with itself.
+ */
+template <typename T>
+static void within_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kwargs, RF_Scorer* scorer,
+                        const std::vector<RF_StringWrapper>& queries, const std::vector<RF_StringWrapper>* choices,
+                        bool exclude_self, int workers, T score_cutoff, T score_hint, T optimal_score,
+                        T worst_score, Matrix& indptr, Matrix& indices, Matrix& scores)
+{
+    using ScoreT = MatchScoreT<T>;
+    int64_t rows = static_cast<int64_t>(queries.size());
+    int64_t cols = choices ? static_cast<int64_t>(choices->size()) : rows;
+    /* the triangle scores every pair once, so the matches are stored for both directions */
+    bool mirror = (choices == nullptr);
+
+    WithinSink<T, ScoreT> sink(score_cutoff, optimal_score, worst_score, exclude_self);
+    if (rows != 0 && cols != 0) {
+        CdistBlocks blocks = cdist_build_blocks(queries, scorer_flags);
+        cdist_kernel<T>(kwargs, scorer, queries, choices, blocks, workers, score_hint, sink);
+    }
+
+    /* counting sort of the matches by row */
+    std::vector<int64_t> row_start(static_cast<size_t>(rows) + 1, 0);
+    for (const auto& chunk : sink.chunks) {
+        for (const auto& match : chunk) {
+            row_start[static_cast<size_t>(match.row) + 1]++;
+            if (mirror && match.row != match.col) row_start[static_cast<size_t>(match.col) + 1]++;
+        }
+    }
+    for (size_t i = 0; i < static_cast<size_t>(rows); ++i)
+        row_start[i + 1] += row_start[i];
+    int64_t total = row_start[static_cast<size_t>(rows)];
+
+    std::vector<std::pair<int64_t, ScoreT>> entries(static_cast<size_t>(total));
+    {
+        std::vector<int64_t> pos(row_start.begin(), row_start.end() - 1);
+        for (auto& chunk : sink.chunks) {
+            for (const auto& match : chunk) {
+                entries[static_cast<size_t>(pos[static_cast<size_t>(match.row)]++)] = {match.col, match.score};
+                if (mirror && match.row != match.col)
+                    entries[static_cast<size_t>(pos[static_cast<size_t>(match.col)]++)] = {match.row, match.score};
+            }
+            /* release the memory early, since all matches exist twice at this point */
+            std::vector<WithinMatch<ScoreT>>().swap(chunk);
+        }
+    }
+
+    indptr = Matrix(MatrixType::INT64, static_cast<size_t>(rows) + 1, 1);
+    indices = Matrix(MatrixType::INT64, static_cast<size_t>(total), 1);
+    scores = Matrix(match_score_type<T>(), static_cast<size_t>(total), 1);
+    std::copy(row_start.begin(), row_start.end(), static_cast<int64_t*>(indptr.m_matrix));
+
+    int64_t* index_data = static_cast<int64_t*>(indices.m_matrix);
+    ScoreT* score_data = static_cast<ScoreT*>(scores.m_matrix);
+    for (int64_t row = 0; row < rows; ++row) {
+        auto first = entries.begin() + row_start[static_cast<size_t>(row)];
+        auto last = entries.begin() + row_start[static_cast<size_t>(row) + 1];
+        std::sort(first, last, [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (auto it = first; it != last; ++it) {
+            size_t i = static_cast<size_t>(it - entries.begin());
+            index_data[i] = it->first;
+            score_data[i] = it->second;
+        }
+    }
 }
 
 template <typename T>

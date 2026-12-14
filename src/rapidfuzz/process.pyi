@@ -6,12 +6,12 @@ from collections.abc import (
     Generator,
     Hashable,
     Iterable,
+    Iterator,
     Mapping,
     Sequence,
 )
 from typing import (
     Any,
-    NamedTuple,
     Protocol,
     TypeVar,
     overload,
@@ -522,9 +522,23 @@ try:
         scorer_kwargs: dict[str, Any] | None = None,
     ) -> npt.NDArray[Any]: ...
 
-    class TopKResult(NamedTuple):
+    class TopKResult:
         indices: npt.NDArray[Any]
         scores: npt.NDArray[Any]
+        def __init__(self, indices: npt.NDArray[Any], scores: npt.NDArray[Any]) -> None: ...
+        def __iter__(self) -> Iterator[npt.NDArray[Any]]: ...
+
+    class WithinResult:
+        indptr: npt.NDArray[Any]
+        indices: npt.NDArray[Any]
+        scores: npt.NDArray[Any]
+        def __init__(
+            self, indptr: npt.NDArray[Any], indices: npt.NDArray[Any], scores: npt.NDArray[Any]
+        ) -> None: ...
+        def __iter__(self) -> Iterator[npt.NDArray[Any]]: ...
+        def matches(self, query: int) -> tuple[npt.NDArray[Any], npt.NDArray[Any]]: ...
+        @property
+        def query_indices(self) -> npt.NDArray[Any]: ...
 
     class Matcher:
         @property
@@ -560,6 +574,15 @@ try:
             exclude_self: bool = False,
             workers: int = 1,
         ) -> TopKResult: ...
+        def within(
+            self,
+            queries: Collection[Any | None] | None = None,
+            *,
+            score_cutoff: float | None,
+            score_hint: float | None = None,
+            exclude_self: bool = False,
+            workers: int = 1,
+        ) -> WithinResult: ...
 
 except ImportError:
     pass

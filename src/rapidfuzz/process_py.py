@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import heapq
-from typing import Any, NamedTuple
+from typing import Any
 
 from rapidfuzz._utils import ScorerFlag, is_none, setupPandas
 from rapidfuzz.fuzz import WRatio, ratio
@@ -685,20 +685,114 @@ def cpdist(
     return results
 
 
-class TopKResult(NamedTuple):
+class TopKResult:
     """
     Result of :meth:`Matcher.topk`.
 
-    Both arrays have the shape ``(len(queries), min(k, len(choices)))`` and are sorted from the best to the
-    worst match.
+    Both arrays have the shape ``(len(queries), min(k, len(choices)))``. Row ``i`` holds the matches of query
+    ``i`` sorted from the best to the worst match, so ``indices[i, 0]`` is the best match of query ``i``.
     When a query has less than k matches, the remaining entries have the index -1 and the worst score
     of the scorer. For distances without an upper bound this is the maximum value of the dtype.
+
+    The result can be unpacked with ``indices, scores = matcher.topk(...)``.
     """
 
-    indices: Any
-    """indices of the matched choices in :attr:`Matcher.choices` (np.int64)"""
-    scores: Any
-    """scores of the matches (np.float64, np.int64 or np.uint64 depending on the result type of the scorer)"""
+    __slots__ = {
+        "indices": "indices of the matched choices in :attr:`Matcher.choices` (np.int64)",
+        "scores": "scores of the matches (np.float64, np.int64 or np.uint64 depending on the result type of the scorer)",
+    }
+
+    def __init__(self, indices, scores):
+        self.indices = indices
+        self.scores = scores
+
+    def __iter__(self):
+        return iter((self.indices, self.scores))
+
+    def __repr__(self):
+        return f"TopKResult(indices={self.indices!r}, scores={self.scores!r})"
+
+
+class WithinResult:
+    """
+    Result of :meth:`Matcher.within`.
+
+    The matches of all queries are stored one after another in ``indices`` and ``scores``. ``indptr`` marks
+    where the matches of each query start: the matches of query ``i`` are ``indices[indptr[i]:indptr[i + 1]]``
+    with the scores ``scores[indptr[i]:indptr[i + 1]]``, ordered by their index. A query without matches has
+    ``indptr[i] == indptr[i + 1]``. :meth:`matches` returns the matches of a single query.
+
+    This is a sparse matrix of shape ``(len(queries), len(choices))`` in CSR format, which can be converted into a
+    scipy sparse array with ``scipy.sparse.csr_array((scores, indices, indptr), shape=(len(queries), len(matcher)))``.
+
+    The result can be unpacked with ``indptr, indices, scores = matcher.within(...)``.
+    """
+
+    __slots__ = {
+        "indptr": "offsets of the matches of each query in ``indices`` and ``scores`` with ``len(queries) + 1`` elements (np.int64)",
+        "indices": "indices of the matched choices in :attr:`Matcher.choices` (np.int64)",
+        "scores": "scores of the matches (np.float64, np.int64 or np.uint64 depending on the result type of the scorer)",
+    }
+
+    def __init__(self, indptr, indices, scores):
+        self.indptr = indptr
+        self.indices = indices
+        self.scores = scores
+
+    def __iter__(self):
+        return iter((self.indptr, self.indices, self.scores))
+
+    def __repr__(self):
+        return f"WithinResult(indptr={self.indptr!r}, indices={self.indices!r}, scores={self.scores!r})"
+
+    def matches(self, query):
+        """
+        Matches of a single query.
+
+        Parameters
+        ----------
+        query : int
+            index of the query. Negative values count from the end.
+
+        Returns
+        -------
+        tuple[ndarray, ndarray]
+            indices of the matched choices and their scores, ordered by the index
+        """
+        query_count = len(self.indptr) - 1
+        if query < 0:
+            query += query_count
+        if not 0 <= query < query_count:
+            msg = "query index out of range"
+            raise IndexError(msg)
+        start = int(self.indptr[query])
+        end = int(self.indptr[query + 1])
+        return self.indices[start:end], self.scores[start:end]
+
+    @property
+    def query_indices(self):
+        """
+        index of the query of each match (np.int64), so ``zip(query_indices, indices, scores)``
+        iterates over all matches as ``(query, choice, score)``
+        """
+        import numpy as np
+
+        query_count = len(self.indptr) - 1
+        return np.repeat(np.arange(query_count, dtype=np.int64), np.diff(self.indptr))
+
+
+def _match_score_dtype(scorer, scorer_kwargs):
+    """dtype representing all results of the scorer, which is used for the scores of topk and within"""
+    import numpy as np
+
+    params = getattr(scorer, "_RF_ScorerPy", None)
+    if params is not None:
+        flags = params["get_scorer_flags"](**scorer_kwargs)["flags"]
+        if flags & ScorerFlag.RESULT_SIZE_T:
+            return np.uint64
+        if flags & ScorerFlag.RESULT_I64:
+            return np.int64
+    return np.float64
 
 
 class Matcher:
@@ -756,7 +850,8 @@ class Matcher:
     def choices(self):
         """
         tuple of the choices (the values for mappings) in the order of the columns and of the indices
-        returned by :meth:`topk`. Note that the index -1 for missing matches would select the last choice.
+        returned by :meth:`topk` and :meth:`within`. Note that the index -1 for missing matches of topk would
+        select the last choice.
         """
         return self._choices
 
@@ -892,14 +987,7 @@ class Matcher:
             score_cutoff = worst_score
 
         # scores keep the result type of the scorer
-        dtype = np.float64
-        params = getattr(self._scorer, "_RF_ScorerPy", None)
-        if params is not None:
-            flags = params["get_scorer_flags"](**self._scorer_kwargs)["flags"]
-            if flags & ScorerFlag.RESULT_SIZE_T:
-                dtype = np.uint64
-            elif flags & ScorerFlag.RESULT_I64:
-                dtype = np.int64
+        dtype = _match_score_dtype(self._scorer, self._scorer_kwargs)
         # distances without an upper bound (the worst score is the maximum of the scorer's result type)
         # are padded with the maximum of the dtype
         padding = worst_score
@@ -930,3 +1018,75 @@ class Matcher:
                 indices[i, n] = j
 
         return TopKResult(indices, scores)
+
+    def within(self, queries=None, *, score_cutoff, score_hint=None, exclude_self=False, workers=1):
+        """
+        Find all matches of each query, which reach the score_cutoff.
+
+        ``None`` choices are never matched and ``None`` queries have no matches.
+
+        Parameters
+        ----------
+        queries : Collection[Sequence[Hashable]], optional
+            strings to find the matches for. When not given, the choices are compared
+            with themselves.
+        score_cutoff : Any
+            score threshold matches have to reach. When an edit distance is used this represents the maximum
+            edit distance, otherwise the minimum similarity.
+        score_hint : Any, optional
+            Optional argument for an expected score to be passed to the scorer.
+            This is used to select a faster implementation. Default is None,
+            which deactivates this behaviour.
+        exclude_self : bool, optional
+            Do not match a choice with itself. Only supported when comparing the choices with themselves.
+            Default is False.
+        workers : int, optional
+            The calculation is subdivided into workers sections and evaluated in parallel.
+            Supply -1 to use all available CPU cores. Larger values are capped to the number of CPU cores.
+            This only has an effect for scorers using the RapidFuzz C-API, since they can run
+            without the Python GIL. Other scorers ignore it and run on a single thread.
+
+        Returns
+        -------
+        WithinResult
+            named tuple of the arrays ``indptr``, ``indices`` and ``scores``, which describe the matches as a
+            sparse matrix of shape ``(len(queries), len(choices))`` in CSR format.
+            Use :attr:`keys` to look up the keys of the matches, when the choices are a mapping.
+        """
+        import numpy as np
+
+        _ = workers, score_hint
+        setupPandas()
+
+        if queries is None:
+            proc_queries = self._proc_choices
+        else:
+            if exclude_self:
+                msg = "exclude_self is only supported when comparing the choices with themselves"
+                raise ValueError(msg)
+            proc_queries = _preprocess_list(queries, self._processor)
+
+        worst_score, optimal_score = _get_scorer_flags_py(self._scorer, self._scorer_kwargs)
+        lowest_score_worst = optimal_score > worst_score
+        if score_cutoff is None:
+            score_cutoff = worst_score
+
+        indptr = [0]
+        indices = []
+        scores = []
+        for i, proc_query in enumerate(proc_queries):
+            if not is_none(proc_query):
+                for j, proc_choice in enumerate(self._proc_choices):
+                    if is_none(proc_choice) or (exclude_self and i == j):
+                        continue
+                    score = self._scorer(proc_query, proc_choice, score_cutoff=score_cutoff, **self._scorer_kwargs)
+                    if score >= score_cutoff if lowest_score_worst else score <= score_cutoff:
+                        indices.append(j)
+                        scores.append(score)
+            indptr.append(len(indices))
+
+        return WithinResult(
+            np.array(indptr, dtype=np.int64),
+            np.array(indices, dtype=np.int64),
+            np.array(scores, dtype=_match_score_dtype(self._scorer, self._scorer_kwargs)),
+        )

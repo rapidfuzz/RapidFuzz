@@ -1442,3 +1442,167 @@ def test_more_workers_than_cores():
     expected = process_cpp.cdist(strings, strings, workers=1)
     workers = (os.cpu_count() or 1) * 2 + 1
     assert np.array_equal(process_cpp.cdist(strings, strings, workers=workers), expected)
+
+
+def _within_reference(np, queries, choices, scorer, score_cutoff, exclude_self=False, scorer_kwargs=None):
+    """matches of within computed from the full cdist matrix as (indptr, indices, scores)"""
+    matrix = process_cpp.cdist(queries, choices, scorer=scorer, dtype=np.float64, scorer_kwargs=scorer_kwargs)
+    worst_score, optimal_score = process_py._get_scorer_flags_py(scorer, scorer_kwargs or {})
+    higher_is_better = optimal_score > worst_score
+
+    indptr = [0]
+    indices = []
+    scores = []
+    for i, query in enumerate(queries):
+        if query is not None:
+            for j, choice in enumerate(choices):
+                if choice is None or (exclude_self and i == j):
+                    continue
+                score = matrix[i, j]
+                if (score >= score_cutoff) if higher_is_better else (score <= score_cutoff):
+                    indices.append(j)
+                    scores.append(score)
+        indptr.append(len(indices))
+    return indptr, indices, scores
+
+
+def _assert_within(np, res, expected, n_queries):
+    indptr, indices, scores = expected
+    assert res.indptr.dtype == res.indices.dtype == np.int64
+    assert res.indptr.shape == (n_queries + 1,)
+    assert res.indptr.tolist() == indptr
+    assert res.indices.tolist() == indices
+    assert np.array_equal(res.scores, np.array(scores, dtype=res.scores.dtype))
+
+
+@pytest.mark.parametrize(
+    ("scorer", "scorer_kwargs", "score_cutoff"),
+    [
+        (fuzz.ratio, None, 60),
+        (fuzz.WRatio, None, 70),
+        (Levenshtein.normalized_similarity, None, 0.5),
+        (Levenshtein.distance, None, 3),
+        # not symmetric, so comparing the choices with themselves scores all pairs
+        (Levenshtein.distance, {"weights": (1, 2, 1)}, 4),
+        # scorer without C-API support
+        (_ratio_without_capi, None, 60),
+    ],
+)
+@pytest.mark.parametrize("workers", [1, -1])
+def test_matcher_within(scorer, scorer_kwargs, score_cutoff, workers):
+    """
+    within has to return all matches reaching score_cutoff ordered by index in both implementations,
+    both for separate queries and when comparing the choices with themselves
+    """
+    np = pytest.importorskip("numpy")
+    rng = random.Random(10)
+    # few distinct strings, so there are many matches
+    pool = _random_strings(rng, 40, 12)
+    choices = [rng.choice(pool) for _ in range(300)]
+    queries = [rng.choice(pool) for _ in range(30)]
+    if scorer not in {Levenshtein.distance}:
+        choices[::11] = [None] * len(choices[::11])
+        queries[2::9] = [None] * len(queries[2::9])
+
+    for impl in (process_cpp, process_py):
+        matcher = impl.Matcher(choices, scorer, scorer_kwargs=scorer_kwargs)
+        res = matcher.within(queries, score_cutoff=score_cutoff, workers=workers)
+        _assert_within(np, res, _within_reference(np, queries, choices, scorer, score_cutoff, False, scorer_kwargs), 30)
+
+        for exclude_self in (False, True):
+            res = matcher.within(score_cutoff=score_cutoff, exclude_self=exclude_self, workers=workers)
+            expected = _within_reference(np, choices, choices, scorer, score_cutoff, exclude_self, scorer_kwargs)
+            _assert_within(np, res, expected, len(choices))
+
+
+@pytest.mark.parametrize("workers", [1, 8])
+def test_matcher_within_split_columns(workers):
+    """few queries with many choices split the columns of a row between multiple tiles, which are merged"""
+    np = pytest.importorskip("numpy")
+    rng = random.Random(11)
+    pool = _random_strings(rng, 50, 15)
+    choices = [rng.choice(pool) for _ in range(20000)]
+    queries = [rng.choice(pool) for _ in range(3)] + ["zzzzzzzz"]
+
+    for scorer, cutoff in ((fuzz.ratio, 80), (Levenshtein.distance, 2)):
+        res = process_cpp.Matcher(choices, scorer).within(queries, score_cutoff=cutoff, workers=workers)
+        _assert_within(np, res, _within_reference(np, queries, choices, scorer, cutoff), len(queries))
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_matcher_within_edge_cases(impl):
+    np = pytest.importorskip("numpy")
+    res = impl.Matcher([], fuzz.ratio).within(["a", None], score_cutoff=50)
+    assert res.indptr.tolist() == [0, 0, 0]
+    assert res.indices.shape == res.scores.shape == (0,)
+    assert res.scores.dtype == np.float64
+
+    res = impl.Matcher(["a", "b"], Levenshtein.distance).within([], score_cutoff=1)
+    assert res.indptr.tolist() == [0]
+    assert res.scores.dtype == np.uint64
+
+    res = impl.Matcher([], fuzz.ratio).within(score_cutoff=50)
+    assert res.indptr.tolist() == [0]
+
+    # None is never matched, even when the worst score is accepted
+    res = impl.Matcher(["a", None, "b"], fuzz.ratio).within(["a", None], score_cutoff=0)
+    assert res.indptr.tolist() == [0, 2, 2]
+    assert res.indices.tolist() == [0, 2]
+    assert res.scores.tolist() == [100, 0]
+
+    res = impl.Matcher(["abc", "abd", "xyz"], Levenshtein.distance).within(score_cutoff=1, exclude_self=True)
+    assert res.indptr.tolist() == [0, 1, 2, 2]
+    assert res.indices.tolist() == [1, 0]
+    assert res.scores.tolist() == [1, 1]
+
+    with pytest.raises(TypeError):
+        impl.Matcher(["a"], fuzz.ratio).within(["a"])
+    with pytest.raises(ValueError, match="exclude_self"):
+        impl.Matcher(["a"], fuzz.ratio).within(["a"], score_cutoff=50, exclude_self=True)
+
+
+def test_matcher_within_scipy():
+    """the result can be used to construct a scipy sparse array"""
+    np = pytest.importorskip("numpy")
+    sparse = pytest.importorskip("scipy.sparse")
+    matcher = process_cpp.Matcher(["apple", "apples", "banana"], fuzz.ratio)
+    queries = ["apple", "bananas"]
+    res = matcher.within(queries, score_cutoff=80)
+    array = sparse.csr_array((res.scores, res.indices, res.indptr), shape=(len(queries), len(matcher)))
+    dense = matcher.all(queries, dtype=np.float64)
+    assert np.array_equal(array.toarray(), np.where(dense >= 80, dense, 0))
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_matcher_result_helpers(impl):
+    """the results unpack like tuples and WithinResult gives access to the matches of each query"""
+    np = pytest.importorskip("numpy")
+    matcher = impl.Matcher(["apple", "apples", "banana", "appel"], fuzz.ratio)
+    queries = ["apple", "zzz", "banan"]
+
+    indices, scores = matcher.topk(queries, k=2)
+    assert indices.shape == scores.shape == (3, 2)
+
+    res = matcher.within(queries, score_cutoff=80)
+    indptr, indices, scores = res
+    assert indptr is res.indptr
+    assert indices is res.indices
+    assert scores is res.scores
+    assert res.indptr.tolist() == [0, 3, 3, 4]
+
+    match_indices, match_scores = res.matches(0)
+    assert match_indices.tolist() == [0, 1, 3]
+    assert np.array_equal(match_scores, res.scores[:3])
+    assert res.matches(1)[0].tolist() == []
+    assert res.matches(-1)[0].tolist() == [2]
+    with pytest.raises(IndexError):
+        res.matches(3)
+    with pytest.raises(IndexError):
+        res.matches(-4)
+
+    assert res.query_indices.tolist() == [0, 0, 0, 2]
+    assert res.query_indices.dtype == np.int64
+    triples = [(int(q), int(c)) for q, c, _ in zip(res.query_indices, res.indices, res.scores)]
+    assert triples == [(0, 0), (0, 1), (0, 3), (2, 2)]
+    assert impl.Matcher([], fuzz.ratio).within([], score_cutoff=0).query_indices.tolist() == []
+    assert repr(res).startswith("WithinResult(indptr=")

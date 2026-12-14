@@ -23,7 +23,7 @@ from rapidfuzz.process_cpp_impl import (
     extract_iter,
     extractOne,
 )
-from rapidfuzz.process_py import TopKResult
+from rapidfuzz.process_py import TopKResult, WithinResult
 
 __all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"]
 
@@ -186,9 +186,25 @@ class Matcher:
         )
         return TopKResult(np.asarray(indices), np.asarray(scores))
 
+    def within(self, queries=None, *, score_cutoff, score_hint=None, exclude_self=False, workers=1):
+        import numpy as np
+
+        if not self._uses_capi:
+            return self._impl.within(
+                queries, score_cutoff=score_cutoff, score_hint=score_hint, exclude_self=exclude_self, workers=workers
+            )
+
+        indptr, indices, scores = self._impl.within(
+            queries, score_cutoff=score_cutoff, score_hint=score_hint, exclude_self=exclude_self, workers=workers
+        )
+        return WithinResult(
+            np.asarray(indptr).reshape(-1), np.asarray(indices).reshape(-1), np.asarray(scores).reshape(-1)
+        )
+
 
 Matcher.__doc__ = process_py.Matcher.__doc__
 Matcher.all.__doc__ = process_py.Matcher.all.__doc__
 Matcher.topk.__doc__ = process_py.Matcher.topk.__doc__
+Matcher.within.__doc__ = process_py.Matcher.within.__doc__
 Matcher.choices.__doc__ = process_py.Matcher.choices.__doc__
 Matcher.keys.__doc__ = process_py.Matcher.keys.__doc__

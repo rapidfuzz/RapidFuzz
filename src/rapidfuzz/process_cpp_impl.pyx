@@ -155,6 +155,9 @@ cdef extern from "process_cpp.hpp":
     void topk_impl[T](const RF_ScorerFlags*, const RF_Kwargs*, RF_Scorer*,
         const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, int64_t, bool, int,
         T, T, T, T, RfMatrix&, RfMatrix&) except +
+    void within_impl[T](const RF_ScorerFlags*, const RF_Kwargs*, RF_Scorer*,
+        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]*, bool, int,
+        T, T, T, T, RfMatrix&, RfMatrix&, RfMatrix&) except +
     RfMatrix cpdist_cpp_impl[T](const RF_Kwargs*, RF_Scorer*,
         const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, MatrixType, int, T, T, T, T) except +
 
@@ -2195,3 +2198,51 @@ cdef class Matcher:
             raise ValueError("scorer does not properly use the C-API")
 
         return indices, scores
+
+    def within(self, queries=None, *, score_cutoff, score_hint=None, bint exclude_self=False, workers=1):
+        cdef vector[RF_StringWrapper] proc_queries
+        cdef const vector[RF_StringWrapper]* queries_ptr = &self._proc_choices
+        cdef const vector[RF_StringWrapper]* choices_ptr = &self._proc_choices
+        cdef const RF_ScorerFlags* flags = &self._scorer_flags
+        cdef int c_workers = workers
+        cdef Matrix indptr = Matrix()
+        cdef Matrix indices = Matrix()
+        cdef Matrix scores = Matrix()
+
+        setupPandas()
+
+        if queries is None:
+            # scorer(choices[i], choices[j]) == scorer(choices[j], choices[i]), so only half of the pairs are scored
+            if flags.flags & RF_SCORER_FLAG_SYMMETRIC:
+                choices_ptr = NULL
+        else:
+            if exclude_self:
+                raise ValueError("exclude_self is only supported when comparing the choices with themselves")
+            proc_queries = preprocess(flags, queries, self._processor, c_workers)
+            queries_ptr = &proc_queries
+
+        if flags.flags & RF_SCORER_FLAG_RESULT_F64:
+            within_impl[double](
+                flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], choices_ptr,
+                exclude_self, c_workers,
+                get_score_cutoff_f64(score_cutoff, flags.worst_score.f64, flags.optimal_score.f64),
+                get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64),
+                flags.optimal_score.f64, flags.worst_score.f64, indptr.matrix, indices.matrix, scores.matrix)
+        elif flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
+            within_impl[size_t](
+                flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], choices_ptr,
+                exclude_self, c_workers,
+                get_score_cutoff_size_t(score_cutoff, flags.worst_score.sizet, flags.optimal_score.sizet),
+                get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet),
+                flags.optimal_score.sizet, flags.worst_score.sizet, indptr.matrix, indices.matrix, scores.matrix)
+        elif flags.flags & RF_SCORER_FLAG_RESULT_I64:
+            within_impl[int64_t](
+                flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], choices_ptr,
+                exclude_self, c_workers,
+                get_score_cutoff_i64(score_cutoff, flags.worst_score.i64, flags.optimal_score.i64),
+                get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64),
+                flags.optimal_score.i64, flags.worst_score.i64, indptr.matrix, indices.matrix, scores.matrix)
+        else:
+            raise ValueError("scorer does not properly use the C-API")
+
+        return indptr, indices, scores
