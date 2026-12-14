@@ -5,8 +5,10 @@ It compares different ways of computing the Levenshtein distance between many
 strings:
 
 * calling the (C++ based) scorer once per string pair from Python
-* ``process.cdist`` single threaded
-* ``process.cdist`` using all cores
+* ``process.Matcher.all`` single threaded
+* ``process.Matcher.all`` using all cores
+
+The ``Matcher`` is constructed inside the timed section, so its preprocessing cost is included.
 
 Usage::
 
@@ -28,7 +30,7 @@ mpl.use("Agg")
 import matplotlib.pyplot as plt
 
 from rapidfuzz.distance import Levenshtein
-from rapidfuzz.process import cdist
+from rapidfuzz.process import Matcher
 
 SEED = 18
 N_CHOICES = 100_000
@@ -69,16 +71,16 @@ def run() -> tuple[list[str], list[float]]:
             for word in words:
                 distance(query, word)
 
-    def cdist_single():
-        cdist(queries, words, scorer=distance, workers=1)
+    def matcher_single():
+        Matcher(words, distance).all(queries, workers=1)
 
-    def cdist_all_cores():
-        cdist(queries, words, scorer=distance, workers=-1)
+    def matcher_all_cores():
+        Matcher(words, distance).all(queries, workers=-1)
 
     benchmarks = [
         ("one call\nper pair", one_call_per_pair),
-        ("cdist\nworkers=1", cdist_single),
-        ("cdist\nworkers=-1", cdist_all_cores),
+        ("Matcher.all\nworkers=1", matcher_single),
+        ("Matcher.all\nworkers=-1", matcher_all_cores),
     ]
 
     labels = []
