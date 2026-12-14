@@ -75,6 +75,20 @@ def cdist(
 ):
     import numpy as np
 
+    if not _supports_capi(scorer):
+        return process_py.cdist(
+            queries,
+            choices,
+            scorer=scorer,
+            processor=processor,
+            score_cutoff=score_cutoff,
+            score_hint=score_hint,
+            score_multiplier=score_multiplier,
+            dtype=dtype,
+            workers=workers,
+            **kwargs,
+        )
+
     dtype = _dtype_to_type_num(dtype)
     return np.asarray(
         _cdist(
@@ -109,6 +123,20 @@ def cpdist(
     **kwargs,
 ):
     import numpy as np
+
+    if not _supports_capi(scorer):
+        return process_py.cpdist(
+            queries,
+            choices,
+            scorer=scorer,
+            processor=processor,
+            score_cutoff=score_cutoff,
+            score_hint=score_hint,
+            score_multiplier=score_multiplier,
+            dtype=dtype,
+            workers=workers,
+            **kwargs,
+        )
 
     dtype = _dtype_to_type_num(dtype)
     distance_matrix = _cpdist(

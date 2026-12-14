@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import heapq
+from functools import partial
+from itertools import islice
+from operator import itemgetter
 from typing import Any
 
 from rapidfuzz._utils import ScorerFlag, is_none, setupPandas
@@ -103,25 +106,23 @@ def extract_iter(
     if processor is not None:
         query = processor(query)
 
+    score_func = partial(scorer, query, score_cutoff=score_cutoff, **scorer_kwargs)
+
     choices_iter = choices.items() if hasattr(choices, "items") else enumerate(choices)
-    for key, choice in choices_iter:
-        if is_none(choice):
-            continue
+    if lowest_score_worst:
+        for key, choice in choices_iter:
+            if choice is None or (type(choice) is not str and is_none(choice)):
+                continue
 
-        if processor is None:
-            score = scorer(query, choice, score_cutoff=score_cutoff, **scorer_kwargs)
-        else:
-            score = scorer(
-                query,
-                processor(choice),
-                score_cutoff=score_cutoff,
-                **scorer_kwargs,
-            )
-
-        if lowest_score_worst:
+            score = score_func(choice if processor is None else processor(choice))
             if score >= score_cutoff:
                 yield (choice, score, key)
-        else:
+    else:
+        for key, choice in choices_iter:
+            if choice is None or (type(choice) is not str and is_none(choice)):
+                continue
+
+            score = score_func(choice if processor is None else processor(choice))
             if score <= score_cutoff:
                 yield (choice, score, key)
 
@@ -269,34 +270,34 @@ def extractOne(
     if processor is not None:
         query = processor(query)
 
+    if scorer_kwargs:
+        scorer = partial(scorer, **scorer_kwargs)
+
     result = None
 
     choices_iter = choices.items() if hasattr(choices, "items") else enumerate(choices)
-    for key, choice in choices_iter:
-        if is_none(choice):
-            continue
+    if lowest_score_worst:
+        for key, choice in choices_iter:
+            if choice is None or (type(choice) is not str and is_none(choice)):
+                continue
 
-        if processor is None:
-            score = scorer(query, choice, score_cutoff=score_cutoff, **scorer_kwargs)
-        else:
-            score = scorer(
-                query,
-                processor(choice),
-                score_cutoff=score_cutoff,
-                **scorer_kwargs,
-            )
-
-        if lowest_score_worst:
+            score = scorer(query, choice if processor is None else processor(choice), score_cutoff=score_cutoff)
             if score >= score_cutoff and (result is None or score > result[1]):
                 score_cutoff = score
                 result = (choice, score, key)
-        else:
+                if score == optimal_score:
+                    break
+    else:
+        for key, choice in choices_iter:
+            if choice is None or (type(choice) is not str and is_none(choice)):
+                continue
+
+            score = scorer(query, choice if processor is None else processor(choice), score_cutoff=score_cutoff)
             if score <= score_cutoff and (result is None or score < result[1]):
                 score_cutoff = score
                 result = (choice, score, key)
-
-        if score == optimal_score:
-            break
+                if score == optimal_score:
+                    break
 
     return result
 
@@ -408,11 +409,11 @@ def extract(
     )
 
     if limit is None:
-        return sorted(result_iter, key=lambda i: i[1], reverse=lowest_score_worst)
+        return sorted(result_iter, key=itemgetter(1), reverse=lowest_score_worst)
 
     if lowest_score_worst:
-        return heapq.nlargest(limit, result_iter, key=lambda i: i[1])
-    return heapq.nsmallest(limit, result_iter, key=lambda i: i[1])
+        return heapq.nlargest(limit, result_iter, key=itemgetter(1))
+    return heapq.nsmallest(limit, result_iter, key=itemgetter(1))
 
 
 def _dtype_to_type_num(
@@ -507,6 +508,48 @@ def _integer_score(score, dtype):
     return (_round_score(score) - info.min) % (1 << info.bits) + info.min
 
 
+def _score_row(scores, score_multiplier, dtype):
+    """
+    scores multiplied with score_multiplier and converted like _integer_score for integer dtypes, ready
+    to be assigned to a row of the result. numpy converts the scores in one step when this is exact,
+    otherwise they are converted one by one
+    """
+    import numpy as np
+
+    scores = list(scores)
+    is_integer = np.issubdtype(dtype, np.integer)
+    if score_multiplier == 1 and not is_integer:
+        return scores
+
+    row = np.asarray(scores)
+    if row.dtype.kind in "iuf" and row.size:
+        # numpy integers overflow silently in the multiplication and integers above 2**53 lose precision when
+        # numpy converts a list mixing them with floats, while Python integers stay exact
+        limit = 2**62 if row.dtype.kind in "iu" else 2**53
+        if np.abs(row.astype(np.float64)).max() * abs(score_multiplier) >= limit:
+            row = row.astype(object)
+
+    if row.dtype.kind in "iuf":
+        if score_multiplier != 1:
+            row = row * score_multiplier
+        if not is_integer:
+            return row
+
+        if row.dtype.kind == "f":
+            # trunc and the doubled fraction are exact, so halfway values are rounded like _round_score
+            rounded = np.trunc(row)
+            doubled_fraction = 2 * (row - rounded)
+            row = rounded + (doubled_fraction >= 1) - (doubled_fraction <= -1)
+        # inf and nan raise an error in _integer_score
+        if np.isfinite(row).all():
+            # casting from int64 wraps around like _integer_score
+            return row.astype(np.int64).astype(dtype)
+
+    if is_integer:
+        return [_integer_score(score * score_multiplier, dtype) for score in scores]
+    return [score * score_multiplier for score in scores]
+
+
 def _preprocess_list(strings, processor):
     if processor is None or processor is False:
         return list(strings)
@@ -522,24 +565,20 @@ def _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multipli
 
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
     score_multiplier = _result_multiplier(score_multiplier, scorer, scorer_kwargs)
-    is_integer = np.issubdtype(dtype, np.integer)
-
-    def score_func(s1, s2):
-        score = scorer(s1, s2, score_cutoff=score_cutoff, **scorer_kwargs) * score_multiplier
-        return _integer_score(score, dtype) if is_integer else score
 
     if proc_choices is None:
         results = np.zeros((len(proc_queries), len(proc_queries)), dtype=dtype)
         for i, proc_query in enumerate(proc_queries):
-            results[i, i] = score_func(proc_query, proc_query)
-            for j in range(i + 1, len(proc_queries)):
-                results[i, j] = results[j, i] = score_func(proc_query, proc_queries[j])
+            score_func = partial(scorer, proc_query, score_cutoff=score_cutoff, **scorer_kwargs)
+            row = _score_row(map(score_func, islice(proc_queries, i, None)), score_multiplier, dtype)
+            results[i, i:] = row
+            results[i:, i] = row
         return results
 
     results = np.zeros((len(proc_queries), len(proc_choices)), dtype=dtype)
     for i, proc_query in enumerate(proc_queries):
-        for j, proc_choice in enumerate(proc_choices):
-            results[i, j] = score_func(proc_query, proc_choice)
+        score_func = partial(scorer, proc_query, score_cutoff=score_cutoff, **scorer_kwargs)
+        results[i] = _score_row(map(score_func, proc_choices), score_multiplier, dtype)
     return results
 
 
@@ -708,26 +747,9 @@ def cpdist(
 
     setupPandas()
 
-    for i, (query, choice) in enumerate(zip(queries, choices, strict=True)):
-        proc_query = processor(query) if (processor is not None and not is_none(query)) else query
-        proc_choice = processor(choice) if (processor is not None and not is_none(choice)) else choice
-        score = scorer(
-            proc_query,
-            proc_choice,
-            score_cutoff=score_cutoff,
-            **scorer_kwargs,
-        )
-
-        # Apply score multiplier
-        score *= score_multiplier
-
-        # Round the result if dtype is integral
-        if np.issubdtype(dtype, np.integer):
-            score = _integer_score(score, dtype)
-
-        # Store the score in the results matrix
-        results[i] = score
-
+    score_func = partial(scorer, score_cutoff=score_cutoff, **scorer_kwargs)
+    scores = map(score_func, _preprocess_list(queries, processor), _preprocess_list(choices, processor))
+    results[:] = _score_row(scores, score_multiplier, dtype)
     return results
 
 
