@@ -783,6 +783,8 @@ cdef Matrix cpdist_cpp(
 ):
     proc_queries = preprocess(scorer_flags, queries, processor, c_workers)
     proc_choices = preprocess(scorer_flags, choices, processor, c_workers)
+    if proc_queries.size() != proc_choices.size():
+        raise ValueError("Length of queries and choices must be the same!")
     flags = scorer_flags.flags
     cdef Matrix matrix = Matrix(vector_output=True)
 
@@ -916,11 +918,6 @@ def cdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None, 
 SetFuncAttrs(cdist, process_py.cdist)
 
 def cpdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1, scorer_kwargs=None):
-
-    if len(queries) != len(choices):
-        error_message = "Length of queries and choices must be the same!"
-        raise ValueError(error_message)
-
     cdef RF_Scorer* scorer_context = get_capi_scorer(scorer)
     cdef RF_ScorerFlags scorer_flags
 
