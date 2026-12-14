@@ -564,6 +564,10 @@ def _score_row(scores, score_multiplier, dtype):
 
     if row.dtype.kind in "iuf":
         if score_multiplier != 1:
+            # Custom scorers can return narrow NumPy integers. Scale in the width
+            # assumed by the overflow check above, not in the scorer's dtype.
+            if row.dtype.kind in "iu" and row.dtype.itemsize < 8:
+                row = row.astype(np.int64)
             row = row * score_multiplier
         if not is_integer:
             return row
