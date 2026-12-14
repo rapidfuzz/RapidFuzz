@@ -11,6 +11,7 @@ from rapidfuzz cimport (
     RF_SCORER_FLAG_RESULT_SIZE_T,
     RF_SCORER_FLAG_SYMMETRIC,
     RF_SCORER_NONE_IS_WORST_SCORE,
+    RF_Error,
     RF_Kwargs,
     RF_Preprocess,
     RF_Scorer,
@@ -80,10 +81,10 @@ cdef extern from "metrics.hpp":
 
     RfEditops levenshtein_editops_func(const RF_String&, const RF_String&, size_t) except + nogil
 
-    bool LevenshteinDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool LevenshteinNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool LevenshteinSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool LevenshteinNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool LevenshteinDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool LevenshteinNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool LevenshteinSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool LevenshteinNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     RF_UncachedScorerFunc UncachedLevenshteinDistanceFuncInit(            ) nogil
     RF_UncachedScorerFunc UncachedLevenshteinNormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedLevenshteinSimilarityFuncInit(          ) nogil
@@ -97,10 +98,10 @@ cdef extern from "metrics.hpp":
     double damerau_levenshtein_normalized_similarity_func(const RF_String&, const RF_String&, double) except + nogil
     size_t damerau_levenshtein_similarity_func(          const RF_String&, const RF_String&, size_t) except + nogil
 
-    bool DamerauLevenshteinDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool DamerauLevenshteinNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool DamerauLevenshteinSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool DamerauLevenshteinNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool DamerauLevenshteinDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool DamerauLevenshteinNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool DamerauLevenshteinSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool DamerauLevenshteinNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     RF_UncachedScorerFunc UncachedDamerauLevenshteinDistanceFuncInit(            ) nogil
     RF_UncachedScorerFunc UncachedDamerauLevenshteinNormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedDamerauLevenshteinSimilarityFuncInit(          ) nogil
@@ -116,10 +117,10 @@ cdef extern from "metrics.hpp":
 
     RfEditops lcs_seq_editops_func(const RF_String&, const RF_String&) except + nogil
 
-    bool LCSseqDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool LCSseqNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool LCSseqSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool LCSseqNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool LCSseqDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool LCSseqNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool LCSseqSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool LCSseqNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     RF_UncachedScorerFunc UncachedLCSseqDistanceFuncInit(            ) nogil
     RF_UncachedScorerFunc UncachedLCSseqNormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedLCSseqSimilarityFuncInit(          ) nogil
@@ -135,10 +136,10 @@ cdef extern from "metrics.hpp":
 
     RfEditops indel_editops_func(const RF_String&, const RF_String&) except + nogil
 
-    bool IndelDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool IndelNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool IndelSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool IndelNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool IndelDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool IndelNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool IndelSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool IndelNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     RF_UncachedScorerFunc UncachedIndelDistanceFuncInit(            ) nogil
     RF_UncachedScorerFunc UncachedIndelNormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedIndelSimilarityFuncInit(          ) nogil
@@ -152,10 +153,10 @@ cdef extern from "metrics.hpp":
     double hamming_normalized_similarity_func(const RF_String&, const RF_String&, bool, double) except + nogil
     size_t hamming_similarity_func(          const RF_String&, const RF_String&, bool, size_t) except + nogil
 
-    bool HammingDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool HammingNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool HammingSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool HammingNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool HammingDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool HammingNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool HammingSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool HammingNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     RF_UncachedScorerFunc UncachedHammingDistanceFuncInit(            ) nogil
     RF_UncachedScorerFunc UncachedHammingNormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedHammingSimilarityFuncInit(          ) nogil
@@ -169,10 +170,10 @@ cdef extern from "metrics.hpp":
     double osa_normalized_similarity_func(const RF_String&, const RF_String&, double) except + nogil
     size_t osa_similarity_func(          const RF_String&, const RF_String&, size_t) except + nogil
 
-    bool OSADistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool OSANormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool OSASimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool OSANormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool OSADistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool OSANormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool OSASimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool OSANormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     RF_UncachedScorerFunc UncachedOSADistanceFuncInit(            ) nogil
     RF_UncachedScorerFunc UncachedOSANormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedOSASimilarityFuncInit(          ) nogil
@@ -188,10 +189,10 @@ cdef extern from "metrics.hpp":
     double jaro_normalized_similarity_func(const RF_String&, const RF_String&, double) except + nogil
     double jaro_similarity_func(           const RF_String&, const RF_String&, double) except + nogil
 
-    bool JaroDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool JaroNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool JaroSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool JaroNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool JaroDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool JaroNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool JaroSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool JaroNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     RF_UncachedScorerFunc UncachedJaroDistanceFuncInit(            ) nogil
     RF_UncachedScorerFunc UncachedJaroNormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedJaroSimilarityFuncInit(          ) nogil
@@ -205,10 +206,10 @@ cdef extern from "metrics.hpp":
     double jaro_winkler_normalized_similarity_func(const RF_String&, const RF_String&, double, double) except + nogil
     double jaro_winkler_similarity_func(           const RF_String&, const RF_String&, double, double) except + nogil
 
-    bool JaroWinklerDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool JaroWinklerNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool JaroWinklerSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool JaroWinklerNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool JaroWinklerDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool JaroWinklerNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool JaroWinklerSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool JaroWinklerNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     RF_UncachedScorerFunc UncachedJaroWinklerDistanceFuncInit(            ) nogil
     RF_UncachedScorerFunc UncachedJaroWinklerNormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedJaroWinklerSimilarityFuncInit(          ) nogil
@@ -222,10 +223,10 @@ cdef extern from "metrics.hpp":
     double prefix_normalized_similarity_func(const RF_String&, const RF_String&, double) except + nogil
     size_t prefix_similarity_func(          const RF_String&, const RF_String&, size_t) except + nogil
 
-    bool PrefixDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool PrefixNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool PrefixSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool PrefixNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool PrefixDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool PrefixNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool PrefixSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool PrefixNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     RF_UncachedScorerFunc UncachedPrefixDistanceFuncInit(            ) nogil
     RF_UncachedScorerFunc UncachedPrefixNormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedPrefixSimilarityFuncInit(          ) nogil
@@ -237,10 +238,10 @@ cdef extern from "metrics.hpp":
     double postfix_normalized_similarity_func(const RF_String&, const RF_String&, double) except + nogil
     size_t postfix_similarity_func(          const RF_String&, const RF_String&, size_t) except + nogil
 
-    bool PostfixDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool PostfixNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool PostfixSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool PostfixNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool PostfixDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool PostfixNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool PostfixSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool PostfixNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     RF_UncachedScorerFunc UncachedPostfixDistanceFuncInit(            ) nogil
     RF_UncachedScorerFunc UncachedPostfixNormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedPostfixSimilarityFuncInit(          ) nogil
@@ -254,10 +255,10 @@ cdef extern from "metrics.hpp":
 
     RfScoreAlignment[size_t] smith_waterman_alignment_func(const RF_String&, const RF_String&, int32_t, int32_t, int32_t, size_t) except + nogil
 
-    bool SmithWatermanDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool SmithWatermanNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool SmithWatermanSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
-    bool SmithWatermanNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    bool SmithWatermanDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool SmithWatermanNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool SmithWatermanSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    bool SmithWatermanNormalizedSimilarityInit(RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     RF_UncachedScorerFunc UncachedSmithWatermanDistanceFuncInit(            ) nogil
     RF_UncachedScorerFunc UncachedSmithWatermanNormalizedDistanceFuncInit(  ) nogil
     RF_UncachedScorerFunc UncachedSmithWatermanSimilarityFuncInit(          ) nogil

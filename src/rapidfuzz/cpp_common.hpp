@@ -2,6 +2,8 @@
 #include "Python.h"
 #include <cstdint>
 #include <exception>
+#include <memory>
+#include <new>
 #include <rapidfuzz/distance.hpp>
 #include <rapidfuzz/fuzz.hpp>
 
@@ -58,12 +60,51 @@ private:
     char const* m_error;
 };
 
+
+class RfErrorException : public std::exception {
+public:
+    explicit RfErrorException(const RF_Error& error) : m_error(copy_error(error))
+    {}
+
+    const char* what() const noexcept override
+    {
+        return "error reported by scorer";
+    }
+
+    /* requires the GIL */
+    void raise() const
+    {
+        m_error->raise_error(m_error.get());
+    }
+
+private:
+    static std::shared_ptr<RF_Error> copy_error(const RF_Error& error)
+    {
+        RF_Error* copy = new (std::nothrow) RF_Error(error);
+        if (!copy) {
+            RF_Error release = error;
+            if (release.dtor) release.dtor(&release);
+            throw std::bad_alloc();
+        }
+
+        return std::shared_ptr<RF_Error>(copy, [](RF_Error* e) {
+            if (e->dtor) e->dtor(e);
+            delete e;
+        });
+    }
+
+    std::shared_ptr<RF_Error> m_error;
+};
+
 /* copy from cython */
 static inline void CppExn2PyErr()
 {
     try {
         // let the latest Python exn pass through and ignore the current one
         if (!PyErr_Occurred()) throw;
+    }
+    catch (const RfErrorException& exn) {
+        exn.raise();
     }
     catch (const std::bad_alloc& exn) {
         PyErr_SetString(PyExc_MemoryError, exn.what());
@@ -103,24 +144,49 @@ static inline void CppExn2PyErr()
     }
 }
 
-static inline void PyErr2RuntimeExn(bool success)
+/* throws the error reported by an RF_Scorer function as C++ exception when it failed */
+static inline void ThrowIfFailed(bool success, RF_Error& error)
 {
-    if (!success) {
-        // Python exceptions should be already set and will be retrieved by Cython
-        throw std::runtime_error("");
+    if (!success) throw RfErrorException(error);
+}
+
+/**
+ * Error reporting for the functions of an RF_Scorer: the exception is stored in the RF_Error and converted
+ * into a Python exception later (on a thread holding the GIL). Does not touch any Python state, so it is
+ * safe to use on any thread.
+ */
+static inline void CppError_dtor(RF_Error* self)
+{
+    delete static_cast<std::exception_ptr*>(self->info);
+    self->info = nullptr;
+}
+
+static inline void CppError_raise(const RF_Error* self)
+{
+    if (!self->info) {
+        PyErr_NoMemory();
+        return;
+    }
+
+    try {
+        std::rethrow_exception(*static_cast<const std::exception_ptr*>(self->info));
+    }
+    catch (...) {
+        CppExn2PyErr();
     }
 }
 
 template <typename Func>
-static inline bool PyExceptionHandler(Func&& func)
+static inline bool PyExceptionHandler(RF_Error* error, Func&& func) noexcept
 {
     try {
         func();
     }
     catch (...) {
-        PyGILState_STATE gilstate_save = PyGILState_Ensure();
-        CppExn2PyErr();
-        PyGILState_Release(gilstate_save);
+        error->dtor = CppError_dtor;
+        error->raise_error = CppError_raise;
+        /* a failed allocation is reported as MemoryError by CppError_raise */
+        error->info = new (std::nothrow) std::exception_ptr(std::current_exception());
         return false;
     }
     return true;
@@ -343,9 +409,9 @@ static void scorer_deinit(RF_ScorerFunc* self)
 
 template <typename CachedScorer, typename T>
 static inline bool distance_func_wrapper(const RF_ScorerFunc* self, const RF_String* str, int64_t str_count,
-                                         T score_cutoff, T score_hint, T* result)
+                                         T score_cutoff, T score_hint, T* result, RF_Error* error)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         CachedScorer& scorer = *(CachedScorer*)self->context;
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
@@ -358,9 +424,9 @@ static inline bool distance_func_wrapper(const RF_ScorerFunc* self, const RF_Str
 template <typename CachedScorer, typename T>
 static inline bool normalized_distance_func_wrapper(const RF_ScorerFunc* self, const RF_String* str,
                                                     int64_t str_count, T score_cutoff, T score_hint,
-                                                    T* result)
+                                                    T* result, RF_Error* error)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         CachedScorer& scorer = *(CachedScorer*)self->context;
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
@@ -372,9 +438,9 @@ static inline bool normalized_distance_func_wrapper(const RF_ScorerFunc* self, c
 
 template <typename CachedScorer, typename T>
 static inline bool similarity_func_wrapper(const RF_ScorerFunc* self, const RF_String* str, int64_t str_count,
-                                           T score_cutoff, T score_hint, T* result)
+                                           T score_cutoff, T score_hint, T* result, RF_Error* error)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         CachedScorer& scorer = *(CachedScorer*)self->context;
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
@@ -387,9 +453,9 @@ static inline bool similarity_func_wrapper(const RF_ScorerFunc* self, const RF_S
 template <typename CachedScorer, typename T>
 static inline bool normalized_similarity_func_wrapper(const RF_ScorerFunc* self, const RF_String* str,
                                                       int64_t str_count, T score_cutoff, T score_hint,
-                                                      T* result)
+                                                      T* result, RF_Error* error)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         CachedScorer& scorer = *(CachedScorer*)self->context;
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
@@ -400,9 +466,12 @@ static inline bool normalized_similarity_func_wrapper(const RF_ScorerFunc* self,
 }
 
 // todo cleanup
-typedef bool (*func_f64)(const struct _RF_ScorerFunc*, const RF_String*, int64_t, double, double, double*);
-typedef bool (*func_i64)(const struct _RF_ScorerFunc*, const RF_String*, int64_t, int64_t, int64_t, int64_t*);
-typedef bool (*func_size_t)(const struct _RF_ScorerFunc*, const RF_String*, int64_t, size_t, size_t, size_t*);
+typedef bool (*func_f64)(const struct _RF_ScorerFunc*, const RF_String*, int64_t, double, double, double*,
+                         RF_Error*);
+typedef bool (*func_i64)(const struct _RF_ScorerFunc*, const RF_String*, int64_t, int64_t, int64_t, int64_t*,
+                         RF_Error*);
+typedef bool (*func_size_t)(const struct _RF_ScorerFunc*, const RF_String*, int64_t, size_t, size_t, size_t*,
+                            RF_Error*);
 
 static inline void assign_callback(RF_ScorerFunc& context, func_f64 func)
 {
@@ -430,10 +499,10 @@ static inline RF_ScorerFunc get_ScorerContext(Sentence1 s1, Args... args)
 }
 
 template <template <typename> class CachedScorer, typename T, typename... Args>
-static inline bool distance_init(RF_ScorerFunc* self, int64_t str_count, const RF_String* strings,
-                                 Args... args)
+static inline bool distance_init(RF_ScorerFunc* self, RF_Error* error, int64_t str_count,
+                                 const RF_String* strings, Args... args)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
         *self = visit(*strings, [&](auto s) {
@@ -446,10 +515,10 @@ static inline bool distance_init(RF_ScorerFunc* self, int64_t str_count, const R
 }
 
 template <template <typename> class CachedScorer, typename T, typename... Args>
-static inline bool normalized_distance_init(RF_ScorerFunc* self, int64_t str_count, const RF_String* strings,
-                                            Args... args)
+static inline bool normalized_distance_init(RF_ScorerFunc* self, RF_Error* error, int64_t str_count,
+                                            const RF_String* strings, Args... args)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
         *self = visit(*strings, [&](auto s) {
@@ -462,10 +531,10 @@ static inline bool normalized_distance_init(RF_ScorerFunc* self, int64_t str_cou
 }
 
 template <template <typename> class CachedScorer, typename T, typename... Args>
-static inline bool similarity_init(RF_ScorerFunc* self, int64_t str_count, const RF_String* strings,
-                                   Args... args)
+static inline bool similarity_init(RF_ScorerFunc* self, RF_Error* error, int64_t str_count,
+                                   const RF_String* strings, Args... args)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
         *self = visit(*strings, [&](auto s) {
@@ -478,10 +547,10 @@ static inline bool similarity_init(RF_ScorerFunc* self, int64_t str_count, const
 }
 
 template <template <typename> class CachedScorer, typename T, typename... Args>
-static inline bool normalized_similarity_init(RF_ScorerFunc* self, int64_t str_count,
+static inline bool normalized_similarity_init(RF_ScorerFunc* self, RF_Error* error, int64_t str_count,
                                               const RF_String* strings, Args... args)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
         *self = visit(*strings, [&](auto s) {
@@ -496,9 +565,9 @@ static inline bool normalized_similarity_init(RF_ScorerFunc* self, int64_t str_c
 template <typename CachedScorer, typename T>
 static inline bool multi_similarity_func_wrapper(const RF_ScorerFunc* self, const RF_String* str,
                                                  int64_t str_count, T score_cutoff,
-                                                 [[maybe_unused]] T score_hint, T* result)
+                                                 [[maybe_unused]] T score_hint, T* result, RF_Error* error)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         CachedScorer& scorer = *(CachedScorer*)self->context;
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
@@ -511,9 +580,9 @@ static inline bool multi_similarity_func_wrapper(const RF_ScorerFunc* self, cons
 template <typename CachedScorer, typename T>
 static inline bool multi_distance_func_wrapper(const RF_ScorerFunc* self, const RF_String* str,
                                                int64_t str_count, T score_cutoff,
-                                               [[maybe_unused]] T score_hint, T* result)
+                                               [[maybe_unused]] T score_hint, T* result, RF_Error* error)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         CachedScorer& scorer = *(CachedScorer*)self->context;
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
@@ -526,9 +595,10 @@ static inline bool multi_distance_func_wrapper(const RF_ScorerFunc* self, const 
 template <typename CachedScorer, typename T>
 static inline bool multi_normalized_similarity_func_wrapper(const RF_ScorerFunc* self, const RF_String* str,
                                                             int64_t str_count, T score_cutoff,
-                                                            [[maybe_unused]] T score_hint, T* result)
+                                                            [[maybe_unused]] T score_hint, T* result,
+                                                            RF_Error* error)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         CachedScorer& scorer = *(CachedScorer*)self->context;
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
@@ -541,9 +611,10 @@ static inline bool multi_normalized_similarity_func_wrapper(const RF_ScorerFunc*
 template <typename CachedScorer, typename T>
 static inline bool multi_normalized_distance_func_wrapper(const RF_ScorerFunc* self, const RF_String* str,
                                                           int64_t str_count, T score_cutoff,
-                                                          [[maybe_unused]] T score_hint, T* result)
+                                                          [[maybe_unused]] T score_hint, T* result,
+                                                          RF_Error* error)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         CachedScorer& scorer = *(CachedScorer*)self->context;
         if (str_count != 1) throw std::logic_error("Only str_count == 1 supported");
 
@@ -606,10 +677,10 @@ static inline RF_ScorerFunc get_MultiScorerContext_normalized_distance(int64_t s
 }
 
 template <template <int> class CachedScorer, typename T, typename... Args>
-static inline bool multi_similarity_init(RF_ScorerFunc* self, int64_t str_count, const RF_String* strings,
-                                         Args... args)
+static inline bool multi_similarity_init(RF_ScorerFunc* self, RF_Error* error, int64_t str_count,
+                                         const RF_String* strings, Args... args)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         int64_t length = 0;
         for (int64_t i = 0; i < str_count; ++i)
             length = std::max(length, strings[i].length);
@@ -628,10 +699,10 @@ static inline bool multi_similarity_init(RF_ScorerFunc* self, int64_t str_count,
 }
 
 template <template <int> class CachedScorer, typename T, typename... Args>
-static inline bool multi_distance_init(RF_ScorerFunc* self, int64_t str_count, const RF_String* strings,
-                                       Args... args)
+static inline bool multi_distance_init(RF_ScorerFunc* self, RF_Error* error, int64_t str_count,
+                                       const RF_String* strings, Args... args)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         int64_t length = 0;
         for (int64_t i = 0; i < str_count; ++i)
             length = std::max(length, strings[i].length);
@@ -650,10 +721,10 @@ static inline bool multi_distance_init(RF_ScorerFunc* self, int64_t str_count, c
 }
 
 template <template <int> class CachedScorer, typename T, typename... Args>
-static inline bool multi_normalized_similarity_init(RF_ScorerFunc* self, int64_t str_count,
+static inline bool multi_normalized_similarity_init(RF_ScorerFunc* self, RF_Error* error, int64_t str_count,
                                                     const RF_String* strings, Args... args)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         int64_t length = 0;
         for (int64_t i = 0; i < str_count; ++i)
             length = std::max(length, strings[i].length);
@@ -676,10 +747,10 @@ static inline bool multi_normalized_similarity_init(RF_ScorerFunc* self, int64_t
 }
 
 template <template <int> class CachedScorer, typename T, typename... Args>
-static inline bool multi_normalized_distance_init(RF_ScorerFunc* self, int64_t str_count,
+static inline bool multi_normalized_distance_init(RF_ScorerFunc* self, RF_Error* error, int64_t str_count,
                                                   const RF_String* strings, Args... args)
 {
-    return PyExceptionHandler([&] {
+    return PyExceptionHandler(error, [&] {
         int64_t length = 0;
         for (int64_t i = 0; i < str_count; ++i)
             length = std::max(length, strings[i].length);

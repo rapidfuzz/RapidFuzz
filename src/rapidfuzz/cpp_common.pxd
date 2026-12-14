@@ -14,6 +14,7 @@ from libcpp.vector cimport vector
 from rapidfuzz cimport (
     PREPROCESSOR_STRUCT_VERSION,
     SCORER_STRUCT_VERSION,
+    RF_Error,
     RF_GetScorerFlags,
     RF_Kwargs,
     RF_KwargsInit,
@@ -22,6 +23,7 @@ from rapidfuzz cimport (
     RF_Preprocessor,
     RF_Scorer,
     RF_ScorerFlags,
+    RF_ScorerFunc,
     RF_ScorerFuncInit,
     RF_UncachedScorerFunc,
     RF_String,
@@ -592,6 +594,18 @@ cdef inline void SetScorerAttrs(cpp_func, py_func, RF_Scorer* context) except *:
 
     # used to detect the function hasn't been wrapped afterwards
     cpp_func._RF_OriginalScorer = cpp_func
+
+# constructs an RF_ScorerFunc, raising the Python exception when the scorer reports an error
+cdef inline bool InitScorerFunc(
+    const RF_Scorer* scorer, RF_ScorerFunc* func, const RF_Kwargs* kwargs, int64_t count, const RF_String* strings
+) except False:
+    cdef RF_Error error
+    if scorer.scorer_func_init(func, kwargs, count, strings, &error):
+        return True
+
+    error.raise_error(&error)
+    error.dtor(&error)
+    return False
 
 cdef inline RF_Preprocessor CreateProcessorContext(RF_Preprocess preprocess, RF_PreprocessRaw preprocess_raw=NULL) except *:
     cdef RF_Preprocessor context

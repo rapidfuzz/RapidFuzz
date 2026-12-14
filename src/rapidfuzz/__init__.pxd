@@ -43,10 +43,16 @@ cdef extern from "rapidfuzz.h":
 
     ctypedef bool (*RF_KwargsInit) (RF_Kwargs*, dict) except False
 
+    ctypedef struct RF_Error:
+        void (*dtor) (RF_Error*) noexcept nogil
+        void (*raise_error) (const RF_Error*) noexcept
+
+        void* info
+
     ctypedef union _RF_ScorerFunc_union:
-        bool (*f64) (const RF_ScorerFunc*, const RF_String*, int64_t, double, double, double*) except False nogil
-        bool (*i64) (const RF_ScorerFunc*, const RF_String*, int64_t, int64_t, int64_t, int64_t*) except False nogil
-        bool (*sizet) (const RF_ScorerFunc*, const RF_String*, int64_t, size_t, size_t, size_t*) except False nogil
+        bool (*f64) (const RF_ScorerFunc*, const RF_String*, int64_t, double, double, double*, RF_Error*) noexcept nogil
+        bool (*i64) (const RF_ScorerFunc*, const RF_String*, int64_t, int64_t, int64_t, int64_t*, RF_Error*) noexcept nogil
+        bool (*sizet) (const RF_ScorerFunc*, const RF_String*, int64_t, size_t, size_t, size_t*, RF_Error*) noexcept nogil
 
     ctypedef struct RF_ScorerFunc:
         void (*dtor) (RF_ScorerFunc*) nogil
@@ -55,14 +61,14 @@ cdef extern from "rapidfuzz.h":
         void* context
 
     ctypedef union _RF_UncachedScorerFunc_union:
-        bool (*f64) (const RF_String*, const RF_String*, const RF_Kwargs*, double, double, double*) except False nogil
-        bool (*i64) (const RF_String*, const RF_String*, const RF_Kwargs*, int64_t, int64_t, int64_t*) except False nogil
-        bool (*sizet) (const RF_String*, const RF_String*, const RF_Kwargs*, size_t, size_t, size_t*) except False nogil
+        bool (*f64) (const RF_String*, const RF_String*, const RF_Kwargs*, double, double, double*, RF_Error*) noexcept nogil
+        bool (*i64) (const RF_String*, const RF_String*, const RF_Kwargs*, int64_t, int64_t, int64_t*, RF_Error*) noexcept nogil
+        bool (*sizet) (const RF_String*, const RF_String*, const RF_Kwargs*, size_t, size_t, size_t*, RF_Error*) noexcept nogil
 
     ctypedef struct RF_UncachedScorerFunc:
         _RF_UncachedScorerFunc_union call
 
-    ctypedef bool (*RF_ScorerFuncInit) (RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*) except False nogil
+    ctypedef bool (*RF_ScorerFuncInit) (RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
 
     ctypedef union _RF_RF_ScorerFlags_OptimalScore_union:
         double  f64

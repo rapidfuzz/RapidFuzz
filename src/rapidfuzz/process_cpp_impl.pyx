@@ -6,6 +6,7 @@ from . import process_py
 
 cimport cython
 from cpp_common cimport (
+    InitScorerFunc,
     RF_KwargsWrapper,
     RF_StringWrapper,
     SetFuncAttrs,
@@ -68,23 +69,25 @@ cdef inline void setupPandas() noexcept:
 setupPandas()
 
 cdef extern from "process_cpp.hpp":
+    void CppExn2PyErr()
+
     cdef cppclass RF_ScorerWrapper:
         RF_ScorerFunc scorer_func
 
         RF_ScorerWrapper()
         RF_ScorerWrapper(RF_ScorerFunc)
 
-        void call(const RF_String*, double, double, double*) except +
-        void call(const RF_String*, int64_t, int64_t, int64_t*) except +
-        void call(const RF_String*, size_t, size_t, size_t*) except +
+        void call(const RF_String*, double, double, double*) except +CppExn2PyErr
+        void call(const RF_String*, int64_t, int64_t, int64_t*) except +CppExn2PyErr
+        void call(const RF_String*, size_t, size_t, size_t*) except +CppExn2PyErr
 
     cdef bool is_lowest_score_worst[T](const RF_ScorerFlags* scorer_flags)
 
     cdef cppclass ExtractTopK[T]:
-        ExtractTopK(const RF_ScorerFlags*, RF_StringWrapper, int64_t, bool, T, T, T) except +
-        void add(const RF_Kwargs*, RF_Scorer*, const vector[RF_StringWrapper]&, int, T) except +
+        ExtractTopK(const RF_ScorerFlags*, RF_StringWrapper, int64_t, bool, T, T, T) except +CppExn2PyErr
+        void add(const RF_Kwargs*, RF_Scorer*, const vector[RF_StringWrapper]&, int, T) except +CppExn2PyErr
         bool done()
-        void finish() except +
+        void finish() except +CppExn2PyErr
         int64_t size()
         T score(int64_t)
         int64_t index(int64_t)
@@ -103,11 +106,11 @@ cdef extern from "process_cpp.hpp":
         UINT64 = 10
 
     cdef cppclass RfMatrix "Matrix":
-        RfMatrix() except +
-        RfMatrix(MatrixType, size_t, size_t) except +
-        int get_dtype_size() except +
-        const char* get_format() except +
-        void set[T](size_t, size_t, T) except +
+        RfMatrix() except +CppExn2PyErr
+        RfMatrix(MatrixType, size_t, size_t) except +CppExn2PyErr
+        int get_dtype_size() except +CppExn2PyErr
+        const char* get_format() except +CppExn2PyErr
+        void set[T](size_t, size_t, T) except +CppExn2PyErr
 
         MatrixType m_dtype
         size_t m_rows
@@ -116,21 +119,21 @@ cdef extern from "process_cpp.hpp":
         bool vector_output
 
     RfMatrix cdist_impl[T](const RF_ScorerFlags* scorer_flags, const RF_Kwargs*, RF_Scorer*,
-        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]*, MatrixType, int, T, T, T, T) except +
+        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]*, MatrixType, int, T, T, T, T) except +CppExn2PyErr
     void topk_impl[T](const RF_ScorerFlags*, const RF_Kwargs*, RF_Scorer*,
         const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, int64_t, bool, int,
-        T, T, T, T, RfMatrix&, RfMatrix&) except +
+        T, T, T, T, RfMatrix&, RfMatrix&) except +CppExn2PyErr
     void within_impl[T](const RF_ScorerFlags*, const RF_Kwargs*, RF_Scorer*,
         const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]*, bool, int,
-        T, T, T, T, RfMatrix&, RfMatrix&, RfMatrix&) except +
+        T, T, T, T, RfMatrix&, RfMatrix&, RfMatrix&) except +CppExn2PyErr
     void best_impl[T](const RF_ScorerFlags*, const RF_Kwargs*, RF_Scorer*,
         const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, bool, int,
-        T, T, T, T, RfMatrix&, RfMatrix&, RfMatrix&) except +
+        T, T, T, T, RfMatrix&, RfMatrix&, RfMatrix&) except +CppExn2PyErr
     RfMatrix cpdist_cpp_impl[T](const RF_Kwargs*, RF_Scorer*,
-        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, MatrixType, int, T, T, T, T) except +
+        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, MatrixType, int, T, T, T, T) except +CppExn2PyErr
 
     int preprocess_worker_count(int, int64_t)
-    void preprocess_raw_parallel(RF_PreprocessRaw, vector[RF_StringWrapper]&, const vector[int64_t]&, int) except +
+    void preprocess_raw_parallel(RF_PreprocessRaw, vector[RF_StringWrapper]&, const vector[int64_t]&, int) except +CppExn2PyErr
 
 
 cdef inline vector[RF_StringWrapper] preprocess(
@@ -380,9 +383,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        scorer_context.scorer_func_init(
-            &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string
-        )
+        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[double](&scorer_flags)
         cdef double score
@@ -423,9 +424,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        scorer_context.scorer_func_init(
-            &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string
-        )
+        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[int64_t](&scorer_flags)
         cdef int64_t score
@@ -466,9 +465,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        scorer_context.scorer_func_init(
-            &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string
-        )
+        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[size_t](&scorer_flags)
         cdef size_t score
@@ -509,9 +506,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        scorer_context.scorer_func_init(
-            &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string
-        )
+        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[double](&scorer_flags)
         cdef double score
@@ -552,9 +547,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        scorer_context.scorer_func_init(
-            &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string
-        )
+        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[int64_t](&scorer_flags)
         cdef int64_t score
@@ -595,9 +588,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        scorer_context.scorer_func_init(
-            &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string
-        )
+        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[size_t](&scorer_flags)
         cdef size_t score

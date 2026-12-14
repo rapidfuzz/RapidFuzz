@@ -104,6 +104,35 @@ typedef struct _RF_Kwargs {
 typedef bool (*RF_KwargsInit)(RF_Kwargs* self, PyObject* kwargs);
 
 /**
+ * @brief error reported by functions that can run on threads which are not known to Python
+ *
+ * Such functions must neither acquire the GIL nor touch the Python error indicator. Instead they fill an
+ * RF_Error, which can be handed to any thread and is turned into a Python exception later by the thread that
+ * holds the GIL.
+ */
+typedef struct _RF_Error {
+    /**
+     * @brief destructor for RF_Error. Called exactly once for every filled RF_Error. It is not
+     * guaranteed to be called with the GIL held, so it must not require it.
+     *
+     * @param self pointer to RF_Error instance to destruct
+     */
+    void (*dtor)(struct _RF_Error* self);
+
+    /**
+     * @brief set the Python error indicator of the calling thread. Requires the GIL.
+     *
+     * Does not release the error. The caller still has to call dtor
+     *
+     * @param self pointer to RF_Error instance
+     */
+    void (*raise_error)(const struct _RF_Error* self);
+
+    /* members */
+    void* info; /**< information about the error. Only used by dtor and raise_error */
+} RF_Error;
+
+/**
  * @brief struct describing a Scorer
  */
 typedef struct _RF_ScorerFunc {
@@ -131,15 +160,18 @@ typedef struct _RF_ScorerFunc {
      *                    multiple strings, since multi string scorers may write results for whole simd
      * vectors
      *
-     * @return true on success and false with a Python exception set on failure
+     * @param[out] error only filled on failure
+     *
+     * @return true on success and false on failure with error filled. No Python exception is set. Can be
+     * called without holding the GIL and from threads that are not known to Python.
      */
     union {
         bool (*f64)(const struct _RF_ScorerFunc* self, const RF_String* str, int64_t str_count,
-                    double score_cutoff, double score_hint, double* result);
+                    double score_cutoff, double score_hint, double* result, RF_Error* error);
         bool (*i64)(const struct _RF_ScorerFunc* self, const RF_String* str, int64_t str_count,
-                    int64_t score_cutoff, int64_t score_hint, int64_t* result);
+                    int64_t score_cutoff, int64_t score_hint, int64_t* result, RF_Error* error);
         bool (*sizet)(const struct _RF_ScorerFunc* self, const RF_String* str, int64_t str_count,
-                      size_t score_cutoff, size_t score_hint, size_t* result);
+                      size_t score_cutoff, size_t score_hint, size_t* result, RF_Error* error);
     } call;
 
     /* members */
@@ -152,11 +184,11 @@ typedef struct _RF_ScorerFunc {
 typedef struct _RF_UncachedScorerFunc {
     union {
         bool (*f64)(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs,
-                    double score_cutoff, double score_hint, double* result);
+                    double score_cutoff, double score_hint, double* result, RF_Error* error);
         bool (*i64)(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs,
-                    int64_t score_cutoff, int64_t score_hint, int64_t* result);
+                    int64_t score_cutoff, int64_t score_hint, int64_t* result, RF_Error* error);
         bool (*sizet)(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs,
-                      size_t score_cutoff, size_t score_hint, size_t* result);
+                      size_t score_cutoff, size_t score_hint, size_t* result, RF_Error* error);
     } call;
 } RF_UncachedScorerFunc;
 
@@ -168,11 +200,13 @@ typedef struct _RF_UncachedScorerFunc {
  * @param[in] str_count size of the strings array can only be != 1 if
  *                      RF_SCORER_FLAG_MULTI_STRING is set
  * @param[in] strings array of strings to compare in distance function
+ * @param[out] error only filled on failure
  *
- * @return true on success and false with a Python exception set on failure
+ * @return true on success and false on failure with error filled. No Python exception is set. Can be
+ * called without holding the GIL and from threads that are not known to Python.
  */
 typedef bool (*RF_ScorerFuncInit)(RF_ScorerFunc* self, const RF_Kwargs* kwargs, int64_t str_count,
-                                  const RF_String* strings);
+                                  const RF_String* strings, RF_Error* error);
 
 /* RF_ScorerFuncInit supports str_count != 1.
  * This is useful for scorers which have SIMD support

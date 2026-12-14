@@ -54,17 +54,23 @@ struct RF_ScorerWrapper {
 
     void call(const RF_String* str, double score_cutoff, double score_hint, double* result) const
     {
-        PyErr2RuntimeExn(scorer_func.call.f64(&scorer_func, str, 1, score_cutoff, score_hint, result));
+        RF_Error error;
+        ThrowIfFailed(scorer_func.call.f64(&scorer_func, str, 1, score_cutoff, score_hint, result, &error),
+                      error);
     }
 
     void call(const RF_String* str, int64_t score_cutoff, int64_t score_hint, int64_t* result) const
     {
-        PyErr2RuntimeExn(scorer_func.call.i64(&scorer_func, str, 1, score_cutoff, score_hint, result));
+        RF_Error error;
+        ThrowIfFailed(scorer_func.call.i64(&scorer_func, str, 1, score_cutoff, score_hint, result, &error),
+                      error);
     }
 
     void call(const RF_String* str, size_t score_cutoff, size_t score_hint, size_t* result) const
     {
-        PyErr2RuntimeExn(scorer_func.call.sizet(&scorer_func, str, 1, score_cutoff, score_hint, result));
+        RF_Error error;
+        ThrowIfFailed(scorer_func.call.sizet(&scorer_func, str, 1, score_cutoff, score_hint, result, &error),
+                      error);
     }
 };
 
@@ -90,19 +96,25 @@ struct RF_UncachedScorerWrapper {
     void call(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs, double score_cutoff,
               double score_hint, double* result) const
     {
-        PyErr2RuntimeExn(scorer_func.call.f64(str1, str2, kwargs, score_cutoff, score_hint, result));
+        RF_Error error;
+        ThrowIfFailed(scorer_func.call.f64(str1, str2, kwargs, score_cutoff, score_hint, result, &error),
+                      error);
     }
 
     void call(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs, int64_t score_cutoff,
               int64_t score_hint, int64_t* result) const
     {
-        PyErr2RuntimeExn(scorer_func.call.i64(str1, str2, kwargs, score_cutoff, score_hint, result));
+        RF_Error error;
+        ThrowIfFailed(scorer_func.call.i64(str1, str2, kwargs, score_cutoff, score_hint, result, &error),
+                      error);
     }
 
     void call(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs, size_t score_cutoff,
               size_t score_hint, size_t* result) const
     {
-        PyErr2RuntimeExn(scorer_func.call.sizet(str1, str2, kwargs, score_cutoff, score_hint, result));
+        RF_Error error;
+        ThrowIfFailed(scorer_func.call.sizet(str1, str2, kwargs, score_cutoff, score_hint, result, &error),
+                      error);
     }
 };
 
@@ -595,7 +607,8 @@ struct CdistBlockScorer {
             block_strings[static_cast<size_t>(k)] = strings[static_cast<size_t>(indices[k])].string;
 
         RF_ScorerFunc func;
-        PyErr2RuntimeExn(scorer->scorer_func_init(&func, kwargs, count, block_strings.data()));
+        RF_Error error;
+        ThrowIfFailed(scorer->scorer_func_init(&func, kwargs, count, block_strings.data(), &error), error);
         scorer_func = RF_ScorerWrapper(func);
     }
 
