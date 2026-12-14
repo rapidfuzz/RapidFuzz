@@ -1030,6 +1030,15 @@ def _constant_scorer(score):
 
 
 @pytest.mark.parametrize("func", [process.cdist, process.cpdist, _matcher_all])
+@pytest.mark.parametrize(("scalar", "dtype", "multiplier"), [("int8", "int32", 2), ("uint8", "float64", 3)])
+def test_matrix_narrow_scorer_multiplier(func, scalar, dtype, multiplier):
+    np = pytest.importorskip("numpy")
+    scorer = _constant_scorer(np.dtype(scalar).type(100))
+    result = func(["a"], ["a"], scorer=scorer, dtype=dtype, score_multiplier=multiplier)
+    assert result.item() == 100 * multiplier
+
+
+@pytest.mark.parametrize("func", [process.cdist, process.cpdist, _matcher_all])
 @pytest.mark.parametrize(
     ("scorer", "dtype", "score_multiplier", "expected"),
     [
