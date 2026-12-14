@@ -273,10 +273,17 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
     PyThreadState* save = PyEval_SaveThread();
 
     auto run_serial = [&]() {
+        /* re-acquiring the GIL can block for a full switch interval when another thread is busy, so
+         * (like in the parallel branch) KeyboardInterrupt is only checked once a second */
+        auto last_check = std::chrono::steady_clock::now() - 1s;
         for (int64_t row = 0; row < rows; row += step_size) {
-            if (KeyboardInterruptOccured(save)) {
-                PyEval_RestoreThread(save);
-                throw std::runtime_error("");
+            auto now = std::chrono::steady_clock::now();
+            if (now - last_check >= 1s) {
+                last_check = now;
+                if (KeyboardInterruptOccured(save)) {
+                    PyEval_RestoreThread(save);
+                    throw std::runtime_error("");
+                }
             }
 
             try {
