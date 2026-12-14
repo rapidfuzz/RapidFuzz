@@ -1,11 +1,14 @@
 #pragma once
-#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <mutex>
 #include <thread>
 #include <vector>
+
+#ifndef _WIN32
+#    include <pthread.h>
+#endif
 
 /**
  * @brief minimal thread pool running parallel loops
@@ -27,6 +30,8 @@ public:
         size_t claimed = 0;
         size_t running = 0;
         bool finished = false;
+        /* next job in the queue, so submitting a job does not allocate */
+        Job* next = nullptr;
     };
 
     ThreadPool() = default;
@@ -62,19 +67,16 @@ public:
         return m_threads.size();
     }
 
-    size_t size()
-    {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        return m_threads.size();
-    }
-
     /* hands job to up to wanted threads */
-    void submit(Job& job, size_t wanted)
+    void submit(Job& job, size_t wanted) noexcept
     {
         {
             std::lock_guard<std::mutex> lock(m_mutex);
             job.wanted = wanted;
-            m_jobs.push_back(&job);
+            Job** last = &m_jobs;
+            while (*last)
+                last = &(*last)->next;
+            *last = &job;
         }
         if (wanted == 1)
             m_work_cv.notify_one();
@@ -96,7 +98,7 @@ public:
 private:
     Job* next_job()
     {
-        for (Job* job : m_jobs)
+        for (Job* job = m_jobs; job; job = job->next)
             if (job->claimed < job->wanted) return job;
         return nullptr;
     }
@@ -118,7 +120,10 @@ private:
             /* work() only returns when no work is left, so no other thread needs to join */
             if (!job->finished) {
                 job->finished = true;
-                m_jobs.erase(std::find(m_jobs.begin(), m_jobs.end(), job));
+                Job** link = &m_jobs;
+                while (*link != job)
+                    link = &(*link)->next;
+                *link = job->next;
             }
             if (--job->running == 0) m_done_cv.notify_all();
         }
@@ -129,6 +134,148 @@ private:
     std::condition_variable m_work_cv;
     std::condition_variable m_done_cv;
     std::vector<std::thread> m_threads;
-    std::vector<Job*> m_jobs;
+    Job* m_jobs = nullptr;
     bool m_stop = false;
 };
+
+/**
+ * @brief thread pool shared by all calls, so they do not have to start their own threads
+ *
+ * Created on first use, it grows up to the largest number of threads requested. It is never destroyed at exit,
+ * since joining threads that might still be in use could hang.
+ *
+ * fork() only copies the calling thread. Before a fork an idle pool is shut down, so the process is not forked
+ * with extra threads. A child inheriting a pool that is in use leaks it, since its threads do not exist there.
+ *
+ * os.fork() locks the mutex while holding the GIL, so never take the GIL while holding the mutex.
+ */
+class SharedThreadPool {
+public:
+    class Lease;
+
+    /**
+     * @brief returns a lease on the shared pool, which is not destroyed while the lease exists
+     *
+     * The lease is empty when the pool can not be created
+     */
+    static Lease acquire() noexcept;
+
+private:
+    static void release(ThreadPool* pool) noexcept
+    {
+        State& state = get_state();
+        std::lock_guard<std::mutex> lock(state.mutex);
+        /* a pool inherited by a fork child was already dropped */
+        if (pool == state.pool) --state.users;
+    }
+
+    struct State {
+        std::mutex mutex;
+        ThreadPool* pool = nullptr;
+        size_t users = 0;
+    };
+
+    static State& get_state()
+    {
+        /* never destroyed, see above */
+        static State* state = [] {
+            State* new_state = new State();
+#ifndef _WIN32
+            pthread_atfork(before_fork, after_fork_parent, after_fork_child);
+#endif
+            return new_state;
+        }();
+        return *state;
+    }
+
+    /* the mutex stays locked until after the fork, so the child does not inherit it locked by another thread */
+    static void before_fork()
+    {
+        State& state = get_state();
+        state.mutex.lock();
+        if (state.pool && state.users == 0) {
+            delete state.pool;
+            state.pool = nullptr;
+        }
+    }
+
+    static void after_fork_parent()
+    {
+        get_state().mutex.unlock();
+    }
+
+    static void after_fork_child()
+    {
+        State& state = get_state();
+        state.pool = nullptr;
+        state.users = 0;
+        state.mutex.unlock();
+    }
+};
+
+/* keeps the shared pool alive and releases it when destroyed */
+class SharedThreadPool::Lease {
+public:
+    Lease() noexcept = default;
+    Lease(const Lease&) = delete;
+    Lease& operator=(const Lease&) = delete;
+
+    Lease(Lease&& other) noexcept : m_pool(other.m_pool)
+    {
+        other.m_pool = nullptr;
+    }
+
+    Lease& operator=(Lease&& other) noexcept
+    {
+        if (this != &other) {
+            reset();
+            m_pool = other.m_pool;
+            other.m_pool = nullptr;
+        }
+        return *this;
+    }
+
+    ~Lease()
+    {
+        reset();
+    }
+
+    ThreadPool* get() const noexcept
+    {
+        return m_pool;
+    }
+
+    explicit operator bool() const noexcept
+    {
+        return m_pool != nullptr;
+    }
+
+    void reset() noexcept
+    {
+        if (m_pool) SharedThreadPool::release(m_pool);
+        m_pool = nullptr;
+    }
+
+private:
+    friend class SharedThreadPool;
+    explicit Lease(ThreadPool* pool) noexcept : m_pool(pool)
+    {}
+
+    ThreadPool* m_pool = nullptr;
+};
+
+inline SharedThreadPool::Lease SharedThreadPool::acquire() noexcept
+{
+    State& state = get_state();
+    std::lock_guard<std::mutex> lock(state.mutex);
+    if (!state.pool) {
+        try {
+            state.pool = new ThreadPool();
+        }
+        catch (...) {
+            return Lease();
+        }
+    }
+    ++state.users;
+    return Lease(state.pool);
+}

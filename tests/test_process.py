@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import random
 
 import pytest
@@ -1359,3 +1360,85 @@ def test_matcher_processor_false(impl):
         matcher = impl.Matcher(["A", "a"], fuzz.ratio, processor=processor)
         assert np.array_equal(matcher.all(["a"]), [[0, 100]])
         assert matcher.topk(["a"]).indices.tolist() == [[1]]
+
+
+def _cdist_in_child(queue):
+    import numpy as np
+
+    res = process_cpp.cdist(["abc", "abd", "xyz"] * 300, ["abc", "xyz"] * 300, workers=4)
+    queue.put(int(np.asarray(res).sum()))
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="requires fork")
+def test_shared_pool_after_fork():
+    """
+    a forked child inherits the shared thread pool without its threads and has to create a new one
+    instead of hanging
+    """
+    import multiprocessing
+    import threading
+    import warnings
+
+    np = pytest.importorskip("numpy")
+    queries = ["abc", "abd", "xyz"] * 300
+    choices = ["abc", "xyz"] * 300
+    # create the pool in the parent
+    expected = int(np.asarray(process_cpp.cdist(queries, choices, workers=4)).sum())
+
+    ctx = multiprocessing.get_context("fork")
+    queue = ctx.Queue()
+    child = ctx.Process(target=_cdist_in_child, args=(queue,))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        child.start()
+    # the idle pool is shut down before the fork, so the process is not multi-threaded because of it
+    if threading.active_count() == 1:
+        assert not [w for w in caught if "multi-threaded" in str(w.message)]
+    child.join(timeout=60)
+    if child.is_alive():
+        child.kill()
+        pytest.fail("cdist hangs in a forked child")
+    assert child.exitcode == 0
+    assert queue.get(timeout=5) == expected
+
+
+def test_shared_pool_concurrent_calls():
+    """multiple Python threads share the thread pool, which must not mix up their work"""
+    import threading
+
+    np = pytest.importorskip("numpy")
+    rng = random.Random(8)
+    choices = _random_strings(rng, 3000, 20)
+    queries = [_random_strings(rng, 50, 20) for _ in range(8)]
+    matcher = process_cpp.Matcher(choices, fuzz.ratio)
+    expected = [(matcher.all(q), matcher.topk(q, 3).indices) for q in queries]
+
+    results = [None] * len(queries)
+    errors = []
+
+    def run(i):
+        try:
+            for _ in range(5):
+                res = (matcher.all(queries[i], workers=4), matcher.topk(queries[i], 3, workers=4).indices)
+                assert np.array_equal(res[0], expected[i][0])
+                assert np.array_equal(res[1], expected[i][1])
+            results[i] = True
+        except Exception as e:  # noqa: BLE001
+            errors.append(e)
+
+    threads = [threading.Thread(target=run, args=(i,)) for i in range(len(queries))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors
+    assert all(results)
+
+
+def test_more_workers_than_cores():
+    """more workers than cores are capped to the number of cores"""
+    np = pytest.importorskip("numpy")
+    strings = _random_strings(random.Random(9), 2000, 20)
+    expected = process_cpp.cdist(strings, strings, workers=1)
+    workers = (os.cpu_count() or 1) * 2 + 1
+    assert np.array_equal(process_cpp.cdist(strings, strings, workers=workers), expected)

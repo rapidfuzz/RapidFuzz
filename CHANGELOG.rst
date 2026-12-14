@@ -76,6 +76,8 @@ Changed
   which doubled the width of the calculated band
 * the ``workers`` argument uses a small built-in thread pool instead of Taskflow, so Taskflow
   is no longer a build dependency.
+* functions with a ``workers`` argument reuse a shared thread pool instead of starting new threads on every call,
+  which makes short calls with ``workers`` set much cheaper. The idle pool is shut down before ``fork()``
 
 
 [3.14.7] - 2026-12-01

@@ -448,7 +448,9 @@ bool KeyboardInterruptOccured(PyThreadState*& save)
 
 static inline int resolve_workers(int workers)
 {
-    if (workers < 0) workers = static_cast<int>(std::thread::hardware_concurrency());
+    /* cached, since hardware_concurrency reads system files on some platforms */
+    static const int cores = std::max(static_cast<int>(std::thread::hardware_concurrency()), 1);
+    if (workers < 0 || workers > cores) return cores;
     return std::max(workers, 1);
 }
 
@@ -481,15 +483,6 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
 
     /* for these cases spawning threads causes too much overhead to be worth it */
     if (workers <= 1) {
-        run_serial();
-        return;
-    }
-
-    /* threads that fail to start (e.g. in restricted containers or because of resource limits)
-     * only reduce the parallelism. Without any thread everything runs on the calling thread */
-    ThreadPool pool;
-    size_t threads = pool.reserve(static_cast<size_t>(workers));
-    if (threads == 0) {
         run_serial();
         return;
     }
@@ -529,12 +522,21 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
         }
     };
 
+    /* threads that fail to start (e.g. in restricted containers or because of resource limits) only reduce
+     * the parallelism. Without any thread everything runs on the calling thread */
+    SharedThreadPool::Lease pool = SharedThreadPool::acquire();
+    size_t threads = pool ? std::min(pool.get()->reserve(static_cast<size_t>(workers)), static_cast<size_t>(workers)) : 0;
+    if (threads == 0) {
+        run_serial();
+        return;
+    }
+
     LoopJob job(func, rows, step_size, step_count);
-    pool.submit(job, threads);
-    while (!pool.wait_for(job, 1s)) {
+    pool.get()->submit(job, threads);
+    while (!pool.get()->wait_for(job, 1s)) {
         if (KeyboardInterruptOccured(save)) {
             job.cancelled.store(true, std::memory_order_relaxed);
-            while (!pool.wait_for(job, 1s)) {}
+            while (!pool.get()->wait_for(job, 1s)) {}
             PyEval_RestoreThread(save);
             throw std::runtime_error("");
         }
@@ -547,12 +549,12 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
 /**
  * @brief number of threads worth using to preprocess count strings
  *
- * Starting the thread pool costs a few hundred microseconds, so every thread should
- * get at least a couple of thousand strings
+ * Handing work to the thread pool costs around 10us. Below a few hundred strings per thread this
+ * does not pay off, since the single threaded path also processes the strings while they are cached
  */
 static inline int preprocess_worker_count(int workers, int64_t count)
 {
-    constexpr int64_t min_strings_per_worker = 2048;
+    constexpr int64_t min_strings_per_worker = 512;
 
     workers = resolve_workers(workers);
     if (workers == 1) return 1;
