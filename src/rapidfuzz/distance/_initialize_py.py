@@ -2,6 +2,8 @@
 # Copyright (C) 2022 Max Bachmann
 from __future__ import annotations
 
+import operator
+
 
 def _is_opcode_list(ops, ambiguous_is_opcodes):
     for op in ops:
@@ -15,6 +17,17 @@ def _is_opcode_list(ops, ambiguous_is_opcodes):
             return True
 
     return ambiguous_is_opcodes
+
+
+def _to_size(value):
+    """
+    convert to a non negative int, like the conversion to size_t in the C++ implementation
+    """
+    value = operator.index(value)
+    if value < 0:
+        msg = "can't convert negative int to unsigned"
+        raise OverflowError(msg)
+    return value
 
 
 def _list_to_editops(
@@ -234,10 +247,10 @@ class Editop:
             raise TypeError(msg)
 
         self.tag = tag
-        self.src_pos = src_pos
-        self.dest_pos = dest_pos
-        self.src_pos2 = src_pos2 if tag == "transpose" else 0
-        self.dest_pos2 = dest_pos2 if tag == "transpose" else 0
+        self.src_pos = _to_size(src_pos)
+        self.dest_pos = _to_size(dest_pos)
+        self.src_pos2 = _to_size(src_pos2) if tag == "transpose" else 0
+        self.dest_pos2 = _to_size(dest_pos2) if tag == "transpose" else 0
 
     def _values(self):
         if self.tag == "transpose":
@@ -284,6 +297,8 @@ class Editops:
         src_len=0,
         dest_len=0,
     ):
+        src_len = _to_size(src_len)
+        dest_len = _to_size(dest_len)
         self._src_len = src_len
         self._dest_len = dest_len
         self._editops = _list_to_editops(editops, src_len, dest_len)
@@ -368,6 +383,11 @@ class Editops:
                 dest_pos = op.dest_pos2 + 1
                 i += 1 + deletes + inserts
                 continue
+
+            # editops always move forward. Otherwise the loop below would not consume the operation
+            if src_pos != self._editops[i].src_pos or dest_pos != self._editops[i].dest_pos:
+                msg = "List of edit operations invalid"
+                raise ValueError(msg)
 
             src_begin = src_pos
             dest_begin = dest_pos
@@ -759,10 +779,10 @@ class Opcode:
 
     def __init__(self, tag, src_start, src_end, dest_start, dest_end):
         self.tag = tag
-        self.src_start = src_start
-        self.src_end = src_end
-        self.dest_start = dest_start
-        self.dest_end = dest_end
+        self.src_start = _to_size(src_start)
+        self.src_end = _to_size(src_end)
+        self.dest_start = _to_size(dest_start)
+        self.dest_end = _to_size(dest_end)
 
     def __len__(self):
         return 5
@@ -822,6 +842,8 @@ class Opcodes:
         src_len=0,
         dest_len=0,
     ):
+        src_len = _to_size(src_len)
+        dest_len = _to_size(dest_len)
         self._src_len = src_len
         self._dest_len = dest_len
         self._opcodes = _list_to_opcodes(opcodes, src_len, dest_len)
