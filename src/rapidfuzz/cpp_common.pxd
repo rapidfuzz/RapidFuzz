@@ -405,7 +405,7 @@ cdef inline bool hash_array(arr, RF_String* s_proc) except *:
                 floats_to_keys(<double*>view.buf, n, dst)
             else:
                 raise ValueError("unsupported array format")
-        except Exception:
+        except BaseException:
             free(s_proc.data)
             s_proc.data = NULL
             raise
@@ -433,7 +433,7 @@ cdef inline bool hash_sequence(seq, RF_String* s_proc) except False:
                 (<uint64_t*>s_proc.data)[i] = <uint64_t><Py_UCS4>elem
             else:
                 (<uint64_t*>s_proc.data)[i] = hash_elem(elem)
-    except Exception as e:
+    except BaseException:
         free(s_proc.data)
         s_proc.data = NULL
         raise

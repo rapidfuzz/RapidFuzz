@@ -20,7 +20,7 @@ from cpp_common cimport (
     is_none
 )
 from cpython cimport Py_buffer
-from cpython.buffer cimport PyBUF_F_CONTIGUOUS, PyBUF_ND, PyBUF_SIMPLE
+from cpython.buffer cimport PyBUF_F_CONTIGUOUS, PyBUF_FORMAT, PyBUF_ND, PyBUF_SIMPLE
 from cpython.object cimport PyObject
 from cpython.number cimport PyNumber_Index
 from libcpp.cmath cimport floor, isnan
@@ -734,6 +734,15 @@ cdef class Matrix:
         self.vector_output = vector_output
 
     def __getbuffer__(self, Py_buffer *buffer, int flags):
+        # the matrix is always stored C-contiguous. A 2D matrix with more than
+        # one row and column is not F-contiguous
+        if (
+            not self.vector_output
+            and (flags & PyBUF_F_CONTIGUOUS) == PyBUF_F_CONTIGUOUS
+            and self.matrix.m_rows > 1
+            and self.matrix.m_cols > 1
+        ):
+            raise BufferError("Matrix is C-contiguous and can not provide a Fortran-contiguous buffer")
 
         if self.vector_output:
             self.shape[0] = self.matrix.m_rows
@@ -747,7 +756,7 @@ cdef class Matrix:
             buffer.ndim = 2
 
         buffer.buf = <char *>self.matrix.m_matrix
-        buffer.format = <char *>self.matrix.get_format()
+        buffer.format = <char *>self.matrix.get_format() if (flags & PyBUF_FORMAT) else NULL
         buffer.internal = NULL
         buffer.itemsize = self.matrix.get_dtype_size()
         buffer.len = self.matrix.m_rows * self.matrix.m_cols * self.matrix.get_dtype_size()
