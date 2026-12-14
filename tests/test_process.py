@@ -1066,7 +1066,9 @@ def test_matrix_integral_dtype_wraps_like_cpp(func, scorer, dtype, score_multipl
 def test_python_matrix_integral_dtype_wraps_exact_integers(func, score, dtype, score_multiplier, expected):
     """Python integers are wrapped into the range of the dtype without losing precision"""
     np = pytest.importorskip("numpy")
-    result = func(["ab"], ["ac"], scorer=_constant_scorer(score), dtype=np.dtype(dtype), score_multiplier=score_multiplier)
+    result = func(
+        ["ab"], ["ac"], scorer=_constant_scorer(score), dtype=np.dtype(dtype), score_multiplier=score_multiplier
+    )
     assert result.item() == expected
 
 
@@ -1547,7 +1549,7 @@ def test_shared_pool_concurrent_calls():
                 assert np.array_equal(res[0], expected[i][0])
                 assert np.array_equal(res[1], expected[i][1])
             results[i] = True
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             errors.append(e)
 
     threads = [threading.Thread(target=run, args=(i,)) for i in range(len(queries))]

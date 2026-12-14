@@ -7,7 +7,6 @@ import operator
 from functools import partial
 from itertools import islice
 from operator import itemgetter
-from typing import Any
 
 from rapidfuzz._utils import ScorerFlag, is_none, setupPandas
 from rapidfuzz.fuzz import WRatio, ratio
@@ -679,6 +678,7 @@ def cdist(
 
     proc_queries = _preprocess_list(queries, processor)
     return _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs)
+
 
 def cpdist(
     queries,

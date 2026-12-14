@@ -1,3 +1,0 @@
-    >>> s2 = "cetain"
-example, ``"caf\u00e9"`` contains a single character for the accented letter,
-    >>> composed = "caf\u00e9"

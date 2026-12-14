@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import math
 
-from rapidfuzz._common_py import common_affix, conv_sequences, validate_int_score_cutoff, validate_score_cutoff
+from rapidfuzz._common_py import (
+    common_affix,
+    conv_sequences,
+    validate_int_score_cutoff,
+    validate_score_cutoff,
+)
 from rapidfuzz._utils import is_none, setupPandas
 from rapidfuzz.distance._initialize_py import Editop, Editops
 

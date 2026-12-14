@@ -24,9 +24,9 @@ import math
 import random
 import string
 import timeit
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
 
 import click
 import matplotlib as mpl
@@ -63,7 +63,7 @@ def _rapidfuzz(module: str, name: str = "distance") -> Callable[[], Scorer]:
 
 def _edlib() -> Scorer:
     edlib = importlib.import_module("edlib")
-    return lambda a, b: edlib.align(a, b)
+    return edlib.align
 
 
 @dataclass
@@ -144,10 +144,7 @@ def make_dataset(lengths: list[int]) -> list[list[tuple[str, str]]]:
     """random string pairs for each length. Identical for every run"""
     rng = random.Random(SEED)
     return [
-        [
-            ("".join(rng.choices(CHARACTERS, k=length)), "".join(rng.choices(CHARACTERS, k=length)))
-            for _ in range(COUNT)
-        ]
+        [("".join(rng.choices(CHARACTERS, k=length)), "".join(rng.choices(CHARACTERS, k=length))) for _ in range(COUNT)]
         for length in lengths
     ]
 

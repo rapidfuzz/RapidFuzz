@@ -10,7 +10,7 @@
 #include <stdexcept>
 
 #ifndef _WIN32
-#    include <pthread.h>
+#include <pthread.h>
 #endif
 
 /**
@@ -62,7 +62,9 @@ public:
         try {
             m_threads.reserve(count);
             while (m_threads.size() < count)
-                m_threads.emplace_back([this] { worker_loop(); });
+                m_threads.emplace_back([this] {
+                    worker_loop();
+                });
         }
         catch (...) {
             /* keep the threads that were started */
@@ -102,7 +104,9 @@ public:
     bool wait_for(Job& job, const std::chrono::duration<Rep, Period>& timeout)
     {
         std::unique_lock<std::mutex> lock(m_mutex);
-        return m_done_cv.wait_for(lock, timeout, [&] { return job.finished && job.running == 0; });
+        return m_done_cv.wait_for(lock, timeout, [&] {
+            return job.finished && job.running == 0;
+        });
     }
 
 private:
@@ -128,7 +132,9 @@ private:
         std::unique_lock<std::mutex> lock(m_mutex);
         for (;;) {
             Job* job = nullptr;
-            m_work_cv.wait(lock, [&] { return m_stop || (job = next_job()) != nullptr; });
+            m_work_cv.wait(lock, [&] {
+                return m_stop || (job = next_job()) != nullptr;
+            });
             if (m_stop) return;
 
             job->claimed++;
@@ -155,11 +161,12 @@ private:
 /**
  * @brief thread pool shared by all calls, so they do not have to start their own threads
  *
- * Created on first use, it grows up to the largest number of threads requested. It is never destroyed at exit,
- * since joining threads that might still be in use could hang.
+ * Created on first use, it grows up to the largest number of threads requested. It is never destroyed at
+ * exit, since joining threads that might still be in use could hang.
  *
- * fork() only copies the calling thread. Before a fork an idle pool is shut down, so the process is not forked
- * with extra threads. A child inheriting a pool that is in use leaks it, since its threads do not exist there.
+ * fork() only copies the calling thread. Before a fork an idle pool is shut down, so the process is not
+ * forked with extra threads. A child inheriting a pool that is in use leaks it, since its threads do not
+ * exist there.
  *
  * os.fork() locks the mutex while holding the GIL, so never take the GIL while holding the mutex.
  */
@@ -202,7 +209,8 @@ private:
         return *state;
     }
 
-    /* the mutex stays locked until after the fork, so the child does not inherit it locked by another thread */
+    /* the mutex stays locked until after the fork, so the child does not inherit it locked by another thread
+     */
     static void before_fork()
     {
         State& state = get_state();
@@ -336,6 +344,8 @@ struct ParallelLoopJob final : ThreadPool::Job {
 
     void work() noexcept override
     {
-        run([] { return false; });
+        run([] {
+            return false;
+        });
     }
 };

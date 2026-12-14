@@ -20,9 +20,7 @@ needs_numpy = pytest.mark.skipif(np is None, reason="numpy is not installed")
 MODULES = [metrics_py, metrics_cpp]
 
 SCORERS = [
-    getattr(mod, name)
-    for mod in MODULES
-    for name in ("levenshtein_distance", "hamming_distance", "indel_distance")
+    getattr(mod, name) for mod in MODULES for name in ("levenshtein_distance", "hamming_distance", "indel_distance")
 ]
 
 

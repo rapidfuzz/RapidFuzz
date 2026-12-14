@@ -8,7 +8,6 @@ from array import array
 from collections.abc import Hashable, Sequence
 from math import floor, inf, nextafter
 
-
 _UINT64_MASK = (1 << 64) - 1
 
 
@@ -100,6 +99,7 @@ def validate_score_cutoff(score_cutoff, worst_score, optimal_score):
     elif score_cutoff > worst_score or score_cutoff < optimal_score:
         msg = f"score_cutoff has to be in the range of {optimal_score} - {worst_score}"
         raise ValueError(msg)
+
 
 def validate_int_score_cutoff(score_cutoff, worst_score, optimal_score):
     """validate_score_cutoff for scorers returning integers, which rejects non integer values like floats"""

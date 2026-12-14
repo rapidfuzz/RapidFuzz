@@ -79,6 +79,7 @@ produces toneless pinyin by default:
    >>> from rapidfuzz import fuzz
    >>> def mandarin(text):
    ...     return "".join(lazy_pinyin(text)).casefold()
+   ...
    >>> fuzz.ratio("北京", "Beijing", processor=mandarin)
    100.0
 
@@ -93,6 +94,7 @@ Hepburn romanization in the ``hepburn`` field. It writes long vowels out, so
    >>> converter = kakasi()
    >>> def japanese(text):
    ...     return "".join(part["hepburn"] for part in converter.convert(text)).casefold()
+   ...
    >>> fuzz.ratio("東京", "Toukyou", processor=japanese)
    100.0
    >>> round(fuzz.ratio("東京", "Tokyo", processor=japanese), 1)

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from git import Repo, cmd
 
+
 def lsremote(url):
     """
     only one way for
@@ -27,9 +28,9 @@ def test_submodules():
         assert not sub_repo.bare
         remote_tag = lsremote(module.url)  # find last tag in remote module
         local_tags = {tag.name: tag for tag in sub_repo.tags}
-        assert remote_tag in local_tags, (
-            f"Latest remote tag {remote_tag} of '{module.name}' not found locally. Try `git fetch --tags` in the submodule."
-        )
+        assert (
+            remote_tag in local_tags
+        ), f"Latest remote tag {remote_tag} of '{module.name}' not found locally. Try `git fetch --tags` in the submodule."
 
         # the submodule may be on the latest tag or on a newer commit (e.g. during development),
         # but it must contain the latest remote tag

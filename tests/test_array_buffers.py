@@ -42,9 +42,7 @@ def test_signed_array_negative_values(scorer, typecode):
 @pytest.mark.parametrize("typecode", UNSIGNED)
 def test_unsigned_array(scorer, typecode):
     max_val = (1 << (8 * array(typecode).itemsize)) - 1
-    assert (
-        scorer(array(typecode, [0, 1, max_val]), array(typecode, [0, 1, max_val])) == 0
-    )
+    assert scorer(array(typecode, [0, 1, max_val]), array(typecode, [0, 1, max_val])) == 0
     assert scorer(array(typecode, [max_val]), array(typecode, [max_val - 1])) > 0
 
 
@@ -58,9 +56,7 @@ def test_signed_array_matches_list(scorer, typecode):
 
 
 @pytest.mark.parametrize("scorer", SCORERS)
-@pytest.mark.parametrize(
-    "typecode", [c for c in typecodes if len(c) == 1 and c not in "uw"]
-)
+@pytest.mark.parametrize("typecode", [c for c in typecodes if len(c) == 1 and c not in "uw"])
 def test_empty_array(scorer, typecode):
     assert scorer(array(typecode), array(typecode)) == 0
 
@@ -95,9 +91,7 @@ def test_double_array_matches_list(scorer):
 
 @pytest.mark.parametrize("scorer", SCORERS)
 def test_float_array_matches_list(scorer):
-    arr = array(
-        "f", [0.5, -1.0, -2.5, 1e-30, 1e30, 3.4e38, float("inf"), float("-inf")]
-    )
+    arr = array("f", [0.5, -1.0, -2.5, 1e-30, 1e30, 3.4e38, float("inf"), float("-inf")])
     assert scorer(arr, arr.tolist()) == 0
 
 
@@ -127,10 +121,7 @@ def test_complex_array(scorer, typecode):
     values = [1 + 2j, -1j, 0j, 3.5 + 0j]
     assert scorer(array(typecode, values), array(typecode, values)) == 0
     assert scorer(array(typecode, values), array(typecode, values[:-1])) > 0
-    assert (
-        scorer(array(typecode, values), array(typecode, [1 + 2j, -1j, 0j, 4.5 + 0j]))
-        > 0
-    )
+    assert scorer(array(typecode, values), array(typecode, [1 + 2j, -1j, 0j, 4.5 + 0j])) > 0
     assert scorer(array(typecode), array(typecode)) == 0
 
 

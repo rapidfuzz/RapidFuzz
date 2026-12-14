@@ -6,8 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 _AnyOpList = (
-    list[Editop | tuple[str, int, int] | tuple[str, int, int, int, int]]
-    | list[Opcode | tuple[str, int, int, int, int]]
+    list[Editop | tuple[str, int, int] | tuple[str, int, int, int, int]] | list[Opcode | tuple[str, int, int, int, int]]
 )
 
 class MatchingBlock:

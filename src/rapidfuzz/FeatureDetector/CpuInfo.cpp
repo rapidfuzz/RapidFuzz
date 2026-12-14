@@ -82,7 +82,7 @@ CpuInfo::CpuInfo() : supportedFeatures(0)
     }
 
     // AVX state has to be enabled by the OS as well (also checks the AVX bit)
-    if (detect_OS_AVX() && sse3 && ssse3 && sse4_1 && sse4_2 && popcnt && fma && movbe && f16c &&
-        avx2 && bmi1 && bmi2 && lzcnt)
+    if (detect_OS_AVX() && sse3 && ssse3 && sse4_1 && sse4_2 && popcnt && fma && movbe && f16c && avx2 &&
+        bmi1 && bmi2 && lzcnt)
         supportedFeatures |= CPU_FEATURE_X86_64_V3;
 }
