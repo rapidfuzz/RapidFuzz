@@ -17,7 +17,7 @@ def ratio(
     s2: Sequence[Hashable],
     *,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def ratio(
@@ -25,7 +25,7 @@ def ratio(
     s2: _UnprocessedType2,
     *,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def partial_ratio(
@@ -33,7 +33,7 @@ def partial_ratio(
     s2: Sequence[Hashable],
     *,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def partial_ratio(
@@ -41,7 +41,7 @@ def partial_ratio(
     s2: _UnprocessedType2,
     *,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def partial_ratio_alignment(
@@ -49,7 +49,7 @@ def partial_ratio_alignment(
     s2: Sequence[Hashable],
     *,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> ScoreAlignment | None: ...
 @overload
 def partial_ratio_alignment(
@@ -57,7 +57,7 @@ def partial_ratio_alignment(
     s2: _UnprocessedType2,
     *,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> ScoreAlignment | None: ...
 @overload
 def token_sort_ratio(
@@ -65,7 +65,7 @@ def token_sort_ratio(
     s2: Sequence[Hashable],
     *,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def token_sort_ratio(
@@ -73,7 +73,7 @@ def token_sort_ratio(
     s2: _UnprocessedType2,
     *,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def token_set_ratio(
@@ -81,7 +81,7 @@ def token_set_ratio(
     s2: Sequence[Hashable],
     *,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def token_set_ratio(
@@ -89,7 +89,7 @@ def token_set_ratio(
     s2: _UnprocessedType2,
     *,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def token_ratio(
@@ -97,7 +97,7 @@ def token_ratio(
     s2: Sequence[Hashable],
     *,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def token_ratio(
@@ -105,7 +105,7 @@ def token_ratio(
     s2: _UnprocessedType2,
     *,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def partial_token_sort_ratio(
@@ -113,7 +113,7 @@ def partial_token_sort_ratio(
     s2: Sequence[Hashable],
     *,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def partial_token_sort_ratio(
@@ -121,7 +121,7 @@ def partial_token_sort_ratio(
     s2: _UnprocessedType2,
     *,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def partial_token_set_ratio(
@@ -129,7 +129,7 @@ def partial_token_set_ratio(
     s2: Sequence[Hashable],
     *,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def partial_token_set_ratio(
@@ -137,7 +137,7 @@ def partial_token_set_ratio(
     s2: _UnprocessedType2,
     *,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def partial_token_ratio(
@@ -145,7 +145,7 @@ def partial_token_ratio(
     s2: Sequence[Hashable],
     *,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def partial_token_ratio(
@@ -153,7 +153,7 @@ def partial_token_ratio(
     s2: _UnprocessedType2,
     *,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def WRatio(
@@ -161,7 +161,7 @@ def WRatio(
     s2: Sequence[Hashable],
     *,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def WRatio(
@@ -169,7 +169,7 @@ def WRatio(
     s2: _UnprocessedType2,
     *,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def QRatio(
@@ -177,7 +177,7 @@ def QRatio(
     s2: Sequence[Hashable],
     *,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def QRatio(
@@ -185,5 +185,5 @@ def QRatio(
     s2: _UnprocessedType2,
     *,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...

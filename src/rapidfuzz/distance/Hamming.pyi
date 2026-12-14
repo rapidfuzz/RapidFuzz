@@ -36,7 +36,7 @@ def normalized_distance(
     *,
     pad: bool = True,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def normalized_distance(
@@ -45,7 +45,7 @@ def normalized_distance(
     *,
     pad: bool = True,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def similarity(
@@ -72,7 +72,7 @@ def normalized_similarity(
     *,
     pad: bool = True,
     processor: None = None,
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def normalized_similarity(
@@ -81,13 +81,14 @@ def normalized_similarity(
     *,
     pad: bool = True,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
+    score_cutoff: float | None = None,
 ) -> float: ...
 @overload
 def editops(
     s1: Sequence[Hashable],
     s2: Sequence[Hashable],
     *,
+    pad: bool = True,
     processor: None = None,
 ) -> Editops: ...
 @overload
@@ -95,6 +96,7 @@ def editops(
     s1: _UnprocessedType1,
     s2: _UnprocessedType2,
     *,
+    pad: bool = True,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
 ) -> Editops: ...
 @overload
@@ -102,6 +104,7 @@ def opcodes(
     s1: Sequence[Hashable],
     s2: Sequence[Hashable],
     *,
+    pad: bool = True,
     processor: None = None,
 ) -> Opcodes: ...
 @overload
@@ -109,5 +112,6 @@ def opcodes(
     s1: _UnprocessedType1,
     s2: _UnprocessedType2,
     *,
+    pad: bool = True,
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
 ) -> Opcodes: ...

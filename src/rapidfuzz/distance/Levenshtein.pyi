@@ -44,8 +44,8 @@ def normalized_distance(
     *,
     weights: tuple[int, int, int] | None = (1, 1, 1),
     processor: None = None,
-    score_cutoff: float | None = 0,
-    score_hint: float | None = 0,
+    score_cutoff: float | None = None,
+    score_hint: float | None = None,
 ) -> float: ...
 @overload
 def normalized_distance(
@@ -54,8 +54,8 @@ def normalized_distance(
     *,
     weights: tuple[int, int, int] | None = (1, 1, 1),
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
-    score_hint: float | None = 0,
+    score_cutoff: float | None = None,
+    score_hint: float | None = None,
 ) -> float: ...
 @overload
 def similarity(
@@ -84,8 +84,8 @@ def normalized_similarity(
     *,
     weights: tuple[int, int, int] | None = (1, 1, 1),
     processor: None = None,
-    score_cutoff: float | None = 0,
-    score_hint: float | None = 0,
+    score_cutoff: float | None = None,
+    score_hint: float | None = None,
 ) -> float: ...
 @overload
 def normalized_similarity(
@@ -94,8 +94,8 @@ def normalized_similarity(
     *,
     weights: tuple[int, int, int] | None = (1, 1, 1),
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
-    score_cutoff: float | None = 0,
-    score_hint: float | None = 0,
+    score_cutoff: float | None = None,
+    score_hint: float | None = None,
 ) -> float: ...
 @overload
 def editops(
