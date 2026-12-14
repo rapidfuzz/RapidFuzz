@@ -7,7 +7,6 @@ from sys import float_info
 from rapidfuzz._common_py import (
     conv_sequences,
     cutoff_dist_to_sim,
-    cutoff_norm_sim_to_norm_dist,
     validate_score_cutoff,
 )
 from rapidfuzz._utils import is_none, setupPandas
@@ -146,12 +145,8 @@ def normalized_similarity(
         return 0.0
 
     validate_score_cutoff(score_cutoff, 0.0, 1.0)
-    cutoff_distance = None if score_cutoff is None else cutoff_norm_sim_to_norm_dist(score_cutoff)
-    norm_dist = normalized_distance(
-        s1, s2, prefix_weight=prefix_weight, processor=processor, score_cutoff=cutoff_distance
-    )
-    norm_sim = 1.0 - norm_dist
-    return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0.0
+    # jaro winkler similarity is already normalized
+    return similarity(s1, s2, prefix_weight=prefix_weight, processor=processor, score_cutoff=score_cutoff)
 
 
 def distance(

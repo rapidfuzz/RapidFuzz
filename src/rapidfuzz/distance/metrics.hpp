@@ -888,7 +888,7 @@ static inline double jaro_normalized_similarity_func(const RF_String& str1, cons
                                                      double score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
-        return rf::jaro_normalized_similarity(s1, s2, score_cutoff);
+        return rf::jaro_similarity(s1, s2, score_cutoff);
     });
 }
 static inline bool JaroNormalizedSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
@@ -1026,7 +1026,7 @@ static inline double jaro_winkler_normalized_similarity_func(const RF_String& st
                                                              double prefix_weight, double score_cutoff)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
-        return rf::jaro_winkler_normalized_similarity(s1, s2, prefix_weight, score_cutoff);
+        return rf::jaro_winkler_similarity(s1, s2, prefix_weight, score_cutoff);
     });
 }
 static inline bool JaroWinklerNormalizedSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs* kwargs,
