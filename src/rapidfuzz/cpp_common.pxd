@@ -1,4 +1,4 @@
-from cpython.buffer cimport Py_buffer, PyBUF_SIMPLE, PyBuffer_Release, PyObject_GetBuffer
+from cpython.buffer cimport Py_buffer, PyBUF_FORMAT, PyBuffer_Release, PyObject_CheckBuffer, PyObject_GetBuffer
 from cpython.object cimport PyObject
 from cpython.pycapsule cimport PyCapsule_GetPointer, PyCapsule_IsValid, PyCapsule_New
 from cpython.number cimport PyNumber_Index
@@ -339,66 +339,78 @@ cdef inline void floats_to_keys(floating_t* src, Py_ssize_t n, uint64_t* dst) no
             h = -1
         dst[i] = <uint64_t>h
 
-cdef inline bool is_buffer_array(seq) except *:
-    # Newer typecodes, 'e' (half precision float) and 'Zf' / 'Zd' (complex, Python 3.15+),
-    # are handled like any other sequence, where each element is hashed.
-    return isinstance(seq, array) and seq.typecode in u'bBhHiIlLqQuwfd'
-
-cdef inline bool hash_array(arr, RF_String* s_proc) except False:
-    # this only works if we don't need to handle things like Zf with more than one char
-    cdef Py_UCS4 typecode = <Py_UCS4>arr.typecode
+cdef inline bool hash_array(arr, RF_String* s_proc) except *:
+    # Converts an array.array into hashed keys. Returns False without touching s_proc
+    # when the element type is not handled here (e.g. 'e' (half precision float) and
+    # 'Zf' / 'Zd' (complex, Python 3.15+)), so the caller can fall back to hash_sequence,
+    # where each element is hashed.
     cdef Py_buffer view
     cdef Py_ssize_t n
     cdef uint64_t* dst
-    s_proc.length = <int64_t>len(arr)
+    cdef char fmt
 
-    s_proc.data = malloc(s_proc.length * sizeof(uint64_t))
+    if not PyObject_CheckBuffer(arr):
+        return False
 
-    if s_proc.data == NULL:
-        raise MemoryError
+    # there is no way to ask an exporter up front whether it supports PyBUF_FORMAT.
+    # The protocol signals this by raising BufferError, in which case view is not filled
+    # and nothing has to be released.
+    try:
+        PyObject_GetBuffer(arr, &view, PyBUF_FORMAT)
+    except BufferError:
+        return False
 
     try:
+        if view.format == NULL or view.format[0] == 0 or view.format[1] != 0 or view.itemsize <= 0:
+            return False
+        fmt = view.format[0]
+        if fmt not in b"bBuwhHiIlLqQfd":
+            return False
+
+        n = view.len // view.itemsize
+        s_proc.length = <int64_t>n
+        s_proc.data = malloc(s_proc.length * sizeof(uint64_t))
+        if s_proc.data == NULL:
+            raise MemoryError
         s_proc.kind = RF_StringType.RF_UINT64
-        n = s_proc.length
         dst = <uint64_t*>s_proc.data
-        PyObject_GetBuffer(arr, &view, PyBUF_SIMPLE)
         try:
-            if typecode == u'b':
+            if fmt == b'b':
                 signed_ints_to_keys(<signed char*>view.buf, n, dst)
-            elif typecode == u'B':
+            elif fmt == b'B':
                 unsigned_ints_to_keys(<unsigned char*>view.buf, n, dst)
-            elif typecode == u'u':
+            elif fmt == b'u':
                 unsigned_ints_to_keys(<wchar_t*>view.buf, n, dst)
-            elif typecode == u'w':
+            elif fmt == b'w':
                 unsigned_ints_to_keys(<Py_UCS4*>view.buf, n, dst)
-            elif typecode == u'h':
+            elif fmt == b'h':
                 signed_ints_to_keys(<short*>view.buf, n, dst)
-            elif typecode == u'H':
+            elif fmt == b'H':
                 unsigned_ints_to_keys(<unsigned short*>view.buf, n, dst)
-            elif typecode == u'i':
+            elif fmt == b'i':
                 signed_ints_to_keys(<int*>view.buf, n, dst)
-            elif typecode == u'I':
+            elif fmt == b'I':
                 unsigned_ints_to_keys(<unsigned int*>view.buf, n, dst)
-            elif typecode == u'l':
+            elif fmt == b'l':
                 signed_ints_to_keys(<long*>view.buf, n, dst)
-            elif typecode == u'L':
+            elif fmt == b'L':
                 unsigned_ints_to_keys(<unsigned long*>view.buf, n, dst)
-            elif typecode == u'q':
+            elif fmt == b'q':
                 signed_ints_to_keys(<long long*>view.buf, n, dst)
-            elif typecode == u'Q':
+            elif fmt == b'Q':
                 unsigned_ints_to_keys(<unsigned long long*>view.buf, n, dst)
-            elif typecode == u'f':
+            elif fmt == b'f':
                 floats_to_keys(<float*>view.buf, n, dst)
-            elif typecode == u'd':
+            elif fmt == b'd':
                 floats_to_keys(<double*>view.buf, n, dst)
             else:
-                raise ValueError("unsupported array typecode")
-        finally:
-            PyBuffer_Release(&view)
-    except Exception as e:
-        free(s_proc.data)
-        s_proc.data = NULL
-        raise
+                raise ValueError("unsupported array format")
+        except Exception:
+            free(s_proc.data)
+            s_proc.data = NULL
+            raise
+    finally:
+        PyBuffer_Release(&view)
 
     s_proc.dtor = default_string_deinit
     return True
@@ -447,8 +459,8 @@ cdef inline bool conv_sequence_with_none(seq, RF_String* c_seq) except False:
     elif is_none(seq):
         c_seq.length = 0
         c_seq.data = NULL
-    elif is_buffer_array(seq):
-        hash_array(seq, c_seq)
+    elif isinstance(seq, array) and hash_array(seq, c_seq):
+        pass
     else:
         hash_sequence(seq, c_seq)
 
@@ -458,8 +470,8 @@ cdef inline RF_String conv_sequence(seq) except *:
     cdef RF_String c_seq
     if is_valid_string(seq):
         c_seq = move(convert_string(seq))
-    elif is_buffer_array(seq):
-        hash_array(seq, &c_seq)
+    elif isinstance(seq, array) and hash_array(seq, &c_seq):
+        pass
     else:
         hash_sequence(seq, &c_seq)
 
