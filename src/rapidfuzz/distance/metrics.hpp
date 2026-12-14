@@ -667,10 +667,11 @@ static inline rf::Editops hamming_editops_func(const RF_String& str1, const RF_S
 }
 
 static inline rf::Editops levenshtein_editops_func(const RF_String& str1, const RF_String& str2,
+                                                   size_t insertion, size_t deletion, size_t substitution,
                                                    size_t score_hint)
 {
     return visitor(str1, str2, [&](auto s1, auto s2) {
-        return rf::levenshtein_editops(s1, s2, score_hint);
+        return rf::levenshtein_editops(s1, s2, {insertion, deletion, substitution}, score_hint);
     });
 }
 

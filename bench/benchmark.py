@@ -2,7 +2,7 @@
 Benchmarks of the string metrics in ``rapidfuzz.distance`` compared to other libraries.
 
 The runtime of a single comparison is measured for increasing string lengths and the result is
-written directly to the SVG which is used in the documentation (``docs/Usage/distance/img``).
+written directly to the SVG which is used in the documentation (``docs/reference/distance/img``).
 
 The measurement settings are constants in this file, so all charts are always generated the same
 way. To run all benchmarks with a reproducible environment use ``bench/run.py``.
@@ -47,7 +47,7 @@ MIN_RUNTIME = 0.05
 REPEAT = 7
 CHARACTERS = string.ascii_letters + string.digits + string.whitespace + string.punctuation
 
-DOCS_IMG = Path(__file__).resolve().parent.parent / "docs" / "Usage" / "distance" / "img"
+DOCS_IMG = Path(__file__).resolve().parent.parent / "docs" / "reference" / "distance" / "img"
 
 Scorer = Callable[[str, str], object]
 
@@ -218,7 +218,7 @@ def cli() -> None:
 def list_benchmarks() -> None:
     """list the available benchmarks"""
     for name, bench in BENCHMARKS.items():
-        print(f"{name:22} -> docs/Usage/distance/img/{bench.output}")
+        print(f"{name:22} -> docs/reference/distance/img/{bench.output}")
 
 
 @cli.command()

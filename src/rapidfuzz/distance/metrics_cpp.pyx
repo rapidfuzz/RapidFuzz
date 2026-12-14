@@ -79,7 +79,7 @@ cdef extern from "metrics.hpp":
     double levenshtein_normalized_similarity_func(const RF_String&, const RF_String&, size_t, size_t, size_t, double, double) except + nogil
     size_t levenshtein_similarity_func(          const RF_String&, const RF_String&, size_t, size_t, size_t, size_t, size_t) except + nogil
 
-    RfEditops levenshtein_editops_func(const RF_String&, const RF_String&, size_t) except + nogil
+    RfEditops levenshtein_editops_func(const RF_String&, const RF_String&, size_t, size_t, size_t, size_t) except + nogil
 
     bool LevenshteinDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     bool LevenshteinNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
@@ -325,23 +325,31 @@ def levenshtein_normalized_similarity(s1, s2, *, weights=(1,1,1), processor=None
     return levenshtein_normalized_similarity_func(s1_proc.string, s2_proc.string, insertion, deletion, substitution, c_score_cutoff, c_score_hint)
 
 
-def levenshtein_editops(s1, s2, *, processor=None, score_hint=None):
+def levenshtein_editops(s1, s2, *, weights=(1,1,1), processor=None, score_hint=None):
     cdef RF_StringWrapper s1_proc, s2_proc
     cdef Editops ops = Editops.__new__(Editops)
+    cdef size_t insertion, deletion, substitution
+    insertion = deletion = substitution = 1
+    if weights is not None:
+        insertion, deletion, substitution = weights
     cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0, name="score_hint")
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
-    ops.editops = levenshtein_editops_func(s1_proc.string, s2_proc.string, c_score_hint)
+    ops.editops = levenshtein_editops_func(s1_proc.string, s2_proc.string, insertion, deletion, substitution, c_score_hint)
     return ops
 
 
-def levenshtein_opcodes(s1, s2, *, processor=None, score_hint=None):
+def levenshtein_opcodes(s1, s2, *, weights=(1,1,1), processor=None, score_hint=None):
     cdef RF_StringWrapper s1_proc, s2_proc
     cdef Editops ops = Editops.__new__(Editops)
+    cdef size_t insertion, deletion, substitution
+    insertion = deletion = substitution = 1
+    if weights is not None:
+        insertion, deletion, substitution = weights
     cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0, name="score_hint")
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
-    ops.editops = levenshtein_editops_func(s1_proc.string, s2_proc.string, c_score_hint)
+    ops.editops = levenshtein_editops_func(s1_proc.string, s2_proc.string, insertion, deletion, substitution, c_score_hint)
     return ops.as_opcodes()
 
 cdef void KwargsDeinit(RF_Kwargs* self) noexcept:

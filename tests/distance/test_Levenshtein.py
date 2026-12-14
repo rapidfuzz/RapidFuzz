@@ -118,6 +118,35 @@ def test_Editops():
     assert ops.dest_len == 9
 
 
+def test_Editops_weights():
+    """
+    editops with arbitrary weights have to cost exactly the weighted distance
+    and have to turn s1 into s2
+    """
+    import random
+
+    rng = random.Random(42)
+    for _ in range(500):
+        s1 = "".join(rng.choice("abcd") for _ in range(rng.randint(0, 10)))
+        s2 = "".join(rng.choice("abcd") for _ in range(rng.randint(0, 10)))
+        weights = (rng.randint(0, 5), rng.randint(0, 5), rng.randint(0, 5))
+        ins, dele, rep = weights
+
+        ops = Levenshtein.editops(s1, s2, weights=weights)
+        cost = {"insert": ins, "delete": dele, "replace": rep}
+        assert sum(cost[tag] for tag, _, _ in ops.as_list()) == Levenshtein.distance(s1, s2, weights=weights)
+        assert ops.apply(s1, s2) == s2
+        assert Levenshtein.opcodes(s1, s2, weights=weights).as_editops().as_list() == ops.as_list()
+
+    # a replacement is cheaper than delete + insert, but not free
+    assert Levenshtein.editops("ab", "ac", weights=(2, 2, 1)).as_list() == [("replace", 1, 1)]
+    # replacing is more expensive than delete + insert
+    ops = Levenshtein.editops("ab", "ac", weights=(1, 1, 3))
+    assert sorted(tag for tag, _, _ in ops.as_list()) == ["delete", "insert"]
+    # free insertions
+    assert Levenshtein.editops("", "abc", weights=(0, 1, 1)).apply("", "abc") == "abc"
+
+
 def test_Opcodes():
     """
     basic test for Levenshtein.opcodes

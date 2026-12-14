@@ -477,10 +477,70 @@ def _matrix(s1, s2):
     return (currDist, matrix_VP, matrix_VN)
 
 
+def _generic_editops(s1, s2, weights):
+    """
+    Alignment for arbitrary weights using the full Wagner-Fischer matrix
+    (O(len1 * len2) memory). When several alignments are optimal, matches are
+    preferred over deletions, deletions over insertions and insertions over
+    replacements. Operations with a cost of 0 are recorded like any other
+    operation, so the number of editops is not necessarily the distance.
+    """
+    insert, delete, replace = weights
+    src_len = len(s1)
+    dest_len = len(s2)
+    prefix_len, suffix_len = common_affix(s1, s2)
+    s1 = s1[prefix_len : len(s1) - suffix_len]
+    s2 = s2[prefix_len : len(s2) - suffix_len]
+    len1 = len(s1)
+    len2 = len(s2)
+
+    # D[i][j] = cost of turning s1[:i] into s2[:j]
+    D = [[j * insert for j in range(len2 + 1)]]
+    for i in range(1, len1 + 1):
+        prev = D[-1]
+        ch1 = s1[i - 1]
+        row = [i * delete]
+        for j in range(1, len2 + 1):
+            diag = prev[j - 1] + (0 if ch1 == s2[j - 1] else replace)
+            row.append(min(diag, prev[j] + delete, row[j - 1] + insert))
+        D.append(row)
+
+    editop_list = []
+    i = len1
+    j = len2
+    while i and j:
+        cur = D[i][j]
+        if s1[i - 1] == s2[j - 1] and cur == D[i - 1][j - 1]:
+            i -= 1
+            j -= 1
+        elif cur == D[i - 1][j] + delete:
+            i -= 1
+            editop_list.append(Editop("delete", i + prefix_len, j + prefix_len))
+        elif cur == D[i][j - 1] + insert:
+            j -= 1
+            editop_list.append(Editop("insert", i + prefix_len, j + prefix_len))
+        else:
+            i -= 1
+            j -= 1
+            editop_list.append(Editop("replace", i + prefix_len, j + prefix_len))
+
+    while i:
+        i -= 1
+        editop_list.append(Editop("delete", i + prefix_len, j + prefix_len))
+
+    while j:
+        j -= 1
+        editop_list.append(Editop("insert", i + prefix_len, j + prefix_len))
+
+    editop_list.reverse()
+    return Editops(editop_list, src_len, dest_len)
+
+
 def editops(
     s1,
     s2,
     *,
+    weights=(1, 1, 1),
     processor=None,
     score_hint=None,
 ):
@@ -493,6 +553,15 @@ def editops(
         First string to compare.
     s2 : Sequence[Hashable]
         Second string to compare.
+    weights : tuple[int, int, int] or None, optional
+        The weights for the three operations in the form
+        (insertion, deletion, substitution). Default is (1, 1, 1),
+        which gives all three operations a weight of 1. The number of
+        operations is only the distance for the default weights, otherwise
+        the distance is the sum of the weights of the operations. Weights
+        that are neither uniform nor make substitutions pointless
+        (substitution >= insertion + deletion) use a quadratic time and
+        memory implementation.
     processor : callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
@@ -520,6 +589,14 @@ def editops(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    if weights is not None and tuple(weights) != (1, 1, 1):
+        insert, delete, replace = weights
+        if replace >= insert + delete:
+            # substitutions are never optimal, so only insertions/deletions are used
+            return LCSseq.editops(s1, s2)
+        if not (insert == delete == replace):
+            return _generic_editops(s1, s2, (insert, delete, replace))
+
     prefix_len, suffix_len = common_affix(s1, s2)
     s1 = s1[prefix_len : len(s1) - suffix_len]
     s2 = s2[prefix_len : len(s2) - suffix_len]
@@ -574,6 +651,7 @@ def opcodes(
     s1,
     s2,
     *,
+    weights=(1, 1, 1),
     processor=None,
     score_hint=None,
 ):
@@ -586,6 +664,10 @@ def opcodes(
         First string to compare.
     s2 : Sequence[Hashable]
         Second string to compare.
+    weights : tuple[int, int, int] or None, optional
+        The weights for the three operations in the form
+        (insertion, deletion, substitution). Default is (1, 1, 1),
+        which gives all three operations a weight of 1.
     processor : callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
@@ -613,4 +695,4 @@ def opcodes(
       equal a[4:6] (cd) b[3:5] (cd)
      insert a[6:6] () b[5:6] (f)
     """
-    return editops(s1, s2, processor=processor, score_hint=score_hint).as_opcodes()
+    return editops(s1, s2, weights=weights, processor=processor, score_hint=score_hint).as_opcodes()

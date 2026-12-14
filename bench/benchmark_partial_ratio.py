@@ -6,7 +6,7 @@ for increasing lengths of the longer string.
 
 Usage::
 
-    python bench/benchmark_partial_ratio.py [--output docs/Usage/img/partial_ratio.svg]
+    python bench/benchmark_partial_ratio.py [--output docs/reference/img/partial_ratio.svg]
 """
 
 from __future__ import annotations
@@ -92,7 +92,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--output",
-        default=os.path.join(os.path.dirname(__file__), "..", "docs", "Usage", "img", "partial_ratio.svg"),
+        default=os.path.join(os.path.dirname(__file__), "..", "docs", "reference", "img", "partial_ratio.svg"),
         help="path of the generated SVG",
     )
     args = parser.parse_args()
