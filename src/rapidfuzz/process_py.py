@@ -22,6 +22,19 @@ def _get_scorer_flags_py(scorer, scorer_kwargs):
     return (0, 100)
 
 
+def _check_scorer_kwargs(scorer, scorer_kwargs):
+    """
+    The keyword arguments of the scorers provided by rapidfuzz are validated consistently with the C++
+    implementation. Custom scorers can accept arbitrary keyword arguments.
+    """
+    if getattr(scorer, "_RF_ScorerPy", None) is None:
+        return
+    unexpected = [key for key in scorer_kwargs if key in ("processor", "score_cutoff", "score_hint")]
+    if unexpected:
+        # the processor is applied by the process functions, use their processor argument
+        raise TypeError("Got unexpected keyword arguments: ", ", ".join(map(str, unexpected)))
+
+
 def extract_iter(
     query,
     choices,
@@ -91,6 +104,7 @@ def extract_iter(
     """
     _ = score_hint
     scorer_kwargs = scorer_kwargs or {}
+    _check_scorer_kwargs(scorer, scorer_kwargs)
     worst_score, optimal_score = _get_scorer_flags_py(scorer, scorer_kwargs)
     lowest_score_worst = optimal_score > worst_score
 
@@ -263,6 +277,7 @@ def extractOne(
     operator.index(workers)
     _ = score_hint
     scorer_kwargs = scorer_kwargs or {}
+    _check_scorer_kwargs(scorer, scorer_kwargs)
     worst_score, optimal_score = _get_scorer_flags_py(scorer, scorer_kwargs)
     lowest_score_worst = optimal_score > worst_score
 
@@ -393,6 +408,7 @@ def extract(
     """
     operator.index(workers)
     scorer_kwargs = scorer_kwargs or {}
+    _check_scorer_kwargs(scorer, scorer_kwargs)
     worst_score, optimal_score = _get_scorer_flags_py(scorer, scorer_kwargs)
     lowest_score_worst = optimal_score > worst_score
 
@@ -668,6 +684,7 @@ def cdist(
     operator.index(workers)
     _ = score_hint
     scorer_kwargs = scorer_kwargs or {}
+    _check_scorer_kwargs(scorer, scorer_kwargs)
     if processor is False:
         processor = None
 
@@ -759,6 +776,7 @@ def cpdist(
     operator.index(workers)
     _ = score_hint
     scorer_kwargs = scorer_kwargs or {}
+    _check_scorer_kwargs(scorer, scorer_kwargs)
     if processor is False:
         processor = None
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
@@ -929,6 +947,7 @@ class Matcher:
         self._scorer = scorer
         self._processor = processor
         self._scorer_kwargs = dict(scorer_kwargs) if scorer_kwargs else {}
+        _check_scorer_kwargs(scorer, self._scorer_kwargs)
         self._proc_choices = _preprocess_list(self._choices, processor)
 
     def __len__(self):

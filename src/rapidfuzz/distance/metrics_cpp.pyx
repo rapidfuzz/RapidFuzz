@@ -787,14 +787,16 @@ def hamming_opcodes(s1, s2, *, pad=True, processor=None):
 
 cdef bool HammingKwargsInit(RF_Kwargs* self, dict kwargs) except False:
     cdef bool* pad
+    cdef bool _pad
 
     CheckKwargs(kwargs, ("pad",))
+    _pad = <bool>kwargs.get("pad", True)
 
     pad = <bool*>malloc(sizeof(bool))
     if not pad:
         raise MemoryError
 
-    pad[0] = <bool>kwargs.get("pad", True)
+    pad[0] = _pad
     self.context = pad
     self.dtor = KwargsDeinit
     return True

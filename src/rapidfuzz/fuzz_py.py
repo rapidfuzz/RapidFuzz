@@ -301,7 +301,7 @@ def _partial_ratio_alignment_impl(s1, s2, score_cutoff):
                         res.dest_start = first
                         res.dest_end = first + len1
                         if best_dist == 0:
-                            res.score = 100
+                            res.score = 100.0
                             return res
                 if scores[last] is None:
                     scores[last] = maximum - 2 * window_lcs[last]
@@ -310,7 +310,7 @@ def _partial_ratio_alignment_impl(s1, s2, score_cutoff):
                         res.dest_start = last
                         res.dest_end = last + len1
                         if best_dist == 0:
-                            res.score = 100
+                            res.score = 100.0
                             return res
 
                 cell_diff = last - first

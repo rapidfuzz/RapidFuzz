@@ -264,6 +264,13 @@ def test_issue138():
 
 
 @pytest.mark.parametrize("impl", fuzz_modules)
+@pytest.mark.parametrize(("left", "right"), [("abc", "xabcx"), ("abc", "abc"), ("xabcx", "abc"), ("abc", "xyz")])
+def test_partial_ratio_alignment_score_is_float(impl, left, right):
+    """the score is always a float, also for exact matches"""
+    assert isinstance(impl.partial_ratio_alignment(left, right).score, float)
+
+
+@pytest.mark.parametrize("impl", fuzz_modules)
 def test_partial_ratio_at_exact_score_cutoff(impl):
     left, right = "aaaaba", "aab aaa bab"
     alignment = impl.partial_ratio_alignment(left, right)

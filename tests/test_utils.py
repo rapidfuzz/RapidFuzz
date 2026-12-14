@@ -51,6 +51,24 @@ def test_fullProcess_underscore():
         assert utils_py.default_process(string) == proc_string
 
 
+@pytest.mark.parametrize("default_process", [utils_cpp.default_process, utils_py.default_process])
+def test_default_process_bytes(default_process):
+    """bytes are decoded as latin-1"""
+    assert default_process(b"ABC") == "abc"
+    assert default_process(b"Hello, World!") == "hello  world"
+    assert default_process(b"\xc9t\xe9") == "\xe9t\xe9"
+    assert default_process(b"") == ""
+    # utf-8 encoded input is not decoded as utf-8: 0xC3 is "Ã" and 0xA9 is "©" in latin-1
+    assert default_process("é".encode()) == "\xe3"
+
+
+@pytest.mark.parametrize("default_process", [utils_cpp.default_process, utils_py.default_process])
+@pytest.mark.parametrize("value", [bytearray(b"abc"), memoryview(b"abc"), 1, None, ["a"]])
+def test_default_process_invalid_type(default_process, value):
+    with pytest.raises(TypeError):
+        default_process(value)
+
+
 def test_fullProcess_unicode14():
     assert utils_cpp.default_process("\U00010570") == "\U00010597"
     assert utils_py.default_process("\U00010570") == "\U00010597"

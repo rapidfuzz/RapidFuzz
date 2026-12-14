@@ -9,6 +9,7 @@ from rapidfuzz import fuzz, process_cpp, process_py
 from rapidfuzz.distance import (
     OSA,
     DamerauLevenshtein,
+    Hamming,
     Indel,
     Jaro,
     JaroWinkler,
@@ -1559,6 +1560,44 @@ def test_shared_pool_concurrent_calls():
         t.join()
     assert not errors
     assert all(results)
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+@pytest.mark.parametrize("scorer", [fuzz.ratio, Levenshtein.distance, JaroWinkler.similarity, Hamming.distance])
+@pytest.mark.parametrize("key", ["processor", "score_cutoff", "score_hint"])
+def test_scorer_kwargs_reject_reserved_keys(impl, scorer, key):
+    """keys that are handled by the process functions themselves can not be passed as scorer_kwargs"""
+    kwargs = {key: None}
+    with pytest.raises(TypeError, match="unexpected keyword arguments"):
+        impl.extractOne("abc", ["abd"], scorer=scorer, scorer_kwargs=kwargs)
+    with pytest.raises(TypeError, match="unexpected keyword arguments"):
+        impl.extract("abc", ["abd"], scorer=scorer, scorer_kwargs=kwargs)
+    with pytest.raises(TypeError, match="unexpected keyword arguments"):
+        list(impl.extract_iter("abc", ["abd"], scorer=scorer, scorer_kwargs=kwargs))
+    with pytest.raises(TypeError, match="unexpected keyword arguments"):
+        impl.Matcher(["abd"], scorer, scorer_kwargs=kwargs)
+
+
+def test_custom_scorer_accepts_any_kwargs():
+    def scorer(s1, s2, *, processor=None, score_cutoff=None, **kwargs):
+        return 100 if processor is None else 50
+
+    kwargs = {"processor": str.lower}
+    assert process_py.extractOne("abc", ["abd"], scorer=scorer, scorer_kwargs=kwargs)[1] == 50
+
+
+@pytest.mark.parametrize("workers", [1, 2, 4])
+def test_scorer_exception_in_workers(workers):
+    """exceptions raised by the scorer keep their type and message, no matter which thread hits them"""
+    pytest.importorskip("numpy")
+    choices = ["abc"] * 5000 + ["ab"] + ["abc"] * 5000
+    kwargs = {"scorer": Hamming.distance, "scorer_kwargs": {"pad": False}, "workers": workers}
+    # which thread processes the invalid element is not deterministic
+    for _ in range(20):
+        with pytest.raises(ValueError, match="Sequences are not the same length"):
+            process_cpp.extract("abc", choices, limit=None, **kwargs)
+        with pytest.raises(ValueError, match="Sequences are not the same length"):
+            process_cpp.cdist(["abc"], choices, **kwargs)
 
 
 def test_more_workers_than_cores():
