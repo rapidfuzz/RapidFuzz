@@ -271,7 +271,7 @@ def levenshtein_distance(s1, s2, *, weights=(1,1,1), processor=None, score_cutof
         insertion, deletion, substitution = weights
 
     cdef size_t c_score_cutoff = get_score_cutoff_size_t(score_cutoff, SIZE_MAX, 0)
-    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0)
+    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0, name="score_hint")
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return levenshtein_distance_func(s1_proc.string, s2_proc.string, insertion, deletion, substitution, c_score_cutoff, c_score_hint)
 
@@ -284,7 +284,7 @@ def levenshtein_similarity(s1, s2, *, weights=(1,1,1), processor=None, score_cut
         insertion, deletion, substitution = weights
 
     cdef size_t c_score_cutoff = get_score_cutoff_size_t(score_cutoff, 0, SIZE_MAX)
-    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, 0, SIZE_MAX)
+    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, 0, SIZE_MAX, name="score_hint")
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return levenshtein_similarity_func(s1_proc.string, s2_proc.string, insertion, deletion, substitution, c_score_cutoff, c_score_hint)
 
@@ -301,7 +301,7 @@ def levenshtein_normalized_distance(s1, s2, *, weights=(1,1,1), processor=None, 
         insertion, deletion, substitution = weights
 
     cdef double c_score_cutoff = get_score_cutoff_f64(score_cutoff, 1.0, 0.0)
-    cdef double c_score_hint = get_score_cutoff_f64(score_hint, 1.0, 0.0)
+    cdef double c_score_hint = get_score_cutoff_f64(score_hint, 1.0, 0.0, name="score_hint")
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return levenshtein_normalized_distance_func(s1_proc.string, s2_proc.string, insertion, deletion, substitution, c_score_cutoff, c_score_hint)
 
@@ -318,7 +318,7 @@ def levenshtein_normalized_similarity(s1, s2, *, weights=(1,1,1), processor=None
         insertion, deletion, substitution = weights
 
     cdef double c_score_cutoff = get_score_cutoff_f64(score_cutoff, 0.0, 1.0)
-    cdef double c_score_hint = get_score_cutoff_f64(score_hint, 0.0, 1.0)
+    cdef double c_score_hint = get_score_cutoff_f64(score_hint, 0.0, 1.0, name="score_hint")
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return levenshtein_normalized_similarity_func(s1_proc.string, s2_proc.string, insertion, deletion, substitution, c_score_cutoff, c_score_hint)
 
@@ -326,7 +326,7 @@ def levenshtein_normalized_similarity(s1, s2, *, weights=(1,1,1), processor=None
 def levenshtein_editops(s1, s2, *, processor=None, score_hint=None):
     cdef RF_StringWrapper s1_proc, s2_proc
     cdef Editops ops = Editops.__new__(Editops)
-    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0)
+    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0, name="score_hint")
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     ops.editops = levenshtein_editops_func(s1_proc.string, s2_proc.string, c_score_hint)
@@ -336,7 +336,7 @@ def levenshtein_editops(s1, s2, *, processor=None, score_hint=None):
 def levenshtein_opcodes(s1, s2, *, processor=None, score_hint=None):
     cdef RF_StringWrapper s1_proc, s2_proc
     cdef Editops ops = Editops.__new__(Editops)
-    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0)
+    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0, name="score_hint")
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     ops.editops = levenshtein_editops_func(s1_proc.string, s2_proc.string, c_score_hint)
@@ -869,7 +869,7 @@ def osa_normalized_similarity(s1, s2, *, processor=None, score_cutoff=None):
 def osa_editops(s1, s2, *, processor=None, score_hint=None):
     cdef RF_StringWrapper s1_proc, s2_proc
     cdef Editops ops = Editops.__new__(Editops)
-    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0)
+    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0, name="score_hint")
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     ops.editops = osa_editops_func(s1_proc.string, s2_proc.string, c_score_hint)
@@ -879,7 +879,7 @@ def osa_editops(s1, s2, *, processor=None, score_hint=None):
 def osa_opcodes(s1, s2, *, processor=None, score_hint=None):
     cdef RF_StringWrapper s1_proc, s2_proc
     cdef Editops ops = Editops.__new__(Editops)
-    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0)
+    cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0, name="score_hint")
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     ops.editops = osa_editops_func(s1_proc.string, s2_proc.string, c_score_hint)

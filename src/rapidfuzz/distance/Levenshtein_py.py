@@ -88,7 +88,7 @@ def _uniform_generic(s1, s2, weights, score_cutoff=None):
 
 
 def _uniform_distance(s1, s2):
-    if not s1:
+    if len(s1) == 0:
         return len(s2)
 
     mask = (1 << len(s1)) - 1

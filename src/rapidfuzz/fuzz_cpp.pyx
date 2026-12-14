@@ -20,6 +20,7 @@ from array import array
 import sys
 
 from cpp_common cimport (
+    SetFuncAttrs,
     CreateScorerContext,
     SetMultiStringFlags,
     NoKwargsInit,
@@ -91,7 +92,7 @@ def ratio(s1, s2, *, processor=None, score_cutoff=None):
 
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return ratio_func(s1_proc.string, s2_proc.string, c_score_cutoff)
@@ -103,7 +104,7 @@ def partial_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return partial_ratio_func(s1_proc.string, s2_proc.string, c_score_cutoff)
@@ -132,7 +133,7 @@ def token_sort_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return token_sort_ratio_func(s1_proc.string, s2_proc.string, c_score_cutoff)
@@ -144,7 +145,7 @@ def token_set_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return token_set_ratio_func(s1_proc.string, s2_proc.string, c_score_cutoff)
@@ -156,7 +157,7 @@ def token_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return token_ratio_func(s1_proc.string, s2_proc.string, c_score_cutoff)
@@ -168,7 +169,7 @@ def partial_token_sort_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return partial_token_sort_ratio_func(s1_proc.string, s2_proc.string, c_score_cutoff)
@@ -180,7 +181,7 @@ def partial_token_set_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return partial_token_set_ratio_func(s1_proc.string, s2_proc.string, c_score_cutoff)
@@ -192,7 +193,7 @@ def partial_token_ratio(s1, s2, *, processor=None, score_cutoff=None):
 
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return partial_token_ratio_func(s1_proc.string, s2_proc.string, c_score_cutoff)
@@ -204,7 +205,7 @@ def WRatio(s1, s2, *, processor=None, score_cutoff=None):
 
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return WRatio_func(s1_proc.string, s2_proc.string, c_score_cutoff)
@@ -215,7 +216,7 @@ def QRatio(s1, s2, *, processor=None, score_cutoff=None):
 
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
     return QRatio_func(s1_proc.string, s2_proc.string, c_score_cutoff)
@@ -265,3 +266,5 @@ SetScorerAttrs(WRatio, fuzz_py.WRatio, &WRatioContext)
 
 cdef RF_Scorer QRatioContext = CreateScorerContext(NoKwargsInit, GetScorerFlagsFuzzRatio, QRatioInit, UncachedQRatioFuncInit())
 SetScorerAttrs(QRatio, fuzz_py.QRatio, &QRatioContext)
+
+SetFuncAttrs(partial_ratio_alignment, fuzz_py.partial_ratio_alignment)

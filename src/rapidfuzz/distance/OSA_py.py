@@ -15,7 +15,7 @@ from rapidfuzz.distance._initialize_py import Editop, Editops
 
 
 def _osa_distance_hyrroe2003(s1, s2):
-    if not s1:
+    if len(s1) == 0:
         return len(s2)
 
     VP = (1 << len(s1)) - 1

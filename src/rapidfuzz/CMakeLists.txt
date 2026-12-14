@@ -106,7 +106,7 @@ target_include_directories(process_cpp_impl PRIVATE ${RF_BASE_DIR}/rapidfuzz)
 target_link_libraries(process_cpp_impl PRIVATE rapidfuzz::rapidfuzz)
 
 # check if we need to link with libatomic (not needed on Windows)
-if(NOT Windows)
+if(NOT WIN32)
   # TODO: migrate to CheckSourceCompiles in CMake >= 3.19
   include(CheckCXXSourceCompiles)
 

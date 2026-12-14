@@ -49,9 +49,6 @@ def similarity(
         s1 = processor(s1)
         s2 = processor(s2)
 
-    if len(s1) == 0:
-        return 0
-
     s1, s2 = conv_sequences(s1, s2)
     return _similarity(s1, s2, score_cutoff=score_cutoff)
 

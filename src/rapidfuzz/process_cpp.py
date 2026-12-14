@@ -71,7 +71,7 @@ def cdist(
     score_multiplier=1,
     dtype=None,
     workers=1,
-    **kwargs,
+    scorer_kwargs=None,
 ):
     import numpy as np
 
@@ -86,7 +86,7 @@ def cdist(
             score_multiplier=score_multiplier,
             dtype=dtype,
             workers=workers,
-            **kwargs,
+            scorer_kwargs=scorer_kwargs,
         )
 
     dtype = _dtype_to_type_num(dtype)
@@ -101,7 +101,7 @@ def cdist(
             score_multiplier=score_multiplier,
             dtype=dtype,
             workers=workers,
-            **kwargs,
+            scorer_kwargs=scorer_kwargs,
         )
     )
 
@@ -120,7 +120,7 @@ def cpdist(
     score_multiplier=1,
     dtype=None,
     workers=1,
-    **kwargs,
+    scorer_kwargs=None,
 ):
     import numpy as np
 
@@ -135,7 +135,7 @@ def cpdist(
             score_multiplier=score_multiplier,
             dtype=dtype,
             workers=workers,
-            **kwargs,
+            scorer_kwargs=scorer_kwargs,
         )
 
     dtype = _dtype_to_type_num(dtype)
@@ -149,7 +149,7 @@ def cpdist(
         score_multiplier=score_multiplier,
         dtype=dtype,
         workers=workers,
-        **kwargs,
+        scorer_kwargs=scorer_kwargs,
     )
     return np.asarray(distance_matrix)
 

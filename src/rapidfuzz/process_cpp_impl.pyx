@@ -217,21 +217,6 @@ cdef RF_Scorer* get_capi_scorer(scorer) except? NULL:
     return scorer_context
 
 
-cdef RF_Scorer* get_extract_scorer(scorer) except? NULL:
-    """
-    the C-API of scorer for the extract functions, or NULL when they call the Python implementation
-    in process_py
-    """
-    cdef RF_Scorer* scorer_context = NULL
-    scorer_capsule = getattr(scorer, "_RF_Scorer", scorer)
-    if PyCapsule_IsValid(scorer_capsule, NULL):
-        scorer_context = <RF_Scorer*>PyCapsule_GetPointer(scorer_capsule, NULL)
-
-    if scorer_context == NULL or scorer_context.version != SCORER_STRUCT_VERSION:
-        return NULL
-    return scorer_context
-
-
 ctypedef fused ExtractScore:
     double
     int64_t
@@ -309,19 +294,19 @@ cdef list extract_matches(query, choices, RF_Scorer* scorer, processor, limit, s
     if flags.flags & RF_SCORER_FLAG_RESULT_F64:
         return extract_topk[double](
             get_score_cutoff_f64(score_cutoff, flags.worst_score.f64, flags.optimal_score.f64),
-            get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64),
+            get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64, name="score_hint"),
             flags.optimal_score.f64, flags.worst_score.f64,
             query, choices, scorer, &flags, processor, limit, &kwargs_context.kwargs, c_workers)
     elif flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
         return extract_topk[size_t](
             get_score_cutoff_size_t(score_cutoff, flags.worst_score.sizet, flags.optimal_score.sizet),
-            get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet),
+            get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet, name="score_hint"),
             flags.optimal_score.sizet, flags.worst_score.sizet,
             query, choices, scorer, &flags, processor, limit, &kwargs_context.kwargs, c_workers)
     elif flags.flags & RF_SCORER_FLAG_RESULT_I64:
         return extract_topk[int64_t](
             get_score_cutoff_i64(score_cutoff, flags.worst_score.i64, flags.optimal_score.i64),
-            get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64),
+            get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64, name="score_hint"),
             flags.optimal_score.i64, flags.worst_score.i64,
             query, choices, scorer, &flags, processor, limit, &kwargs_context.kwargs, c_workers)
 
@@ -329,7 +314,7 @@ cdef list extract_matches(query, choices, RF_Scorer* scorer, processor, limit, s
 
 
 def extractOne(query, choices, *, scorer=WRatio, processor=None, score_cutoff=None, score_hint=None, workers=1, scorer_kwargs=None):
-    cdef RF_Scorer* scorer_context = get_extract_scorer(scorer)
+    cdef RF_Scorer* scorer_context = get_capi_scorer(scorer)
 
     if scorer_context == NULL:
         return process_py.extractOne(query, choices, scorer=scorer, processor=processor,
@@ -352,7 +337,7 @@ def extractOne(query, choices, *, scorer=WRatio, processor=None, score_cutoff=No
 SetFuncAttrs(extractOne, process_py.extractOne)
 
 def extract(query, choices, *, scorer=WRatio, processor=None, limit=5, score_cutoff=None, score_hint=None, workers=1, scorer_kwargs=None):
-    cdef RF_Scorer* scorer_context = get_extract_scorer(scorer)
+    cdef RF_Scorer* scorer_context = get_capi_scorer(scorer)
 
     if scorer_context == NULL:
         return process_py.extract(query, choices, scorer=scorer, processor=processor, limit=limit,
@@ -379,7 +364,7 @@ def extract(query, choices, *, scorer=WRatio, processor=None, limit=5, score_cut
 SetFuncAttrs(extract, process_py.extract)
 
 def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=None, score_hint=None, scorer_kwargs=None):
-    cdef RF_Scorer* scorer_context = get_extract_scorer(scorer)
+    cdef RF_Scorer* scorer_context = get_capi_scorer(scorer)
     cdef RF_ScorerFlags scorer_flags
     cdef RF_Preprocessor* processor_context = NULL
     cdef RF_KwargsWrapper kwargs_context
@@ -391,7 +376,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         """
         cdef RF_String proc_str
         cdef double c_score_cutoff = get_score_cutoff_f64(score_cutoff, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64)
-        cdef double c_score_hint = get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64)
+        cdef double c_score_hint = get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64, name="score_hint")
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
@@ -434,7 +419,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         """
         cdef RF_String proc_str
         cdef int64_t c_score_cutoff = get_score_cutoff_i64(score_cutoff, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64)
-        cdef int64_t c_score_hint = get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64)
+        cdef int64_t c_score_hint = get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64, name="score_hint")
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
@@ -477,7 +462,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         """
         cdef RF_String proc_str
         cdef size_t c_score_cutoff = get_score_cutoff_size_t(score_cutoff, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet)
-        cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet)
+        cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet, name="score_hint")
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
@@ -520,7 +505,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         """
         cdef RF_String proc_str
         cdef double c_score_cutoff = get_score_cutoff_f64(score_cutoff, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64)
-        cdef double c_score_hint = get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64)
+        cdef double c_score_hint = get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64, name="score_hint")
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
@@ -563,7 +548,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         """
         cdef RF_String proc_str
         cdef int64_t c_score_cutoff = get_score_cutoff_i64(score_cutoff, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64)
-        cdef int64_t c_score_hint = get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64)
+        cdef int64_t c_score_hint = get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64, name="score_hint")
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
@@ -606,7 +591,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         """
         cdef RF_String proc_str
         cdef size_t c_score_cutoff = get_score_cutoff_size_t(score_cutoff, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet)
-        cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet)
+        cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet, name="score_hint")
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
@@ -794,7 +779,7 @@ cdef Matrix cpdist_cpp(
             dtype_to_type_num_f64(dtype),
             c_workers,
             get_score_cutoff_f64(score_cutoff, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
-            get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
+            get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64, name="score_hint"),
             <double>score_multiplier,
             scorer_flags.worst_score.f64
         )
@@ -804,7 +789,7 @@ cdef Matrix cpdist_cpp(
             dtype_to_type_num_size_t(dtype),
             c_workers,
             get_score_cutoff_size_t(score_cutoff, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
-            get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
+            get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet, name="score_hint"),
             <size_t>score_multiplier,
             scorer_flags.worst_score.sizet
         )
@@ -814,7 +799,7 @@ cdef Matrix cpdist_cpp(
             dtype_to_type_num_i64(dtype),
             c_workers,
             get_score_cutoff_i64(score_cutoff, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
-            get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
+            get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64, name="score_hint"),
             <int64_t>score_multiplier,
             scorer_flags.worst_score.i64
         )
@@ -848,7 +833,7 @@ cdef Matrix cdist_cpp(
             dtype_to_type_num_f64(dtype),
             c_workers,
             get_score_cutoff_f64(score_cutoff, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
-            get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
+            get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64, name="score_hint"),
             <double>score_multiplier,
             scorer_flags.worst_score.f64
         )
@@ -858,7 +843,7 @@ cdef Matrix cdist_cpp(
             dtype_to_type_num_size_t(dtype),
             c_workers,
             get_score_cutoff_size_t(score_cutoff, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
-            get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
+            get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet, name="score_hint"),
             <size_t>score_multiplier,
             scorer_flags.worst_score.sizet
         )
@@ -868,7 +853,7 @@ cdef Matrix cdist_cpp(
             dtype_to_type_num_i64(dtype),
             c_workers,
             get_score_cutoff_i64(score_cutoff, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
-            get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
+            get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64, name="score_hint"),
             <int64_t>score_multiplier,
             scorer_flags.worst_score.i64
         )
@@ -1038,21 +1023,21 @@ cdef class Matcher:
                 flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], self._proc_choices,
                 k, exclude_self, c_workers,
                 get_score_cutoff_f64(score_cutoff, flags.worst_score.f64, flags.optimal_score.f64),
-                get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64),
+                get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64, name="score_hint"),
                 flags.optimal_score.f64, flags.worst_score.f64, scores.matrix, indices.matrix)
         elif flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
             topk_impl[size_t](
                 flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], self._proc_choices,
                 k, exclude_self, c_workers,
                 get_score_cutoff_size_t(score_cutoff, flags.worst_score.sizet, flags.optimal_score.sizet),
-                get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet),
+                get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet, name="score_hint"),
                 flags.optimal_score.sizet, flags.worst_score.sizet, scores.matrix, indices.matrix)
         elif flags.flags & RF_SCORER_FLAG_RESULT_I64:
             topk_impl[int64_t](
                 flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], self._proc_choices,
                 k, exclude_self, c_workers,
                 get_score_cutoff_i64(score_cutoff, flags.worst_score.i64, flags.optimal_score.i64),
-                get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64),
+                get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64, name="score_hint"),
                 flags.optimal_score.i64, flags.worst_score.i64, scores.matrix, indices.matrix)
         else:
             raise ValueError("scorer does not properly use the C-API")
@@ -1086,21 +1071,21 @@ cdef class Matcher:
                 flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], choices_ptr,
                 exclude_self, c_workers,
                 get_score_cutoff_f64(score_cutoff, flags.worst_score.f64, flags.optimal_score.f64),
-                get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64),
+                get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64, name="score_hint"),
                 flags.optimal_score.f64, flags.worst_score.f64, indptr.matrix, indices.matrix, scores.matrix)
         elif flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
             within_impl[size_t](
                 flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], choices_ptr,
                 exclude_self, c_workers,
                 get_score_cutoff_size_t(score_cutoff, flags.worst_score.sizet, flags.optimal_score.sizet),
-                get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet),
+                get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet, name="score_hint"),
                 flags.optimal_score.sizet, flags.worst_score.sizet, indptr.matrix, indices.matrix, scores.matrix)
         elif flags.flags & RF_SCORER_FLAG_RESULT_I64:
             within_impl[int64_t](
                 flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], choices_ptr,
                 exclude_self, c_workers,
                 get_score_cutoff_i64(score_cutoff, flags.worst_score.i64, flags.optimal_score.i64),
-                get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64),
+                get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64, name="score_hint"),
                 flags.optimal_score.i64, flags.worst_score.i64, indptr.matrix, indices.matrix, scores.matrix)
         else:
             raise ValueError("scorer does not properly use the C-API")
@@ -1129,21 +1114,21 @@ cdef class Matcher:
                 flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], self._proc_choices,
                 exclude_self, c_workers,
                 get_score_cutoff_f64(score_cutoff, flags.worst_score.f64, flags.optimal_score.f64),
-                get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64),
+                get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64, name="score_hint"),
                 flags.optimal_score.f64, flags.worst_score.f64, indptr.matrix, indices.matrix, scores.matrix)
         elif flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
             best_impl[size_t](
                 flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], self._proc_choices,
                 exclude_self, c_workers,
                 get_score_cutoff_size_t(score_cutoff, flags.worst_score.sizet, flags.optimal_score.sizet),
-                get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet),
+                get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet, name="score_hint"),
                 flags.optimal_score.sizet, flags.worst_score.sizet, indptr.matrix, indices.matrix, scores.matrix)
         elif flags.flags & RF_SCORER_FLAG_RESULT_I64:
             best_impl[int64_t](
                 flags, &self._kwargs_context.kwargs, self._scorer_context, queries_ptr[0], self._proc_choices,
                 exclude_self, c_workers,
                 get_score_cutoff_i64(score_cutoff, flags.worst_score.i64, flags.optimal_score.i64),
-                get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64),
+                get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64, name="score_hint"),
                 flags.optimal_score.i64, flags.worst_score.i64, indptr.matrix, indices.matrix, scores.matrix)
         else:
             raise ValueError("scorer does not properly use the C-API")

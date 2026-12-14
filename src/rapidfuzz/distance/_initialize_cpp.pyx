@@ -474,11 +474,10 @@ cdef class Editops:
     """
 
     def __init__(self, editops=None, src_len=0, dest_len=0):
-        if editops is not None:
-            self.editops = list_to_editops(editops, src_len, dest_len)
+        self.editops = list_to_editops(() if editops is None else editops, src_len, dest_len)
 
     @classmethod
-    def from_opcodes(cls, Opcodes opcodes):
+    def from_opcodes(cls, Opcodes opcodes not None):
         """
         Create Editops from Opcodes
 
@@ -585,7 +584,7 @@ cdef class Editops:
 
         return editops_apply(self.editops, convert_string(source_string), convert_string(destination_string))
 
-    def remove_subsequence(self, Editops subsequence):
+    def remove_subsequence(self, Editops subsequence not None):
         """
         remove a subsequence
 
@@ -644,7 +643,14 @@ cdef class Editops:
         elif isinstance(key, slice):
             start, stop, step = key.indices(<Py_ssize_t>self.editops.size())
             if step < 0:
-                raise ValueError("step sizes below 0 lead to an invalid order of editops")
+                # deleting does not depend on the iteration order, so select the same elements
+                # using a positive step
+                count = len(range(start, stop, step))
+                if count == 0:
+                    return
+                stop = start + 1
+                start = start + (count - 1) * step
+                step = -step
 
             self.editops.remove_slice(start, stop, step)
         else:
@@ -772,11 +778,10 @@ cdef class Opcodes:
     """
 
     def __init__(self, opcodes=None, src_len=0, dest_len=0):
-        if opcodes is not None:
-            self.opcodes = list_to_opcodes(opcodes, src_len, dest_len)
+        self.opcodes = list_to_opcodes(() if opcodes is None else opcodes, src_len, dest_len)
 
     @classmethod
-    def from_editops(cls, Editops editops):
+    def from_editops(cls, Editops editops not None):
         """
         Create Opcodes from Editops
 
