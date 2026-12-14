@@ -2,6 +2,14 @@ Changelog
 ---------
 [4.0.0] -
 ^^^^^^^^^^^^^^^^^^^^^
+Breaking Changes
+~~~~~~~~~~~~~~~~
+* ``score_cutoff`` and ``score_hint`` of scorers returning integers (e.g. ``Levenshtein.distance``) have to be
+  integers now. Values like floats were truncated before and raise a ``TypeError`` now, while integer types like
+  ``numpy.int64`` are still accepted
+* ``workers`` of the process module, ``limit`` of ``extract`` and ``k`` of ``Matcher.topk`` have to be integers
+  now. Floats were truncated before and raise a ``TypeError`` now
+
 Added
 ~~~~~
 * add ``utils.default_process_with_marks``, an opt-in processor that preserves Unicode

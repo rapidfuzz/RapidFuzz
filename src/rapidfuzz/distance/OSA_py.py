@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from rapidfuzz._common_py import common_affix, conv_sequences, validate_score_cutoff
+from rapidfuzz._common_py import common_affix, conv_sequences, validate_int_score_cutoff, validate_score_cutoff
 from rapidfuzz._utils import is_none, setupPandas
 from rapidfuzz.distance._initialize_py import Editop, Editops
 
@@ -92,7 +92,7 @@ def distance(
     >>> OSA.distance("CA", "ABC")
     3
     """
-    validate_score_cutoff(score_cutoff, 0, math.inf)
+    score_cutoff = validate_int_score_cutoff(score_cutoff, 0, math.inf)
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -138,7 +138,7 @@ def similarity(
     similarity : int
         similarity between s1 and s2
     """
-    validate_score_cutoff(score_cutoff, 0, math.inf)
+    score_cutoff = validate_int_score_cutoff(score_cutoff, 0, math.inf)
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -342,7 +342,7 @@ def editops(
     ('transpose', 0, 0, 1, 1)
     ('insert', 6, 6)
     """
-    _ = score_hint
+    validate_int_score_cutoff(score_hint, 0, math.inf)
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)

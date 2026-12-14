@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import heapq
+import operator
 from functools import partial
 from itertools import islice
 from operator import itemgetter
@@ -259,7 +260,8 @@ def extractOne(
     None
 
     """
-    _ = workers, score_hint
+    operator.index(workers)
+    _ = score_hint
     scorer_kwargs = scorer_kwargs or {}
     worst_score, optimal_score = _get_scorer_flags_py(scorer, scorer_kwargs)
     lowest_score_worst = optimal_score > worst_score
@@ -389,13 +391,15 @@ def extract(
         has the `highest similarity`/`smallest distance`.
 
     """
-    _ = workers
+    operator.index(workers)
     scorer_kwargs = scorer_kwargs or {}
     worst_score, optimal_score = _get_scorer_flags_py(scorer, scorer_kwargs)
     lowest_score_worst = optimal_score > worst_score
 
-    if limit is not None and limit < 0:
-        raise ValueError("limit must be None or a non-negative integer")
+    if limit is not None:
+        limit = operator.index(limit)
+        if limit < 0:
+            raise ValueError("limit must be None or a non-negative integer")
 
     if limit == 1:
         res = extractOne(
@@ -661,7 +665,8 @@ def cdist(
         Returns a matrix of dtype with the distance/similarity between each pair
         of the two collections of inputs.
     """
-    _ = workers, score_hint
+    operator.index(workers)
+    _ = score_hint
     scorer_kwargs = scorer_kwargs or {}
     if processor is False:
         processor = None
@@ -750,7 +755,8 @@ def cpdist(
         error_message = "Length of queries and choices must be the same!"
         raise ValueError(error_message)
 
-    _ = workers, score_hint
+    operator.index(workers)
+    _ = score_hint
     scorer_kwargs = scorer_kwargs or {}
     if processor is False:
         processor = None
@@ -982,7 +988,8 @@ class Matcher:
             Returns a matrix of dtype with shape ``(len(queries), len(choices))``, which contains
             the distance/similarity between each query and each choice.
         """
-        _ = workers, score_hint
+        operator.index(workers)
+        _ = score_hint
         setupPandas()
 
         if queries is None:
@@ -1047,9 +1054,11 @@ class Matcher:
         """
         import numpy as np
 
-        _ = workers, score_hint
+        operator.index(workers)
+        _ = score_hint
         setupPandas()
 
+        k = operator.index(k)
         if k < 0:
             msg = "k must be a non-negative integer"
             raise ValueError(msg)
@@ -1138,7 +1147,8 @@ class Matcher:
         """
         import numpy as np
 
-        _ = workers, score_hint
+        operator.index(workers)
+        _ = score_hint
         setupPandas()
 
         if queries is None:
@@ -1216,7 +1226,8 @@ class Matcher:
         """
         import numpy as np
 
-        _ = workers, score_hint
+        operator.index(workers)
+        _ = score_hint
         setupPandas()
 
         if queries is None:

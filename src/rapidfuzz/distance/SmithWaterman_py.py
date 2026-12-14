@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import operator
 
-from rapidfuzz._common_py import conv_sequences, validate_score_cutoff
+from rapidfuzz._common_py import conv_sequences, validate_int_score_cutoff, validate_score_cutoff
 from rapidfuzz._utils import is_none, setupPandas
 from rapidfuzz.distance._initialize_py import ScoreAlignment
 
@@ -72,7 +72,7 @@ def distance(
     ValueError
         If unsupported weights are provided a ValueError is thrown
     """
-    validate_score_cutoff(score_cutoff, 0, math.inf)
+    score_cutoff = validate_int_score_cutoff(score_cutoff, 0, math.inf)
     _check_weights(weights)  # validate before processing
     if processor is not None:
         s1 = processor(s1)
@@ -155,7 +155,7 @@ def similarity(
     >>> SmithWaterman.similarity("new york mets", "the nev york mets vs atlanta", weights=(2, -1, -1))
     23
     """
-    validate_score_cutoff(score_cutoff, 0, math.inf)
+    score_cutoff = validate_int_score_cutoff(score_cutoff, 0, math.inf)
     _check_weights(weights)  # validate before processing
     if processor is not None:
         s1 = processor(s1)
@@ -375,7 +375,7 @@ def alignment(
     >>> s2[res.dest_start:res.dest_end]
     'nev york mets'
     """
-    validate_score_cutoff(score_cutoff, 0, math.inf)
+    score_cutoff = validate_int_score_cutoff(score_cutoff, 0, math.inf)
     match, mismatch, gap = _check_weights(weights)
     if processor is not None:
         s1 = processor(s1)

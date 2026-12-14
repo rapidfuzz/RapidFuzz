@@ -22,6 +22,7 @@ from cpp_common cimport (
 from cpython cimport Py_buffer
 from cpython.buffer cimport PyBUF_F_CONTIGUOUS, PyBUF_ND, PyBUF_SIMPLE
 from cpython.object cimport PyObject
+from cpython.number cimport PyNumber_Index
 from libcpp.cmath cimport floor, isnan
 from libc.stdint cimport int32_t, int64_t, uint8_t, uint64_t
 from libcpp cimport bool
@@ -272,7 +273,7 @@ cdef list extract_topk(
         values = choices if isinstance(choices, (list, tuple)) else list(choices)
 
     choices_len = <int64_t>len(values)
-    k = choices_len if limit is None else min(<int64_t>limit, choices_len)
+    k = choices_len if limit is None else min(<int64_t>PyNumber_Index(limit), choices_len)
     if k == 0:
         return []
 
@@ -300,7 +301,7 @@ cdef list extract_matches(query, choices, RF_Scorer* scorer, processor, limit, s
                           scorer_kwargs, workers):
     """extract_topk for scorers using the RapidFuzz C-API"""
     cdef RF_ScorerFlags flags
-    cdef int c_workers = workers
+    cdef int c_workers = PyNumber_Index(workers)
     kwargs_context = RF_KwargsWrapper()
     scorer.kwargs_init(&kwargs_context.kwargs, scorer_kwargs.copy() if scorer_kwargs else {})
     scorer.get_scorer_flags(&kwargs_context.kwargs, &flags)
@@ -335,6 +336,7 @@ def extractOne(query, choices, *, scorer=WRatio, processor=None, score_cutoff=No
             score_cutoff=score_cutoff, score_hint=score_hint, scorer_kwargs=scorer_kwargs, workers=workers)
 
     setupPandas()
+    workers = PyNumber_Index(workers)
 
     if is_none(query):
         return None
@@ -356,10 +358,13 @@ def extract(query, choices, *, scorer=WRatio, processor=None, limit=5, score_cut
         return process_py.extract(query, choices, scorer=scorer, processor=processor, limit=limit,
             score_cutoff=score_cutoff, score_hint=score_hint, scorer_kwargs=scorer_kwargs, workers=workers)
 
-    if limit is not None and limit < 0:
-        raise ValueError("limit must be None or a non-negative integer")
+    if limit is not None:
+        limit = PyNumber_Index(limit)
+        if limit < 0:
+            raise ValueError("limit must be None or a non-negative integer")
 
     setupPandas()
+    workers = PyNumber_Index(workers)
 
     if is_none(query):
         return []
@@ -876,6 +881,7 @@ def cdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None, 
         raise TypeError("scorer does not support the RapidFuzz C-API")
 
     setupPandas()
+    workers = PyNumber_Index(workers)
 
     scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
 
@@ -914,6 +920,7 @@ def cpdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None,
         raise TypeError("scorer does not support the RapidFuzz C-API")
 
     setupPandas()
+    workers = PyNumber_Index(workers)
 
     scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
 
@@ -981,7 +988,7 @@ cdef class Matcher:
     def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1):
         cdef vector[RF_StringWrapper] proc_queries
         cdef const vector[RF_StringWrapper]* proc_choices = &self._proc_choices
-        cdef int c_workers = workers
+        cdef int c_workers = PyNumber_Index(workers)
 
         setupPandas()
 
@@ -1000,16 +1007,17 @@ cdef class Matcher:
             score_cutoff, score_hint, score_multiplier,
             dtype, c_workers, &self._kwargs_context.kwargs)
 
-    def topk(self, queries=None, int64_t k=1, *, score_cutoff=None, score_hint=None, bint exclude_self=False, workers=1):
+    def topk(self, queries=None, k=1, *, score_cutoff=None, score_hint=None, bint exclude_self=False, workers=1):
         cdef vector[RF_StringWrapper] proc_queries
         cdef const vector[RF_StringWrapper]* queries_ptr = &self._proc_choices
         cdef const RF_ScorerFlags* flags = &self._scorer_flags
-        cdef int c_workers = workers
+        cdef int c_workers = PyNumber_Index(workers)
         cdef Matrix indices = Matrix()
         cdef Matrix scores = Matrix()
 
         setupPandas()
 
+        k = PyNumber_Index(k)
         if k < 0:
             raise ValueError("k must be a non-negative integer")
 
@@ -1050,7 +1058,7 @@ cdef class Matcher:
         cdef const vector[RF_StringWrapper]* queries_ptr = &self._proc_choices
         cdef const vector[RF_StringWrapper]* choices_ptr = &self._proc_choices
         cdef const RF_ScorerFlags* flags = &self._scorer_flags
-        cdef int c_workers = workers
+        cdef int c_workers = PyNumber_Index(workers)
         cdef Matrix indptr = Matrix()
         cdef Matrix indices = Matrix()
         cdef Matrix scores = Matrix()
@@ -1097,7 +1105,7 @@ cdef class Matcher:
         cdef vector[RF_StringWrapper] proc_queries
         cdef const vector[RF_StringWrapper]* queries_ptr = &self._proc_choices
         cdef const RF_ScorerFlags* flags = &self._scorer_flags
-        cdef int c_workers = workers
+        cdef int c_workers = PyNumber_Index(workers)
         cdef Matrix indptr = Matrix()
         cdef Matrix indices = Matrix()
         cdef Matrix scores = Matrix()

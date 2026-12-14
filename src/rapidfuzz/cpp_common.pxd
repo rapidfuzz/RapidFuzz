@@ -1,6 +1,7 @@
 from cpython.buffer cimport Py_buffer, PyBUF_SIMPLE, PyBuffer_Release, PyObject_GetBuffer
 from cpython.object cimport PyObject
 from cpython.pycapsule cimport PyCapsule_GetPointer, PyCapsule_IsValid, PyCapsule_New
+from cpython.number cimport PyNumber_Index
 from libc.stddef cimport wchar_t
 from libc.stdint cimport int64_t, uint64_t, SIZE_MAX, UINT64_MAX
 from libc.stdlib cimport free, malloc
@@ -484,6 +485,7 @@ cdef inline int64_t get_score_cutoff_i64(score_cutoff, int64_t worst_score, int6
     cdef int64_t c_score_cutoff = worst_score
 
     if score_cutoff is not None:
+        c_score_cutoff = PyNumber_Index(score_cutoff)
         if optimal_score > worst_score:
             # e.g. 0.0 - 100.0
             if c_score_cutoff < worst_score or c_score_cutoff > optimal_score:
@@ -499,7 +501,7 @@ cdef inline size_t get_score_cutoff_size_t(score_cutoff, size_t worst_score, siz
     cdef uint64_t c_score_cutoff = worst_score
 
     if score_cutoff is not None:
-        c_score_cutoff = score_cutoff
+        c_score_cutoff = PyNumber_Index(score_cutoff)
         if c_score_cutoff > SIZE_MAX:
             c_score_cutoff = SIZE_MAX
 

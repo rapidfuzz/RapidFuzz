@@ -1932,3 +1932,50 @@ def test_matcher_best_edge_cases(impl):
 
     with pytest.raises(ValueError, match="exclude_self"):
         matcher.best(["a"], exclude_self=True)
+
+
+def _integer_argument_calls():
+    choices = ["abcd", "abxy", "abcf"]
+    return {
+        "extractOne workers": lambda m, v: m.extractOne("abcd", choices, workers=v),
+        "extract workers": lambda m, v: m.extract("abcd", choices, workers=v),
+        "extract limit": lambda m, v: m.extract("abcd", choices, limit=v),
+        "cdist workers": lambda m, v: m.cdist(choices, choices, workers=v),
+        "cpdist workers": lambda m, v: m.cpdist(choices, choices, workers=v),
+        "Matcher.all workers": lambda m, v: m.Matcher(choices, scorer=fuzz.ratio).all(workers=v),
+        "Matcher.topk workers": lambda m, v: m.Matcher(choices, scorer=fuzz.ratio).topk(workers=v),
+        "Matcher.topk k": lambda m, v: m.Matcher(choices, scorer=fuzz.ratio).topk(k=v),
+        "Matcher.within workers": lambda m, v: m.Matcher(choices, scorer=fuzz.ratio).within(score_cutoff=50, workers=v),
+        "Matcher.best workers": lambda m, v: m.Matcher(choices, scorer=fuzz.ratio).best(workers=v),
+    }
+
+
+@pytest.mark.parametrize("call", list(_integer_argument_calls()))
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize("value", [1.1, 2.0])
+def test_non_integer_arguments(call, module, value):
+    pytest.importorskip("numpy")
+    with pytest.raises(TypeError):
+        _integer_argument_calls()[call](module, value)
+
+
+@pytest.mark.parametrize("call", list(_integer_argument_calls()))
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+def test_integer_like_arguments(call, module):
+    np = pytest.importorskip("numpy")
+    func = _integer_argument_calls()[call]
+    assert _to_comparable(func(module, np.int64(2))) == _to_comparable(func(module, 2))
+
+
+def _to_comparable(value):
+    if hasattr(value, "toarray"):
+        return value.toarray().tolist()
+    if hasattr(value, "tolist"):
+        return value.tolist()
+    if hasattr(value, "_asdict"):
+        return {key: _to_comparable(item) for key, item in value._asdict().items()}
+    if hasattr(value, "__slots__"):
+        return {key: _to_comparable(getattr(value, key)) for key in value.__slots__}
+    if isinstance(value, (list, tuple)):
+        return [_to_comparable(item) for item in value]
+    return value

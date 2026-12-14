@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from rapidfuzz._common_py import common_affix, conv_sequences, validate_score_cutoff
+from rapidfuzz._common_py import common_affix, conv_sequences, validate_int_score_cutoff, validate_score_cutoff
 from rapidfuzz._utils import is_none, setupPandas
 from rapidfuzz.distance import LCSseq_py as LCSseq
 from rapidfuzz.distance._initialize_py import Editop, Editops
@@ -182,8 +182,8 @@ def distance(
     >>> Levenshtein.distance("lewenstein", "levenshtein", weights=(1,1,2))
     3
     """
-    validate_score_cutoff(score_cutoff, 0, math.inf)
-    _ = score_hint
+    score_cutoff = validate_int_score_cutoff(score_cutoff, 0, math.inf)
+    validate_int_score_cutoff(score_hint, 0, math.inf)
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -254,8 +254,8 @@ def similarity(
     ValueError
         If unsupported weights are provided a ValueError is thrown
     """
-    validate_score_cutoff(score_cutoff, 0, math.inf)
-    _ = score_hint
+    score_cutoff = validate_int_score_cutoff(score_cutoff, 0, math.inf)
+    validate_int_score_cutoff(score_hint, 0, math.inf)
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
@@ -509,7 +509,7 @@ def editops(
     replace s1[3] s2[2]
      insert s1[6] s2[5]
     """
-    _ = score_hint
+    validate_int_score_cutoff(score_hint, 0, math.inf)
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
