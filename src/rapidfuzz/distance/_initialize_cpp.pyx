@@ -548,15 +548,11 @@ cdef class Editops:
         Examples
         --------
         >>> from rapidfuzz.distance import Levenshtein
-        >>> Levenshtein.editops('spam', 'park')
-        [Editop(tag=delete, src_pos=0, dest_pos=0),
-         Editop(tag=replace, src_pos=3, dest_pos=2),
-         Editop(tag=insert, src_pos=4, dest_pos=3)]
+        >>> Levenshtein.editops('spam', 'park').as_list()
+        [('delete', 0, 0), ('insert', 3, 2), ('replace', 3, 3)]
 
-        >>> Levenshtein.editops('spam', 'park').inverse()
-        [Editop(tag=insert, src_pos=0, dest_pos=0),
-         Editop(tag=replace, src_pos=2, dest_pos=3),
-         Editop(tag=delete, src_pos=3, dest_pos=4)]
+        >>> Levenshtein.editops('spam', 'park').inverse().as_list()
+        [('insert', 0, 0), ('delete', 2, 3), ('replace', 3, 3)]
         """
         cdef Editops x = Editops.__new__(Editops)
         x.editops = self.editops.inverse()
@@ -853,17 +849,11 @@ cdef class Opcodes:
         Examples
         --------
         >>> from rapidfuzz.distance import Levenshtein
-        >>> Levenshtein.opcodes('spam', 'park')
-        [Opcode(tag=delete, src_start=0, src_end=1, dest_start=0, dest_end=0),
-         Opcode(tag=equal, src_start=1, src_end=3, dest_start=0, dest_end=2),
-         Opcode(tag=replace, src_start=3, src_end=4, dest_start=2, dest_end=3),
-         Opcode(tag=insert, src_start=4, src_end=4, dest_start=3, dest_end=4)]
+        >>> Levenshtein.opcodes('spam', 'park').as_list()
+        [('delete', 0, 1, 0, 0), ('equal', 1, 3, 0, 2), ('insert', 3, 3, 2, 3), ('replace', 3, 4, 3, 4)]
 
-        >>> Levenshtein.opcodes('spam', 'park').inverse()
-        [Opcode(tag=insert, src_start=0, src_end=0, dest_start=0, dest_end=1),
-         Opcode(tag=equal, src_start=0, src_end=2, dest_start=1, dest_end=3),
-         Opcode(tag=replace, src_start=2, src_end=3, dest_start=3, dest_end=4),
-         Opcode(tag=delete, src_start=3, src_end=4, dest_start=4, dest_end=4)]
+        >>> Levenshtein.opcodes('spam', 'park').inverse().as_list()
+        [('insert', 0, 0, 0, 1), ('equal', 0, 2, 1, 3), ('delete', 2, 3, 3, 3), ('replace', 3, 4, 3, 4)]
         """
         cdef Opcodes x = Opcodes.__new__(Opcodes)
         x.opcodes = self.opcodes.inverse()

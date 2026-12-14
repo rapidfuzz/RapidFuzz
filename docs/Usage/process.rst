@@ -1,6 +1,10 @@
 rapidfuzz.process
 =================
 
+.. note::
+   :func:`~rapidfuzz.process.cdist`, :func:`~rapidfuzz.process.cpdist` and
+   :class:`~rapidfuzz.process.Matcher` require ``numpy`` to be installed.
+
 cdist
 ----------
 .. autofunction:: rapidfuzz.process.cdist

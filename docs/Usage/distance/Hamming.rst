@@ -20,6 +20,14 @@ normalized_similarity
 ~~~~~~~~~~~~~~~~~~~~~
 .. autofunction:: rapidfuzz.distance.Hamming.normalized_similarity
 
+editops
+~~~~~~~
+.. autofunction:: rapidfuzz.distance.Hamming.editops
+
+opcodes
+~~~~~~~
+.. autofunction:: rapidfuzz.distance.Hamming.opcodes
+
 Implementation Notes
 ^^^^^^^^^^^^^^^^^^^^
 The Hamming distance is calculated by comparing the two sequences character by character
