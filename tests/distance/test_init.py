@@ -737,3 +737,16 @@ def test_transpose_remove_subsequence(module):
     result = ops.remove_subsequence(ops[1:2])
     assert result.as_list() == [("insert", 0, 0), ("delete", 2, 2), ("delete", 4, 4)]
     assert ops.remove_subsequence(ops).as_list() == []
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+def test_remove_subsequence_src_len(module):
+    """the result starts from the string after applying the subsequence"""
+    ops = module.Editops(Levenshtein.editops("cat", "coat").as_list(), 3, 4)
+    mid = ops.apply("cat", "coat")
+    rest = ops.remove_subsequence(ops)
+    assert (rest.src_len, rest.dest_len) == (len(mid), 4)
+
+    ops = module.Editops([("delete", 1, 1), ("insert", 3, 2)], 4, 4)
+    rest = ops.remove_subsequence(ops[0:1])
+    assert (rest.src_len, rest.dest_len) == (3, 4)

@@ -517,7 +517,6 @@ class Editops:
             a copy of the editops without the subsequence
         """
         result = Editops.__new__(Editops)
-        result._src_len = self._src_len
         result._dest_len = self._dest_len
 
         if len(subsequence) > len(self):
@@ -582,6 +581,8 @@ class Editops:
             add_kept(self._editops[op_pos], sub_index)
             op_pos += 1
 
+        # the remaining operations start from the string after applying the subsequence
+        result._src_len = self._src_len + offset
         return result
 
     def apply(self, source_string, destination_string):
