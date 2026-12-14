@@ -571,6 +571,13 @@ cdef inline void SetFuncAttrs(cpp_func, py_func) except *:
     cpp_func.__name__ = py_func.__name__
     cpp_func.__qualname__ = py_func.__qualname__
     cpp_func.__doc__ = py_func.__doc__
+    # Report the public module (e.g. rapidfuzz.distance.Levenshtein instead of the private
+    # rapidfuzz.distance.metrics_cpp_x86_64_v3), so the function can be pickled by reference:
+    # the public module re-exports the function under its qualified name
+    module = py_func.__module__
+    if module.endswith("_py"):
+        module = module[:-3]
+    cpp_func.__module__ = module
 
 cdef inline void SetScorerAttrs(cpp_func, py_func, RF_Scorer* context) except *:
     SetFuncAttrs(cpp_func, py_func)

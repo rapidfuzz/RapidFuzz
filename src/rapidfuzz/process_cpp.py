@@ -157,14 +157,27 @@ def cpdist(
 cpdist.__doc__ = _cpdist.__doc__
 
 
+def _rebuild_matcher(choices, scorer, processor, scorer_kwargs):
+    return Matcher(choices, scorer, processor=processor, scorer_kwargs=scorer_kwargs)
+
+
 class Matcher:
-    __slots__ = ("_impl", "_uses_capi")
+    __slots__ = ("_impl", "_processor", "_scorer", "_scorer_kwargs", "_uses_capi")
 
     def __init__(self, choices, scorer, *, processor=None, scorer_kwargs=None):
+        self._scorer = scorer
+        self._processor = processor
+        self._scorer_kwargs = dict(scorer_kwargs) if scorer_kwargs else None
         # scorers without the RapidFuzz C-API are called through Python anyway
         self._uses_capi = _supports_capi(scorer)
         impl = _Matcher if self._uses_capi else process_py.Matcher
         self._impl = impl(choices, scorer, processor=processor, scorer_kwargs=scorer_kwargs)
+
+    def __reduce__(self):
+        # the preprocessed choices are not picklable, so the Matcher is recreated from its arguments
+        keys = self.keys
+        choices = self.choices if keys is None else dict(zip(keys, self.choices, strict=True))
+        return (_rebuild_matcher, (choices, self._scorer, self._processor, self._scorer_kwargs))
 
     def __len__(self):
         return len(self._impl)

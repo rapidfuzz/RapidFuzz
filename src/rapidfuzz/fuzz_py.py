@@ -13,7 +13,7 @@ from rapidfuzz._common_py import (
     cutoff_unscale,
 )
 from rapidfuzz._utils import ScorerFlag, add_scorer_attrs, is_none, setupPandas
-from rapidfuzz.distance import ScoreAlignment
+from rapidfuzz.distance._initialize_py import ScoreAlignment
 from rapidfuzz.distance.Indel_py import (
     _distance as indel_distance,
     _normalized_distance as indel_normalized_distance,
