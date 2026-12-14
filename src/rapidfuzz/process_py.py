@@ -542,19 +542,16 @@ def cdist(
         a floating point range to an integer to reduce the memory usage. Default is 1,
         which deactivates this behaviour.
     dtype : data-type, optional
-        The desired data-type for the result array. Depending on the scorer type the following
-        dtypes are supported:
-
-        - similarity:
-          - np.float32, np.float64
-          - np.uint8 -> stores fixed point representation of the result scaled to a range 0-100
-        - distance:
-          - np.int8, np.int16, np.int32, np.int64
-
-        If not given, then the type will be np.float32 for similarities and np.int32 for distances.
+        The desired data-type for the result array: np.float32, np.float64 or any fixed size
+        integer type (np.int8 to np.int64, np.uint8 to np.uint64). Floating point scores are
+        rounded when stored as integers, so e.g. ``fuzz.ratio`` with ``score_multiplier=2.55``
+        and ``np.uint8`` stores the similarity in the range 0-255.
+        If not given, then the type will be np.float32 for scorers returning floating point
+        scores (e.g. ``fuzz.ratio``) and np.uint32 for scorers returning integers
+        (e.g. ``Levenshtein.distance``).
     workers : int, optional
         The calculation is subdivided into workers sections and evaluated in parallel.
-        Supply -1 to use all available CPU cores.
+        Supply -1 to use all available CPU cores. Larger values are capped to the number of CPU cores.
         This only has an effect for scorers using the RapidFuzz C-API, since they can run
         without the Python GIL. Other scorers ignore it and run on a single thread.
     scorer_kwargs : dict[str, Any], optional
@@ -625,19 +622,16 @@ def cpdist(
         a floating point range to an integer to reduce the memory usage. Default is 1,
         which deactivates this behaviour.
     dtype : data-type, optional
-        The desired data-type for the result array. Depending on the scorer type the following
-        dtypes are supported:
-
-        - similarity:
-          - np.float32, np.float64
-          - np.uint8 -> stores fixed point representation of the result scaled to a range 0-100
-        - distance:
-          - np.int8, np.int16, np.int32, np.int64
-
-        If not given, then the type will be np.float32 for similarities and np.int32 for distances.
+        The desired data-type for the result array: np.float32, np.float64 or any fixed size
+        integer type (np.int8 to np.int64, np.uint8 to np.uint64). Floating point scores are
+        rounded when stored as integers, so e.g. ``fuzz.ratio`` with ``score_multiplier=2.55``
+        and ``np.uint8`` stores the similarity in the range 0-255.
+        If not given, then the type will be np.float32 for scorers returning floating point
+        scores (e.g. ``fuzz.ratio``) and np.uint32 for scorers returning integers
+        (e.g. ``Levenshtein.distance``).
     workers : int, optional
         The calculation is subdivided into workers sections and evaluated in parallel.
-        Supply -1 to use all available CPU cores.
+        Supply -1 to use all available CPU cores. Larger values are capped to the number of CPU cores.
         This only has an effect for scorers using the RapidFuzz C-API, since they can run
         without the Python GIL. Other scorers ignore it and run on a single thread.
     scorer_kwargs : dict[str, Any], optional
@@ -802,7 +796,7 @@ class Matcher:
             (e.g. ``Levenshtein.distance``).
         workers : int, optional
             The calculation is subdivided into workers sections and evaluated in parallel.
-            Supply -1 to use all available CPU cores.
+            Supply -1 to use all available CPU cores. Larger values are capped to the number of CPU cores.
             This only has an effect for scorers using the RapidFuzz C-API, since they can run
             without the Python GIL. Other scorers ignore it and run on a single thread.
 
@@ -865,7 +859,7 @@ class Matcher:
             Default is False.
         workers : int, optional
             The calculation is subdivided into workers sections and evaluated in parallel.
-            Supply -1 to use all available CPU cores.
+            Supply -1 to use all available CPU cores. Larger values are capped to the number of CPU cores.
             This only has an effect for scorers using the RapidFuzz C-API, since they can run
             without the Python GIL. Other scorers ignore it and run on a single thread.
 

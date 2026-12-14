@@ -4,7 +4,6 @@ from . import fuzz_py
 from .distance._initialize_cpp import ScoreAlignment
 
 from rapidfuzz cimport (
-    RF_SCORER_FLAG_MULTI_STRING_INIT,
     RF_SCORER_FLAG_RESULT_F64,
     RF_SCORER_FLAG_SYMMETRIC,
     RF_SCORER_NONE_IS_WORST_SCORE,
@@ -22,6 +21,7 @@ import sys
 
 from cpp_common cimport (
     CreateScorerContext,
+    SetMultiStringFlags,
     NoKwargsInit,
     RF_StringWrapper,
     RfScoreAlignment,
@@ -230,7 +230,7 @@ cdef bool GetScorerFlagsFuzz(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags
 cdef bool GetScorerFlagsFuzzRatio(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if RatioMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 100
     scorer_flags.worst_score.f64 = 0

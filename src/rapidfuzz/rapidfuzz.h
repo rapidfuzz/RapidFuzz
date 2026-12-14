@@ -126,7 +126,9 @@ typedef struct _RF_ScorerFunc {
      * @param[in] str string to calculate distance with `strings` passed into `ctor`
      * @param[in] score_cutoff argument for a score threshold
      * @param[in] score_hint argument for an expected score to improve the performance
-     * @param[out] result array of size `str_count` for results of the calculation
+     * @param[out] result array for the results of the calculation. It has to hold `str_count` elements, rounded up
+     *                    to a multiple of RF_ScorerFlags::multi_string_batch_size when the scorer was created with
+     *                    multiple strings, since multi string scorers may write results for whole simd vectors
      *
      * @return true on success and false with a Python exception set on failure
      */
@@ -226,6 +228,19 @@ typedef struct _RF_ScorerFlags {
         int64_t i64;
         size_t sizet;
     } worst_score;
+
+    /**
+     * @brief longest string accepted by RF_ScorerFuncInit with str_count != 1.
+     * Only used with RF_SCORER_FLAG_MULTI_STRING_INIT
+     */
+    int64_t multi_string_max_len;
+
+    /**
+     * @brief number of strings passed to RF_ScorerFuncInit, which fills the simd vectors for strings of
+     * any length up to multi_string_max_len. Results are written for multiples of it.
+     * Only used with RF_SCORER_FLAG_MULTI_STRING_INIT
+     */
+    int64_t multi_string_batch_size;
 } RF_ScorerFlags;
 
 /**
@@ -242,7 +257,7 @@ typedef bool (*RF_GetScorerFlags)(const RF_Kwargs* kwargs, RF_ScorerFlags* score
  * @brief struct describing a Scorer callback function.
  */
 typedef struct {
-#define SCORER_STRUCT_VERSION ((uint32_t)3)
+#define SCORER_STRUCT_VERSION ((uint32_t)4)
     uint32_t version;                   /**< version number of the structure. Set to SCORER_STRUCT_VERSION */
     RF_KwargsInit kwargs_init;          /**< keyword argument constructor */
     RF_GetScorerFlags get_scorer_flags; /**< function to retrieve additional information about the scorer */

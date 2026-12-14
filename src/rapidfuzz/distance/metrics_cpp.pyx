@@ -7,7 +7,6 @@ import sys
 
 from rapidfuzz cimport (
     RF_SCORER_FLAG_MULTI_STRING_CALL,
-    RF_SCORER_FLAG_MULTI_STRING_INIT,
     RF_SCORER_FLAG_RESULT_F64,
     RF_SCORER_FLAG_RESULT_SIZE_T,
     RF_SCORER_FLAG_SYMMETRIC,
@@ -42,6 +41,7 @@ from array import array
 
 from cpp_common cimport (
     CreateScorerContext,
+    SetMultiStringFlags,
     NoKwargsInit,
     RF_StringWrapper,
     RfScoreAlignment,
@@ -366,7 +366,7 @@ cdef bool GetScorerFlagsLevenshteinDistance(const RF_Kwargs* self, RF_ScorerFlag
     if weights.insert_cost == weights.delete_cost:
         scorer_flags.flags |= RF_SCORER_FLAG_SYMMETRIC
     if LevenshteinMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.sizet = 0
     scorer_flags.worst_score.sizet = SIZE_MAX
@@ -378,7 +378,7 @@ cdef bool GetScorerFlagsLevenshteinSimilarity(const RF_Kwargs* self, RF_ScorerFl
     if weights.insert_cost == weights.delete_cost:
         scorer_flags.flags |= RF_SCORER_FLAG_SYMMETRIC
     if LevenshteinMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.sizet = SIZE_MAX
     scorer_flags.worst_score.sizet = 0
@@ -390,7 +390,7 @@ cdef bool GetScorerFlagsLevenshteinNormalizedDistance(const RF_Kwargs* self, RF_
     if weights.insert_cost == weights.delete_cost:
         scorer_flags.flags |= RF_SCORER_FLAG_SYMMETRIC
     if LevenshteinMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 0
     scorer_flags.worst_score.f64 = 1.0
@@ -402,7 +402,7 @@ cdef bool GetScorerFlagsLevenshteinNormalizedSimilarity(const RF_Kwargs* self, R
     if weights.insert_cost == weights.delete_cost:
         scorer_flags.flags |= RF_SCORER_FLAG_SYMMETRIC
     if LevenshteinMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 1.0
     scorer_flags.worst_score.f64 = 0
@@ -572,7 +572,7 @@ def lcs_seq_opcodes(s1, s2, *, processor=None):
 cdef bool GetScorerFlagsLCSseqDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
     if LCSseqMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.sizet = 0
     scorer_flags.worst_score.sizet = SIZE_MAX
@@ -581,7 +581,7 @@ cdef bool GetScorerFlagsLCSseqDistance(const RF_Kwargs* self, RF_ScorerFlags* sc
 cdef bool GetScorerFlagsLCSseqNormalizedDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if LCSseqMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 0.0
     scorer_flags.worst_score.f64 = 1
@@ -590,7 +590,7 @@ cdef bool GetScorerFlagsLCSseqNormalizedDistance(const RF_Kwargs* self, RF_Score
 cdef bool GetScorerFlagsLCSseqSimilarity(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
     if LCSseqMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.sizet = SIZE_MAX
     scorer_flags.worst_score.sizet = 0
@@ -599,7 +599,7 @@ cdef bool GetScorerFlagsLCSseqSimilarity(const RF_Kwargs* self, RF_ScorerFlags* 
 cdef bool GetScorerFlagsLCSseqNormalizedSimilarity(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if LCSseqMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 1.0
     scorer_flags.worst_score.f64 = 0
@@ -677,7 +677,7 @@ def indel_opcodes(s1, s2, *, processor=None):
 cdef bool GetScorerFlagsIndelDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
     if IndelMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.sizet = 0
     scorer_flags.worst_score.sizet = SIZE_MAX
@@ -687,7 +687,7 @@ cdef bool GetScorerFlagsIndelDistance(const RF_Kwargs* self, RF_ScorerFlags* sco
 cdef bool GetScorerFlagsIndelNormalizedDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if IndelMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 0.0
     scorer_flags.worst_score.f64 = 1
@@ -696,7 +696,7 @@ cdef bool GetScorerFlagsIndelNormalizedDistance(const RF_Kwargs* self, RF_Scorer
 cdef bool GetScorerFlagsIndelSimilarity(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
     if IndelMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.sizet = SIZE_MAX
     scorer_flags.worst_score.sizet = 0
@@ -706,7 +706,7 @@ cdef bool GetScorerFlagsIndelSimilarity(const RF_Kwargs* self, RF_ScorerFlags* s
 cdef bool GetScorerFlagsIndelNormalizedSimilarity(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if IndelMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 1.0
     scorer_flags.worst_score.f64 = 0
@@ -889,7 +889,7 @@ def osa_opcodes(s1, s2, *, processor=None, score_hint=None):
 cdef bool GetScorerFlagsOSADistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
     if OSAMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.sizet = 0
     scorer_flags.worst_score.sizet = SIZE_MAX
@@ -898,7 +898,7 @@ cdef bool GetScorerFlagsOSADistance(const RF_Kwargs* self, RF_ScorerFlags* score
 cdef bool GetScorerFlagsOSANormalizedDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if OSAMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 0.0
     scorer_flags.worst_score.f64 = 1.0
@@ -907,7 +907,7 @@ cdef bool GetScorerFlagsOSANormalizedDistance(const RF_Kwargs* self, RF_ScorerFl
 cdef bool GetScorerFlagsOSASimilarity(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
     if OSAMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.sizet = SIZE_MAX
     scorer_flags.worst_score.sizet = 0
@@ -916,7 +916,7 @@ cdef bool GetScorerFlagsOSASimilarity(const RF_Kwargs* self, RF_ScorerFlags* sco
 cdef bool GetScorerFlagsOSANormalizedSimilarity(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if OSAMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 1.0
     scorer_flags.worst_score.f64 = 0
@@ -984,7 +984,7 @@ def jaro_normalized_similarity(s1, s2, *, processor=None, score_cutoff=None):
 cdef bool GetScorerFlagsJaroDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if JaroMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 0.0
     scorer_flags.worst_score.f64 = 1.0
@@ -993,7 +993,7 @@ cdef bool GetScorerFlagsJaroDistance(const RF_Kwargs* self, RF_ScorerFlags* scor
 cdef bool GetScorerFlagsJaroSimilarity(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if JaroMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 1.0
     scorer_flags.worst_score.f64 = 0
@@ -1087,7 +1087,7 @@ cdef bool JaroWinklerKwargsInit(RF_Kwargs * self, dict kwargs) except False:
 cdef bool GetScorerFlagsJaroWinklerDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if JaroWinklerMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 0.0
     scorer_flags.worst_score.f64 = 1.0
@@ -1096,7 +1096,7 @@ cdef bool GetScorerFlagsJaroWinklerDistance(const RF_Kwargs* self, RF_ScorerFlag
 cdef bool GetScorerFlagsJaroWinklerSimilarity(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if JaroWinklerMultiStringSupport(self):
-        scorer_flags.flags |= RF_SCORER_FLAG_MULTI_STRING_INIT
+        SetMultiStringFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 1.0
     scorer_flags.worst_score.f64 = 0

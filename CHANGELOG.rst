@@ -14,6 +14,11 @@ Added
   the GIL. ``cdist`` and ``cpdist`` use it to run ``default_process`` and ``default_process_with_marks``
   on multiple threads when ``workers`` is set. This bumps ``PREPROCESSOR_STRUCT_VERSION`` to 2, processors
   using version 1 of the struct are called through Python
+* add ``multi_string_max_len`` and ``multi_string_batch_size`` to ``RF_ScorerFlags``. Scorers supporting
+  multiple strings report the longest string they accept and how many strings fill their simd vectors, instead
+  of the process module assuming the values of the scorers in RapidFuzz. ``RF_ScorerFunc::call`` may write
+  results up to a multiple of ``multi_string_batch_size``, so the result buffer has to be large enough.
+  This bumps ``SCORER_STRUCT_VERSION`` to 4, scorers using version 3 of the struct are called through Python
 * add the class ``process.Matcher``, which preprocesses a collection of choices once.
   ``Matcher.all`` compares them with queries like ``cdist``, or with themselves when no queries are given.
   ``Matcher.topk`` finds the k best matches of each query

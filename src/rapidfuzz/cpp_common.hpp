@@ -19,6 +19,31 @@ namespace rf = rapidfuzz;
 namespace fuzz = rf::fuzz;
 using rf::detail::Range;
 
+/* longest string supported by the multi string scorers */
+static constexpr int64_t multi_string_max_len = 64;
+
+/* strings in one simd vector with 8 bit lanes. Vectors with wider lanes hold a divisor of this */
+static inline int64_t multi_string_batch_size()
+{
+#if defined(RAPIDFUZZ_AVX2)
+    return rf::detail::simd_avx2::native_simd<uint8_t>::size;
+#elif defined(RAPIDFUZZ_NEON)
+    return rf::detail::simd_neon::native_simd<uint8_t>::size;
+#elif defined(RAPIDFUZZ_SSE2)
+    return rf::detail::simd_sse2::native_simd<uint8_t>::size;
+#else
+    return 1;
+#endif
+}
+
+/* marks a scorer supporting RF_ScorerFuncInit with multiple strings */
+static inline void SetMultiStringFlags(RF_ScorerFlags* scorer_flags)
+{
+    scorer_flags->flags |= RF_SCORER_FLAG_MULTI_STRING_INIT;
+    scorer_flags->multi_string_max_len = multi_string_max_len;
+    scorer_flags->multi_string_batch_size = multi_string_batch_size();
+}
+
 class PythonTypeError : public std::bad_typeid {
 public:
     PythonTypeError(char const* error) : m_error(error)

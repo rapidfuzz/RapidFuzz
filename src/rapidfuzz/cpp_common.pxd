@@ -229,6 +229,8 @@ cdef extern from "rapidfuzz/details/types.hpp" namespace "rapidfuzz" nogil:
         iterator erase(iterator)
 
 cdef extern from "cpp_common.hpp":
+    void SetMultiStringFlags(RF_ScorerFlags*) nogil
+
     cdef cppclass RF_StringWrapper:
         RF_String string
         PyObject* obj

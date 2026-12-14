@@ -576,11 +576,11 @@ static inline void preprocess_raw_parallel(RF_PreprocessRaw preprocess_raw, std:
  * are not enough blocks to keep all workers busy.
  */
 
-/* maximum number of strings passed to a single scorer */
-static constexpr int64_t cdist_block_size = 32;
-/* the multi string scorers write results for whole simd vectors. A block of 32 strings needs up
- * to 64 results (AVX-512 with 8 bit lanes), so this leaves some headroom */
-static constexpr int64_t cdist_max_results = 128;
+/* minimum number of strings passed to a multi string scorer. Blocks hold a multiple of the scorer's batch size,
+ * so they fill whole simd vectors, and at least this many strings to reduce the overhead per scorer call */
+static constexpr int64_t cdist_min_block_size = 32;
+/* number of None elements in a block */
+static constexpr int64_t cdist_none_block_size = 32;
 /* minimum amount of columns in a tile when the columns are split between workers */
 static constexpr int64_t cdist_min_tile_cols = 1024;
 /* minimum number of matrix elements in a task. Single threaded this is the amount of work between two
@@ -627,6 +627,7 @@ struct CdistBlocks {
     std::vector<int64_t> order; /* indices of the strings sorted by block */
     std::vector<CdistBlock> blocks;
     int64_t none_count = 0; /* None elements are placed at the start of order */
+    int64_t batch_size = 1; /* results of a scorer are written for multiples of this */
 };
 
 /**
@@ -639,7 +640,13 @@ struct CdistBlocks {
 static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>& strings,
                                              const RF_ScorerFlags* scorer_flags)
 {
-    bool multi_string = scorer_flags->flags & RF_SCORER_FLAG_MULTI_STRING_INIT;
+    bool multi_string = (scorer_flags->flags & RF_SCORER_FLAG_MULTI_STRING_INIT) &&
+                        scorer_flags->multi_string_max_len > 0 && scorer_flags->multi_string_batch_size > 0;
+    int64_t max_len = multi_string ? scorer_flags->multi_string_max_len : 0;
+    int64_t batch_size = multi_string ? scorer_flags->multi_string_batch_size : 1;
+    int64_t block_size = batch_size * std::max<int64_t>(1, cdist_min_block_size / batch_size);
+    /* length classes of the multi string scorers in rapidfuzz. Strings in a class share the lane width,
+     * so a block holding a single class fills its vectors */
     enum : uint8_t { NONE, SINGLE, SIMD64, SIMD32, SIMD16, SIMD8, GROUP_COUNT };
 
     size_t n = strings.size();
@@ -653,8 +660,8 @@ static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>
         else if (!multi_string)
             g = SINGLE;
         else {
-            size_t len = strings[i].size();
-            g = (len <= 8) ? SIMD8 : (len <= 16) ? SIMD16 : (len <= 32) ? SIMD32 : (len <= 64) ? SIMD64 : SINGLE;
+            int64_t len = static_cast<int64_t>(strings[i].size());
+            g = (len > max_len) ? SINGLE : (len <= 8) ? SIMD8 : (len <= 16) ? SIMD16 : (len <= 32) ? SIMD32 : SIMD64;
         }
         group[i] = g;
         start[g + 1]++;
@@ -665,6 +672,7 @@ static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>
 
     CdistBlocks res;
     res.none_count = start[NONE + 1];
+    res.batch_size = batch_size;
     res.order.resize(n);
     std::array<int64_t, GROUP_COUNT> pos;
     std::copy(start.begin(), start.end() - 1, pos.begin());
@@ -676,12 +684,12 @@ static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>
             res.blocks.push_back({b, std::min(b + block_size, last), none});
     };
 
-    add_blocks(start[NONE], start[NONE + 1], cdist_block_size, true);
+    add_blocks(start[NONE], start[NONE + 1], cdist_none_block_size, true);
     add_blocks(start[SINGLE], start[SINGLE + 1], 1, false);
     /* the simd groups are cut into blocks as one range, so a block can mix two length classes
      * (at most three blocks do). The scorer picks its vectors from the longest string, which is a bit
      * slower for the shorter ones, but small inputs avoid a mostly empty block per length class */
-    add_blocks(start[SIMD64], start[GROUP_COUNT], cdist_block_size, false);
+    add_blocks(start[SIMD64], start[GROUP_COUNT], block_size, false);
 
     return res;
 }
@@ -752,26 +760,27 @@ static inline void cdist_run_tiles(int workers, const std::vector<Tile>& tiles, 
 template <typename T>
 struct CdistBlockScorer {
     RF_ScorerWrapper scorer_func;
-    T scores[cdist_max_results];
+    /* the scorer writes results for multiples of the batch size */
+    std::vector<T> scores;
 
     CdistBlockScorer(RF_Scorer* scorer, const RF_Kwargs* kwargs, const std::vector<RF_StringWrapper>& strings,
-                     const int64_t* indices, int64_t count)
+                     const int64_t* indices, int64_t count, int64_t batch_size)
+        : scores(static_cast<size_t>((count + batch_size - 1) / batch_size * batch_size))
     {
-        assert(count <= cdist_block_size);
-        RF_String block_strings[cdist_block_size];
+        std::vector<RF_String> block_strings(static_cast<size_t>(count));
         for (int64_t k = 0; k < count; ++k)
-            block_strings[k] = strings[static_cast<size_t>(indices[k])].string;
+            block_strings[static_cast<size_t>(k)] = strings[static_cast<size_t>(indices[k])].string;
 
         RF_ScorerFunc func;
-        PyErr2RuntimeExn(scorer->scorer_func_init(&func, kwargs, count, block_strings));
+        PyErr2RuntimeExn(scorer->scorer_func_init(&func, kwargs, count, block_strings.data()));
         scorer_func = RF_ScorerWrapper(func);
     }
 
     /* scores of all strings in the block compared to str */
     const T* score(const RF_String* str, T score_cutoff, T score_hint)
     {
-        scorer_func.call(str, score_cutoff, score_hint, scores);
-        return scores;
+        scorer_func.call(str, score_cutoff, score_hint, scores.data());
+        return scores.data();
     }
 };
 
@@ -871,7 +880,7 @@ static void cdist_kernel(const RF_Kwargs* kwargs, RF_Scorer* scorer,
 
         if (block.none) return sink.none_rows(block_rows, count, tile.col_begin, tile.col_end);
 
-        CdistBlockScorer<T> block_scorer(scorer, kwargs, queries, block_rows, count);
+        CdistBlockScorer<T> block_scorer(scorer, kwargs, queries, block_rows, count, blocks.batch_size);
         auto state = sink.tile(block_rows, count, tile.col_begin);
         for (int64_t c = tile.col_begin; c < tile.col_end; ++c) {
             if (state.done()) break;
@@ -1064,17 +1073,22 @@ struct TopKSink {
         int64_t col_begin;
         /* candidates of each row. Once a buffer holds 2k candidates only the best k are kept, so inserting
          * is amortized O(1) */
-        std::array<std::vector<TopKEntry<T>>, cdist_block_size> candidates;
-        std::array<T, cdist_block_size> row_cutoff;
-        std::array<bool, cdist_block_size> row_optimal{};
+        std::vector<std::vector<TopKEntry<T>>> candidates;
+        std::vector<T> row_cutoff;
+        std::vector<char> row_optimal;
         T call_cutoff;            /* cutoff passed to the last scorer call */
         int64_t optimal_rows = 0; /* rows with k optimal matches */
         int64_t until_refresh = 0;
 
         Tile(TopKSink* sink_, const int64_t* rows_, int64_t count_, int64_t col_begin_)
-            : sink(sink_), rows(rows_), count(count_), col_begin(col_begin_)
+            : sink(sink_),
+              rows(rows_),
+              count(count_),
+              col_begin(col_begin_),
+              candidates(static_cast<size_t>(count_)),
+              row_cutoff(static_cast<size_t>(count_), sink_->score_cutoff),
+              row_optimal(static_cast<size_t>(count_), false)
         {
-            row_cutoff.fill(sink->score_cutoff);
             call_cutoff = sink->score_cutoff;
         }
 
