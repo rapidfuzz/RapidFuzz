@@ -1957,6 +1957,8 @@ cdef cdist_py(
     cdef Matrix matrix = Matrix()
     c_dtype = dtype_to_type_num_py(dtype, scorer, scorer_kwargs)
     matrix.matrix = RfMatrix(c_dtype, proc_queries.size(), proc_choices.size())
+    # converted to the result type of the scorer like in the C-API path
+    score_multiplier = process_py._result_multiplier(score_multiplier, scorer, scorer_kwargs)
 
     scorer_kwargs["score_cutoff"] = score_cutoff
 
@@ -2026,6 +2028,8 @@ cdef cpdist_py(queries, choices, scorer, processor, score_cutoff, score_multipli
     cdef Matrix matrix = Matrix(vector_output=True)
     c_dtype = dtype_to_type_num_py(dtype, scorer, scorer_kwargs)
     matrix.matrix = RfMatrix(c_dtype, proc_queries.size(), 1)
+    # converted to the result type of the scorer like in the C-API path
+    score_multiplier = process_py._result_multiplier(score_multiplier, scorer, scorer_kwargs)
 
     scorer_kwargs["score_cutoff"] = score_cutoff
 

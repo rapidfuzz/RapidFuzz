@@ -1010,6 +1010,119 @@ def test_python_matrix_nonfinite_integral_scorer(func, score, error):
         func(["ab"], ["ac"], scorer=scorer, dtype=np.int32)
 
 
+def _matcher_all(queries, choices, **kwargs):
+    import numpy as np
+
+    scorer = kwargs.pop("scorer")
+    res1 = process_cpp.Matcher(choices, scorer=scorer).all(queries, **kwargs)
+    res2 = process_py.Matcher(choices, scorer=scorer).all(queries, **kwargs)
+    assert res1.dtype == res2.dtype
+    assert np.array_equal(res1, res2)
+    return res1
+
+
+def _constant_scorer(score):
+    def scorer(*args, **kwargs):
+        return score
+
+    return scorer
+
+
+@pytest.mark.parametrize("func", [process.cdist, process.cpdist, _matcher_all])
+@pytest.mark.parametrize(
+    ("scorer", "dtype", "score_multiplier", "expected"),
+    [
+        # fuzz.ratio("abc", "abc") == 100
+        (fuzz.ratio, "int8", 2.55, -1),
+        (fuzz.ratio, "uint8", 3, 44),
+        (fuzz.ratio, "uint8", -1, 156),
+        (fuzz.ratio, "uint64", -1, 2**64 - 100),
+        (Levenshtein.normalized_similarity, "int8", -255, 1),
+        (_constant_scorer(300), "uint8", 1, 44),
+        (_constant_scorer(300.5), "int8", 1, 45),
+    ],
+)
+def test_matrix_integral_dtype_wraps_like_cpp(func, scorer, dtype, score_multiplier, expected):
+    """
+    Scores out of the range of an integer dtype wrap around like a C cast in the C++ implementation,
+    for scorers with and without the RapidFuzz C-API
+    """
+    np = pytest.importorskip("numpy")
+    result = func(["abc"], ["abc"], scorer=scorer, dtype=np.dtype(dtype), score_multiplier=score_multiplier)
+    assert result.dtype == np.dtype(dtype)
+    assert result.item() == expected
+
+
+@pytest.mark.parametrize("func", [process_py.cdist, process_py.cpdist])
+@pytest.mark.parametrize(
+    ("score", "dtype", "score_multiplier", "expected"),
+    [
+        (2**64 + 5, "int8", 1, 5),
+        (2**62, "int64", 4, 0),
+        (2**62 + 1, "int64", 4, 4),
+        (-(2**70) - 1, "uint16", 1, 2**16 - 1),
+    ],
+)
+def test_python_matrix_integral_dtype_wraps_exact_integers(func, score, dtype, score_multiplier, expected):
+    """Python integers are wrapped into the range of the dtype without losing precision"""
+    np = pytest.importorskip("numpy")
+    result = func(["ab"], ["ac"], scorer=_constant_scorer(score), dtype=np.dtype(dtype), score_multiplier=score_multiplier)
+    assert result.item() == expected
+
+
+@pytest.mark.parametrize("func", [process.cdist, process.cpdist, _matcher_all])
+@pytest.mark.parametrize(
+    ("scorer", "score_multiplier", "expected"),
+    [
+        # Levenshtein.distance("abcd", "x") == 4 has the result type size_t
+        (Levenshtein.distance, 2.55, 8),
+        (Levenshtein.distance, 2.99, 8),
+        (Levenshtein.distance, -0.5, 0),
+        (Levenshtein.distance, True, 4),
+        (Levenshtein_py.distance, 2.55, 8),
+        # Levenshtein.normalized_distance("abcd", "x") == 1.0 has the result type double
+        (Levenshtein.normalized_distance, 2.55, 2.55),
+    ],
+)
+def test_matrix_multiplier_converted_to_result_type(func, scorer, score_multiplier, expected):
+    """
+    score_multiplier has the result type of the scorer. Multipliers of another type are converted to it
+    like in the C++ implementation, so float multipliers are truncated for scorers with integer results
+    """
+    np = pytest.importorskip("numpy")
+    result = func(["abcd"], ["x"], scorer=scorer, dtype=np.float64, score_multiplier=score_multiplier)
+    assert result.item() == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize("method", ["cdist", "cpdist", "Matcher.all"])
+@pytest.mark.parametrize("score_multiplier", [-1, 2**64])
+def test_matrix_multiplier_out_of_range_for_result_type(module, method, score_multiplier):
+    """the multiplier has to fit into size_t for Levenshtein.distance, like in the C++ implementation"""
+    pytest.importorskip("numpy")
+    kwargs = {"scorer": Levenshtein.distance, "score_multiplier": score_multiplier}
+    with pytest.raises(OverflowError):
+        if method == "Matcher.all":
+            module.Matcher(["x"], scorer=kwargs.pop("scorer")).all(["abcd"], **kwargs)
+        else:
+            getattr(module, method)(["abcd"], ["x"], **kwargs)
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize("scorer", [fuzz.ratio, _constant_scorer(50)])
+@pytest.mark.parametrize("dtype", ["bool", "float16", "longdouble", "complex64", "object", "S"])
+def test_matrix_unsupported_dtype(module, scorer, dtype):
+    """unsupported dtypes are rejected for scorers with and without the RapidFuzz C-API"""
+    np = pytest.importorskip("numpy")
+    dtype = np.dtype(dtype)
+    with pytest.raises(TypeError, match="unsupported dtype"):
+        module.cdist(["a"], ["b"], scorer=scorer, dtype=dtype)
+    with pytest.raises(TypeError, match="unsupported dtype"):
+        module.cpdist(["a"], ["b"], scorer=scorer, dtype=dtype)
+    with pytest.raises(TypeError, match="unsupported dtype"):
+        module.Matcher(["b"], scorer=scorer).all(["a"], dtype=dtype)
+
+
 class _FalseBoolProcessor:
     def __call__(self, value):
         return value.lower()

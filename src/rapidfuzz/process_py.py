@@ -423,7 +423,12 @@ def _dtype_to_type_num(
     import numpy as np
 
     if dtype is not None:
-        return np.dtype(dtype)
+        dtype = np.dtype(dtype)
+        # the same dtypes as in the C++ implementation
+        if dtype.kind not in "iuf" or dtype.itemsize > 8 or (dtype.kind == "f" and dtype.itemsize < 4):
+            msg = f"unsupported dtype: {dtype}"
+            raise TypeError(msg)
+        return dtype
 
     params = getattr(scorer, "_RF_ScorerPy", None)
     if params is not None:
@@ -435,6 +440,34 @@ def _dtype_to_type_num(
         return np.float32
 
     return np.float32
+
+
+def _result_multiplier(score_multiplier, scorer, scorer_kwargs):
+    """
+    score_multiplier converted to the result type of scorer, like the C++ implementation does: integer
+    results truncate the multiplier and require it to fit into the type
+    """
+    params = getattr(scorer, "_RF_ScorerPy", None)
+    if params is None:
+        return score_multiplier
+
+    flags = params["get_scorer_flags"](**scorer_kwargs)["flags"]
+    if flags & ScorerFlag.RESULT_SIZE_T:
+        score_multiplier = int(score_multiplier)
+        if score_multiplier < 0:
+            msg = "can't convert negative value to size_t"
+            raise OverflowError(msg)
+        if score_multiplier >= 2**64:
+            msg = "score_multiplier too large to convert to size_t"
+            raise OverflowError(msg)
+        return score_multiplier
+    if flags & ScorerFlag.RESULT_I64:
+        score_multiplier = int(score_multiplier)
+        if not -(2**63) <= score_multiplier < 2**63:
+            msg = "score_multiplier too large to convert to int64"
+            raise OverflowError(msg)
+        return score_multiplier
+    return float(score_multiplier)
 
 
 def _is_symmetric(scorer, scorer_kwargs):
@@ -463,6 +496,17 @@ def _round_score(score):
     return rounded
 
 
+def _integer_score(score, dtype):
+    """
+    score converted to the integer dtype like in the C++ implementation: halfway values are rounded
+    away from zero and values out of the range of dtype wrap around like a C cast
+    """
+    import numpy as np
+
+    info = np.iinfo(dtype)
+    return (_round_score(score) - info.min) % (1 << info.bits) + info.min
+
+
 def _preprocess_list(strings, processor):
     if processor is None or processor is False:
         return list(strings)
@@ -477,11 +521,12 @@ def _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multipli
     import numpy as np
 
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
+    score_multiplier = _result_multiplier(score_multiplier, scorer, scorer_kwargs)
     is_integer = np.issubdtype(dtype, np.integer)
 
     def score_func(s1, s2):
         score = scorer(s1, s2, score_cutoff=score_cutoff, **scorer_kwargs) * score_multiplier
-        return _round_score(score) if is_integer else score
+        return _integer_score(score, dtype) if is_integer else score
 
     if proc_choices is None:
         results = np.zeros((len(proc_queries), len(proc_queries)), dtype=dtype)
@@ -658,6 +703,7 @@ def cpdist(
     if processor is False:
         processor = None
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
+    score_multiplier = _result_multiplier(score_multiplier, scorer, scorer_kwargs)
     results = np.zeros((len_queries,), dtype=dtype)
 
     setupPandas()
@@ -677,7 +723,7 @@ def cpdist(
 
         # Round the result if dtype is integral
         if np.issubdtype(dtype, np.integer):
-            score = _round_score(score)
+            score = _integer_score(score, dtype)
 
         # Store the score in the results matrix
         results[i] = score
