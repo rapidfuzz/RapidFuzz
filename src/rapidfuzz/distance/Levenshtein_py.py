@@ -399,7 +399,7 @@ def normalized_similarity(
 
     >>> from rapidfuzz.distance import Levenshtein
     >>> Levenshtein.normalized_similarity("lewenstein", "levenshtein")
-    0.81818181818181
+    0.8181818181818181
 
     Setting a score_cutoff allows the implementation to select
     a more efficient implementation:
@@ -411,12 +411,12 @@ def normalized_similarity(
     tuple.
 
     >>> Levenshtein.normalized_similarity("lewenstein", "levenshtein", weights=(1,1,2))
-    0.85714285714285
+    0.8571428571428572
 
     When a different processor is used s1 and s2 do not have to be strings
 
     >>> Levenshtein.normalized_similarity(["lewenstein"], ["levenshtein"], processor=lambda s: s[0])
-    0.81818181818181
+    0.8181818181818181
     """
     _ = score_hint
     setupPandas()
@@ -510,7 +510,7 @@ def editops(
     >>> from rapidfuzz.distance import Levenshtein
     >>> for tag, src_pos, dest_pos in Levenshtein.editops("qabxcd", "abycdf"):
     ...    print(("%7s s1[%d] s2[%d]" % (tag, src_pos, dest_pos)))
-     delete s1[1] s2[0]
+     delete s1[0] s2[0]
     replace s1[3] s2[2]
      insert s1[6] s2[5]
     """

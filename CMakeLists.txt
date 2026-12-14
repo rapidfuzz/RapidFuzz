@@ -112,7 +112,7 @@ function(rf_set_x86_64_v3_flags target)
   endif()
 endfunction()
 
-find_package(rapidfuzz 3.4.0 QUIET)
+find_package(rapidfuzz 4.0.0 QUIET)
 if(rapidfuzz_FOUND)
   message(STATUS "Using system supplied version of rapidfuzz-cpp")
 else()

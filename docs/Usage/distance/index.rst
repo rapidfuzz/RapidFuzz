@@ -21,6 +21,16 @@ Opcodes
 .. autoclass:: rapidfuzz.distance.Opcodes
     :members:
 
+MatchingBlock
+-------------
+.. autoclass:: rapidfuzz.distance.MatchingBlock
+    :members:
+
+ScoreAlignment
+--------------
+.. autoclass:: rapidfuzz.distance.ScoreAlignment
+    :members:
+
 .. toctree::
    :maxdepth: 1
 

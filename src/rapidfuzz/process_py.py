@@ -209,37 +209,38 @@ def extractOne(
     >>> from rapidfuzz.process import extractOne
     >>> from rapidfuzz.distance import Levenshtein
     >>> from rapidfuzz.fuzz import ratio
+    >>> from rapidfuzz import utils
 
     extractOne can be used with normalized edit distances.
 
     >>> extractOne("abcd", ["abce"], scorer=ratio)
-    ("abcd", 75.0, 1)
+    ('abce', 75.0, 0)
     >>> extractOne("abcd", ["abce"], scorer=Levenshtein.normalized_similarity)
-    ("abcd", 0.75, 1)
+    ('abce', 0.75, 0)
 
     extractOne can be used with edit distances as well.
 
     >>> extractOne("abcd", ["abce"], scorer=Levenshtein.distance)
-    ("abce", 1, 0)
+    ('abce', 1, 0)
 
     additional settings of the scorer can be passed via the scorer_kwargs argument to extractOne
 
     >>> extractOne("abcd", ["abce"], scorer=Levenshtein.distance, scorer_kwargs={"weights":(1,1,2)})
-    ("abcde", 2, 1)
+    ('abce', 2, 0)
 
     when a mapping is used for the choices the key of the choice is returned instead of the List index
 
     >>> extractOne("abcd", {"key": "abce"}, scorer=ratio)
-    ("abcd", 75.0, "key")
+    ('abce', 75.0, 'key')
 
     It is possible to specify a processor function which is used to preprocess the strings before comparing them.
 
     >>> extractOne("abcd", ["abcD"], scorer=ratio)
-    ("abcD", 75.0, 0)
+    ('abcD', 75.0, 0)
     >>> extractOne("abcd", ["abcD"], scorer=ratio, processor=utils.default_process)
-    ("abcD", 100.0, 0)
+    ('abcD', 100.0, 0)
     >>> extractOne("abcd", ["abcD"], scorer=ratio, processor=lambda s: s.upper())
-    ("abcD", 100.0, 0)
+    ('abcD', 100.0, 0)
 
     When only results with a similarity above a certain threshold are relevant, the parameter score_cutoff can be
     used to filter out results with a lower similarity. This threshold is used by some of the scorers to exit early,
@@ -247,15 +248,15 @@ def extractOne(
     For normalized edit distances all results with a similarity below score_cutoff are filtered out
 
     >>> extractOne("abcd", ["abce"], scorer=ratio)
-    ("abce", 75.0, 0)
-    >>> extractOne("abcd", ["abce"], scorer=ratio, score_cutoff=80)
+    ('abce', 75.0, 0)
+    >>> print(extractOne("abcd", ["abce"], scorer=ratio, score_cutoff=80))
     None
 
     For edit distances all results with an edit distance above the score_cutoff are filtered out
 
     >>> extractOne("abcd", ["abce"], scorer=Levenshtein.distance, scorer_kwargs={"weights":(1,1,2)})
-    ("abce", 2, 0)
-    >>> extractOne("abcd", ["abce"], scorer=Levenshtein.distance, scorer_kwargs={"weights":(1,1,2)}, score_cutoff=1)
+    ('abce', 2, 0)
+    >>> print(extractOne("abcd", ["abce"], scorer=Levenshtein.distance, scorer_kwargs={"weights":(1,1,2)}, score_cutoff=1))
     None
 
     """

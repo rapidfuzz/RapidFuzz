@@ -260,7 +260,7 @@ def normalized_similarity(
     When a different processor is used s1 and s2 do not have to be strings
 
     >>> LCSseq.normalized_similarity(["lewenstein"], ["levenshtein"], processor=lambda s: s[0])
-    0.81818181818181
+    0.8181818181818181
     """
     setupPandas()
     if is_none(s1) or is_none(s2):
@@ -330,8 +330,8 @@ def editops(
     >>> for tag, src_pos, dest_pos in LCSseq.editops("qabxcd", "abycdf"):
     ...    print(("%7s s1[%d] s2[%d]" % (tag, src_pos, dest_pos)))
      delete s1[0] s2[0]
-     delete s1[3] s2[2]
-     insert s1[4] s2[2]
+     insert s1[3] s2[2]
+     delete s1[3] s2[3]
      insert s1[6] s2[5]
     """
     if processor is not None:
@@ -421,8 +421,8 @@ def opcodes(
     ...           (tag, i1, i2, a[i1:i2], j1, j2, b[j1:j2])))
      delete a[0:1] (q) b[0:0] ()
       equal a[1:3] (ab) b[0:2] (ab)
-     delete a[3:4] (x) b[2:2] ()
-     insert a[4:4] () b[2:3] (y)
+     insert a[3:3] () b[2:3] (y)
+     delete a[3:4] (x) b[3:3] ()
       equal a[4:6] (cd) b[3:5] (cd)
      insert a[6:6] () b[5:6] (f)
     """

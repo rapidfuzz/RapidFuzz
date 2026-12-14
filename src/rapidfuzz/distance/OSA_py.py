@@ -93,7 +93,7 @@ def distance(
 
     >>> from rapidfuzz.distance import OSA
     >>> OSA.distance("CA", "AC")
-    2
+    1
     >>> OSA.distance("CA", "ABC")
     3
     """

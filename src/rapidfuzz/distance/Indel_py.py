@@ -242,7 +242,7 @@ def normalized_similarity(
 
     >>> from rapidfuzz.distance import Indel
     >>> Indel.normalized_similarity("lewenstein", "levenshtein")
-    0.85714285714285
+    0.8571428571428572
 
     Setting a score_cutoff allows the implementation to select
     a more efficient implementation:
@@ -312,8 +312,8 @@ def editops(
     >>> for tag, src_pos, dest_pos in Indel.editops("qabxcd", "abycdf"):
     ...    print(("%7s s1[%d] s2[%d]" % (tag, src_pos, dest_pos)))
      delete s1[0] s2[0]
-     delete s1[3] s2[2]
-     insert s1[4] s2[2]
+     insert s1[3] s2[2]
+     delete s1[3] s2[3]
      insert s1[6] s2[5]
     """
     return lcs_seq_editops(s1, s2, processor=processor)
@@ -354,8 +354,8 @@ def opcodes(
     ...           (tag, i1, i2, a[i1:i2], j1, j2, b[j1:j2])))
      delete a[0:1] (q) b[0:0] ()
       equal a[1:3] (ab) b[0:2] (ab)
-     delete a[3:4] (x) b[2:2] ()
-     insert a[4:4] () b[2:3] (y)
+     insert a[3:3] () b[2:3] (y)
+     delete a[3:4] (x) b[3:3] ()
       equal a[4:6] (cd) b[3:5] (cd)
      insert a[6:6] () b[5:6] (f)
     """
