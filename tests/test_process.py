@@ -1118,6 +1118,8 @@ def test_matrix_unsupported_dtype(module, scorer, dtype):
     """unsupported dtypes are rejected for scorers with and without the RapidFuzz C-API"""
     np = pytest.importorskip("numpy")
     dtype = np.dtype(dtype)
+    if dtype == np.dtype("float64"):
+        pytest.skip("longdouble is an alias of float64 on this platform (e.g. MSVC)")
     with pytest.raises(TypeError, match="unsupported dtype"):
         module.cdist(["a"], ["b"], scorer=scorer, dtype=dtype)
     with pytest.raises(TypeError, match="unsupported dtype"):
