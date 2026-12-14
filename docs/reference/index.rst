@@ -1,12 +1,10 @@
-Usage
-=====
+API Reference
+=============
 
 .. toctree::
    :maxdepth: 3
 
    process
-   matcher_guide
    distance/index
    fuzz
    utils
-   sequences

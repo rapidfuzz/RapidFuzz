@@ -1,14 +1,8 @@
-rapidfuzz.utils
-===============
+Preprocessing and normalization
+===============================
 
-default_process
----------------
-.. autofunction:: rapidfuzz.utils.default_process
-
-
-default_process_with_marks
---------------------------
-.. autofunction:: rapidfuzz.utils.default_process_with_marks
+These examples use the ``processor`` argument to prepare strings before they are compared.
+See :doc:`../reference/utils` for the built-in processors.
 
 Unicode normalization
 ---------------------

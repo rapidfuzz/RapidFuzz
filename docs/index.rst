@@ -32,7 +32,18 @@ Distributed under a :ref:`MIT License <my-license-label>`, RapidFuzz is develope
    :hidden:
 
    Installation
-   Usage/index
+
+.. toctree::
+   :caption: User Guide
+   :hidden:
+
+   guides/index
+
+.. toctree::
+   :caption: API Reference
+   :hidden:
+
+   reference/index
 
 .. toctree::
    :caption: Development

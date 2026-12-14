@@ -52,7 +52,7 @@ Fixed
 * ``array`` sequences of type ``f`` and ``d`` are now hashed in the pure Python fallback, like in C++.
   Previously they never matched a list containing the same floats
 * elements of non-string sequences are hashed consistently in C++ and Python, which fixes
-  an ``OverflowError`` for negative values in ``array`` sequences. See the docs on sequences of hashables
+  an ``OverflowError`` for negative values in ``array`` sequences. See the guide on sequences of hashables
 * fix ukkonen band in LCSseq
 * fix out of bounds access in ``CachedLevenshtein::distance`` when ``score_hint``
   was smaller than the length difference of the two strings

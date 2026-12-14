@@ -102,7 +102,7 @@ pip install .
 | All matches above a threshold | `Matcher.within` |
 | The score of every pair | `Matcher.all` |
 
-See the [Matcher guide](https://rapidfuzz.github.io/RapidFuzz/Usage/matcher_guide.html) for cutoffs, deduplication, sparse results and parallelism. `Matcher.all` builds the full `queries x choices` matrix, so prefer the other methods unless you need every score.
+See the [Matcher guide](https://rapidfuzz.github.io/RapidFuzz/guides/matcher.html) for cutoffs, deduplication, sparse results and parallelism. `Matcher.all` builds the full `queries x choices` matrix, so prefer the other methods unless you need every score.
 
 ### Preprocessing
 
@@ -119,10 +119,10 @@ Strings are compared as they are. Differences in case or punctuation change the 
 
 | Module | Contents |
 | --- | --- |
-| [`rapidfuzz.fuzz`](https://rapidfuzz.github.io/RapidFuzz/Usage/fuzz.html) | Fuzzy ratios (`ratio`, `partial_ratio`, `token_sort_ratio`, `WRatio`, ...) |
-| [`rapidfuzz.distance`](https://rapidfuzz.github.io/RapidFuzz/Usage/distance/index.html) | Edit distances, similarities and edit operations |
-| [`rapidfuzz.process`](https://rapidfuzz.github.io/RapidFuzz/Usage/process.html) | Matching against lists of choices: `Matcher`, `extractOne`, `cdist` and `cpdist` |
-| [`rapidfuzz.utils`](https://rapidfuzz.github.io/RapidFuzz/Usage/utils.html) | String preprocessing |
+| [`rapidfuzz.fuzz`](https://rapidfuzz.github.io/RapidFuzz/reference/fuzz.html) | Fuzzy ratios (`ratio`, `partial_ratio`, `token_sort_ratio`, `WRatio`, ...) |
+| [`rapidfuzz.distance`](https://rapidfuzz.github.io/RapidFuzz/reference/distance/index.html) | Edit distances, similarities and edit operations |
+| [`rapidfuzz.process`](https://rapidfuzz.github.io/RapidFuzz/reference/process.html) | Matching against lists of choices: `Matcher`, `extractOne`, `cdist` and `cpdist` |
+| [`rapidfuzz.utils`](https://rapidfuzz.github.io/RapidFuzz/reference/utils.html) | String preprocessing |
 
 
 ## Benchmark

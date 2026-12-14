@@ -4,7 +4,7 @@ Matching many strings with Matcher
 :class:`~rapidfuzz.process.Matcher` compares many queries with a fixed collection of choices. It requires ``numpy``.
 This page explains when to use it, when to use :func:`~rapidfuzz.process.extractOne` instead, and how to read its
 results.
-See :doc:`process` for the API reference.
+See :doc:`../reference/process` for the API reference.
 
 Use :func:`~rapidfuzz.process.extractOne` for a one-off lookup of a single query. Use ``Matcher`` as soon as you have
 several queries, or run queries against the same choices repeatedly, since the choices are then preprocessed only once.
