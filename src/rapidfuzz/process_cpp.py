@@ -186,6 +186,21 @@ class Matcher:
         )
         return TopKResult(np.asarray(indices), np.asarray(scores))
 
+    def best(self, queries=None, *, score_cutoff=None, score_hint=None, exclude_self=False, workers=1):
+        import numpy as np
+
+        if not self._uses_capi:
+            return self._impl.best(
+                queries, score_cutoff=score_cutoff, score_hint=score_hint, exclude_self=exclude_self, workers=workers
+            )
+
+        indptr, indices, scores = self._impl.best(
+            queries, score_cutoff=score_cutoff, score_hint=score_hint, exclude_self=exclude_self, workers=workers
+        )
+        return WithinResult(
+            np.asarray(indptr).reshape(-1), np.asarray(indices).reshape(-1), np.asarray(scores).reshape(-1)
+        )
+
     def within(self, queries=None, *, score_cutoff, score_hint=None, exclude_self=False, workers=1):
         import numpy as np
 
@@ -206,5 +221,6 @@ Matcher.__doc__ = process_py.Matcher.__doc__
 Matcher.all.__doc__ = process_py.Matcher.all.__doc__
 Matcher.topk.__doc__ = process_py.Matcher.topk.__doc__
 Matcher.within.__doc__ = process_py.Matcher.within.__doc__
+Matcher.best.__doc__ = process_py.Matcher.best.__doc__
 Matcher.choices.__doc__ = process_py.Matcher.choices.__doc__
 Matcher.keys.__doc__ = process_py.Matcher.keys.__doc__

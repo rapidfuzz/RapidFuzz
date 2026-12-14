@@ -715,7 +715,7 @@ class TopKResult:
 
 class WithinResult:
     """
-    Result of :meth:`Matcher.within`.
+    Result of :meth:`Matcher.within` and :meth:`Matcher.best`.
 
     The matches of all queries are stored one after another in ``indices`` and ``scores``. ``indptr`` marks
     where the matches of each query start: the matches of query ``i`` are ``indices[indptr[i]:indptr[i + 1]]``
@@ -1018,6 +1018,86 @@ class Matcher:
                 indices[i, n] = j
 
         return TopKResult(indices, scores)
+
+    def best(self, queries=None, *, score_cutoff=None, score_hint=None, exclude_self=False, workers=1):
+        """
+        Find all matches of each query with the best score.
+
+        In contrast to :meth:`topk` with ``k=1`` all choices with the same best score are returned.
+        ``None`` choices are never matched and ``None`` queries have no matches.
+
+        Parameters
+        ----------
+        queries : Collection[Sequence[Hashable]], optional
+            strings to find the best matches for. When not given, the choices are compared
+            with themselves.
+        score_cutoff : Any, optional
+            Optional argument for a score threshold. Queries without a match reaching it have no matches.
+            When an edit distance is used this represents the maximum edit distance, otherwise the minimum
+            similarity. Default is None, which deactivates this behaviour. Note that without it a query, which
+            is not similar to any choice, matches all choices, since they share the worst score.
+        score_hint : Any, optional
+            Optional argument for an expected score to be passed to the scorer.
+            This is used to select a faster implementation. Default is None,
+            which deactivates this behaviour.
+        exclude_self : bool, optional
+            Do not match a choice with itself. Only supported when comparing the choices with themselves.
+            Default is False.
+        workers : int, optional
+            The calculation is subdivided into workers sections and evaluated in parallel.
+            Supply -1 to use all available CPU cores. Larger values are capped to the number of CPU cores.
+            This only has an effect for scorers using the RapidFuzz C-API, since they can run
+            without the Python GIL. Other scorers ignore it and run on a single thread.
+
+        Returns
+        -------
+        WithinResult
+            the matches in the same format as :meth:`within`, so all matches of a query have the same score.
+            Use :attr:`keys` to look up the keys of the matches, when the choices are a mapping.
+        """
+        import numpy as np
+
+        _ = workers, score_hint
+        setupPandas()
+
+        if queries is None:
+            proc_queries = self._proc_choices
+        else:
+            if exclude_self:
+                msg = "exclude_self is only supported when comparing the choices with themselves"
+                raise ValueError(msg)
+            proc_queries = _preprocess_list(queries, self._processor)
+
+        worst_score, optimal_score = _get_scorer_flags_py(self._scorer, self._scorer_kwargs)
+        lowest_score_worst = optimal_score > worst_score
+        if score_cutoff is None:
+            score_cutoff = worst_score
+
+        indptr = [0]
+        indices = []
+        scores = []
+        for i, proc_query in enumerate(proc_queries):
+            if not is_none(proc_query):
+                best_score = score_cutoff
+                best_indices = []
+                for j, proc_choice in enumerate(self._proc_choices):
+                    if is_none(proc_choice) or (exclude_self and i == j):
+                        continue
+                    score = self._scorer(proc_query, proc_choice, score_cutoff=best_score, **self._scorer_kwargs)
+                    if score > best_score if lowest_score_worst else score < best_score:
+                        best_score = score
+                        best_indices = [j]
+                    elif score == best_score:
+                        best_indices.append(j)
+                indices.extend(best_indices)
+                scores.extend([best_score] * len(best_indices))
+            indptr.append(len(indices))
+
+        return WithinResult(
+            np.array(indptr, dtype=np.int64),
+            np.array(indices, dtype=np.int64),
+            np.array(scores, dtype=_match_score_dtype(self._scorer, self._scorer_kwargs)),
+        )
 
     def within(self, queries=None, *, score_cutoff, score_hint=None, exclude_self=False, workers=1):
         """

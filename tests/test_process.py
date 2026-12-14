@@ -1606,3 +1606,118 @@ def test_matcher_result_helpers(impl):
     assert triples == [(0, 0), (0, 1), (0, 3), (2, 2)]
     assert impl.Matcher([], fuzz.ratio).within([], score_cutoff=0).query_indices.tolist() == []
     assert repr(res).startswith("WithinResult(indptr=")
+
+
+def _best_reference(np, queries, choices, scorer, score_cutoff=None, exclude_self=False, scorer_kwargs=None):
+    """matches of best computed from the full cdist matrix as (indptr, indices, scores)"""
+    matrix = process_cpp.cdist(queries, choices, scorer=scorer, dtype=np.float64, scorer_kwargs=scorer_kwargs)
+    worst_score, optimal_score = process_py._get_scorer_flags_py(scorer, scorer_kwargs or {})
+    higher_is_better = optimal_score > worst_score
+    cutoff = worst_score if score_cutoff is None else score_cutoff
+
+    indptr = [0]
+    indices = []
+    scores = []
+    for i, query in enumerate(queries):
+        if query is not None:
+            row = [
+                (matrix[i, j], j)
+                for j, choice in enumerate(choices)
+                if choice is not None
+                and not (exclude_self and i == j)
+                and ((matrix[i, j] >= cutoff) if higher_is_better else (matrix[i, j] <= cutoff))
+            ]
+            if row:
+                best_score = max(s for s, _ in row) if higher_is_better else min(s for s, _ in row)
+                matches = [j for s, j in row if s == best_score]
+                indices.extend(matches)
+                scores.extend([best_score] * len(matches))
+        indptr.append(len(indices))
+    return indptr, indices, scores
+
+
+@pytest.mark.parametrize(
+    ("scorer", "scorer_kwargs", "score_cutoff"),
+    [
+        (fuzz.ratio, None, None),
+        (fuzz.ratio, None, 60),
+        (fuzz.WRatio, None, None),
+        (Levenshtein.normalized_similarity, None, 0.5),
+        (Levenshtein.distance, None, None),
+        (Levenshtein.distance, None, 2),
+        (Levenshtein.distance, {"weights": (1, 2, 1)}, None),
+        (_ratio_without_capi, None, None),
+    ],
+)
+@pytest.mark.parametrize("workers", [1, -1])
+def test_matcher_best(scorer, scorer_kwargs, score_cutoff, workers):
+    """
+    best has to return all matches with the best score ordered by index in both implementations,
+    both for separate queries and when comparing the choices with themselves
+    """
+    np = pytest.importorskip("numpy")
+    rng = random.Random(13)
+    # few distinct strings, so many matches share the best score
+    pool = _random_strings(rng, 40, 12)
+    choices = [rng.choice(pool) for _ in range(300)]
+    queries = [rng.choice(pool) for _ in range(30)] + ["zzzzzzzzzzzzzzzzzz"]
+    if scorer not in {Levenshtein.distance}:
+        choices[::11] = [None] * len(choices[::11])
+        queries[2::9] = [None] * len(queries[2::9])
+
+    for impl in (process_cpp, process_py):
+        matcher = impl.Matcher(choices, scorer, scorer_kwargs=scorer_kwargs)
+        res = matcher.best(queries, score_cutoff=score_cutoff, workers=workers)
+        expected = _best_reference(np, queries, choices, scorer, score_cutoff, False, scorer_kwargs)
+        _assert_within(np, res, expected, len(queries))
+
+        for exclude_self in (False, True):
+            res = matcher.best(score_cutoff=score_cutoff, exclude_self=exclude_self, workers=workers)
+            expected = _best_reference(np, choices, choices, scorer, score_cutoff, exclude_self, scorer_kwargs)
+            _assert_within(np, res, expected, len(choices))
+
+
+@pytest.mark.parametrize("workers", [1, 8])
+def test_matcher_best_split_columns(workers):
+    """
+    few queries with many choices split the columns of a row between multiple tiles, which share their best
+    scores and are merged afterwards
+    """
+    np = pytest.importorskip("numpy")
+    rng = random.Random(14)
+    pool = _random_strings(rng, 50, 15)
+    choices = [rng.choice(pool) for _ in range(20000)]
+    queries = [rng.choice(pool) for _ in range(3)] + ["zzzzzzzz"]
+
+    for scorer in (fuzz.ratio, Levenshtein.distance):
+        res = process_cpp.Matcher(choices, scorer).best(queries, workers=workers)
+        _assert_within(np, res, _best_reference(np, queries, choices, scorer), len(queries))
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_matcher_best_edge_cases(impl):
+    np = pytest.importorskip("numpy")
+    res = impl.Matcher([], fuzz.ratio).best(["a", None])
+    assert res.indptr.tolist() == [0, 0, 0]
+    assert res.scores.dtype == np.float64
+
+    matcher = impl.Matcher(["apple", "apple", None, "apples"], fuzz.ratio)
+    res = matcher.best(["apple", None, "xyz"])
+    assert res.indptr.tolist() == [0, 2, 2, 5]
+    assert res.indices.tolist() == [0, 1, 0, 1, 3]
+    assert res.scores.tolist() == [100, 100, 0, 0, 0]
+
+    # no match reaches the cutoff
+    res = matcher.best(["xyz"], score_cutoff=50)
+    assert res.indptr.tolist() == [0, 0]
+
+    res = matcher.best(exclude_self=True)
+    assert res.indptr.tolist() == [0, 1, 2, 2, 4]
+    assert res.indices.tolist() == [1, 0, 0, 1]
+
+    res = impl.Matcher(["abc", "abd"], Levenshtein.distance).best(["abx"])
+    assert res.indices.tolist() == [0, 1]
+    assert res.scores.dtype == np.uint64
+
+    with pytest.raises(ValueError, match="exclude_self"):
+        matcher.best(["a"], exclude_self=True)

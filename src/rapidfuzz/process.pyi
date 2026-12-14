@@ -574,6 +574,15 @@ try:
             exclude_self: bool = False,
             workers: int = 1,
         ) -> TopKResult: ...
+        def best(
+            self,
+            queries: Collection[Any | None] | None = None,
+            *,
+            score_cutoff: float | None = None,
+            score_hint: float | None = None,
+            exclude_self: bool = False,
+            workers: int = 1,
+        ) -> WithinResult: ...
         def within(
             self,
             queries: Collection[Any | None] | None = None,

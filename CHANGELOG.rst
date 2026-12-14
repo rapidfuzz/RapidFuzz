@@ -21,8 +21,8 @@ Added
   This bumps ``SCORER_STRUCT_VERSION`` to 4, scorers using version 3 of the struct are called through Python
 * add the class ``process.Matcher``, which preprocesses a collection of choices once.
   ``Matcher.all`` compares them with queries like ``cdist``, or with themselves when no queries are given.
-  ``Matcher.topk`` finds the k best matches of each query and ``Matcher.within`` all matches reaching a
-  ``score_cutoff`` as a sparse matrix
+  ``Matcher.topk`` finds the k best matches of each query, ``Matcher.within`` all matches reaching a
+  ``score_cutoff`` and ``Matcher.best`` all matches sharing the best score. The last two return a sparse matrix
 
 Fixed
 ~~~~~
