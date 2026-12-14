@@ -1491,11 +1491,14 @@ def test_matcher_processor_false(impl):
         assert matcher.topk(["a"]).indices.tolist() == [[1]]
 
 
-def _cdist_in_child(queue):
+def _cdist_in_child(expected):
+    import sys
+
     import numpy as np
 
     res = process_cpp.cdist(["abc", "abd", "xyz"] * 300, ["abc", "xyz"] * 300, workers=4)
-    queue.put(int(np.asarray(res).sum()))
+    # report via exit code, since multiprocessing queues need to start a thread, which can be restricted
+    sys.exit(0 if int(np.asarray(res).sum()) == expected else 2)
 
 
 @pytest.mark.skipif(not hasattr(os, "fork"), reason="requires fork")
@@ -1515,8 +1518,7 @@ def test_shared_pool_after_fork():
     expected = int(np.asarray(process_cpp.cdist(queries, choices, workers=4)).sum())
 
     ctx = multiprocessing.get_context("fork")
-    queue = ctx.Queue()
-    child = ctx.Process(target=_cdist_in_child, args=(queue,))
+    child = ctx.Process(target=_cdist_in_child, args=(expected,))
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         child.start()
@@ -1528,7 +1530,6 @@ def test_shared_pool_after_fork():
         child.kill()
         pytest.fail("cdist hangs in a forked child")
     assert child.exitcode == 0
-    assert queue.get(timeout=5) == expected
 
 
 def test_shared_pool_concurrent_calls():
@@ -1556,9 +1557,17 @@ def test_shared_pool_concurrent_calls():
             errors.append(e)
 
     threads = [threading.Thread(target=run, args=(i,)) for i in range(len(queries))]
-    for t in threads:
-        t.start()
-    for t in threads:
+    started = []
+    try:
+        for t in threads:
+            t.start()
+            started.append(t)
+    except RuntimeError:
+        # the environment limits the number of threads
+        for t in started:
+            t.join()
+        pytest.skip("can not start enough Python threads")
+    for t in started:
         t.join()
     assert not errors
     assert all(results)
