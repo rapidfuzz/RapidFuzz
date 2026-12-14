@@ -550,6 +550,12 @@ cdef inline bool preprocess_strings(s1, s2, processor, RF_StringWrapper* s1_proc
 
     return True
 
+cdef inline bool CheckKwargs(dict kwargs, tuple allowed) except False:
+    unexpected = [key for key in kwargs if key not in allowed]
+    if unexpected:
+        raise TypeError("Got unexpected keyword arguments: ", ", ".join(map(str, unexpected)))
+    return True
+
 cdef inline bool NoKwargsInit(RF_Kwargs* self, dict kwargs) except False:
     if len(kwargs):
         raise TypeError("Got unexpected keyword arguments: ", ", ".join(kwargs.keys()))

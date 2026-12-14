@@ -43,6 +43,7 @@ from cpp_common cimport (
     CreateScorerContext,
     SetMultiStringFlags,
     NoKwargsInit,
+    CheckKwargs,
     RF_StringWrapper,
     RfScoreAlignment,
     SetFuncAttrs,
@@ -347,12 +348,15 @@ cdef void KwargsDeinit(RF_Kwargs* self) noexcept:
 
 cdef bool LevenshteinKwargsInit(RF_Kwargs* self, dict kwargs) except False:
     cdef size_t insertion, deletion, substitution
-    cdef LevenshteinWeightTable* weights = <LevenshteinWeightTable*>malloc(sizeof(LevenshteinWeightTable))
+    cdef LevenshteinWeightTable* weights
 
+    CheckKwargs(kwargs, ("weights",))
+    insertion, deletion, substitution = kwargs.get("weights", (1, 1, 1))
+
+    weights = <LevenshteinWeightTable*>malloc(sizeof(LevenshteinWeightTable))
     if not weights:
         raise MemoryError
 
-    insertion, deletion, substitution = kwargs.get("weights", (1, 1, 1))
     weights.insert_cost = insertion
     weights.delete_cost = deletion
     weights.replace_cost = substitution
@@ -782,8 +786,11 @@ def hamming_opcodes(s1, s2, *, pad=True, processor=None):
     return ops.as_opcodes()
 
 cdef bool HammingKwargsInit(RF_Kwargs* self, dict kwargs) except False:
-    cdef bool* pad = <bool*>malloc(sizeof(bool))
+    cdef bool* pad
 
+    CheckKwargs(kwargs, ("pad",))
+
+    pad = <bool*>malloc(sizeof(bool))
     if not pad:
         raise MemoryError
 
@@ -1069,17 +1076,20 @@ def jaro_winkler_normalized_similarity(s1, s2, *, double prefix_weight=0.1, proc
     return jaro_winkler_normalized_similarity_func(s1_proc.string, s2_proc.string, prefix_weight, c_score_cutoff)
 
 cdef bool JaroWinklerKwargsInit(RF_Kwargs * self, dict kwargs) except False:
-    cdef double * prefix_weight = <double *> malloc(sizeof(double))
+    cdef double * prefix_weight
+    cdef double _prefix_weight
 
-    if not prefix_weight:
-        raise MemoryError
-
-    prefix_weight[0] = kwargs.get("prefix_weight", 0.1)
-    if prefix_weight[0] > 1.0 or prefix_weight[0] < 0.0:
-        free(prefix_weight)
+    CheckKwargs(kwargs, ("prefix_weight",))
+    _prefix_weight = kwargs.get("prefix_weight", 0.1)
+    if _prefix_weight > 1.0 or _prefix_weight < 0.0:
         msg = "prefix_weight has to be in the range 0.0 - 1.0"
         raise ValueError(msg)
 
+    prefix_weight = <double *> malloc(sizeof(double))
+    if not prefix_weight:
+        raise MemoryError
+
+    prefix_weight[0] = _prefix_weight
     self.context = prefix_weight
     self.dtor = KwargsDeinit
     return True
