@@ -111,10 +111,10 @@ def ratio(
     """
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     if score_cutoff is not None and score_cutoff > 100:
-        return 0
+        return 0.0
 
     score = indel_normalized_similarity(s1, s2, processor=processor) * 100
     return score if score_cutoff is None or score >= score_cutoff else 0.0
@@ -226,7 +226,7 @@ def _partial_ratio_impl(s1, s2, _score_cutoff):
     used. The score cutoff is not used (_score_cutoff).
     """
     len1 = len(s1)
-    res = ScoreAlignment(0, 0, len1, 0, len1)
+    res = ScoreAlignment(0.0, 0, len1, 0, len1)
     if not len1:
         return res
 
@@ -260,7 +260,7 @@ def _partial_ratio_alignment_impl(s1, s2, score_cutoff):
     """
     len1 = len(s1)
     len2 = len(s2)
-    res = ScoreAlignment(0, 0, len1, 0, len1)
+    res = ScoreAlignment(0.0, 0, len1, 0, len1)
     if not len1:
         return res
 
@@ -412,7 +412,7 @@ def _partial_ratio(s1, s2, score_cutoff):
     # s1 and s2 are already converted
     alignment = _partial_ratio_search_converted(s1, s2, score_cutoff, _partial_ratio_impl)
     if alignment is None:
-        return 0
+        return 0.0
 
     return alignment.score
 
@@ -456,7 +456,7 @@ def partial_ratio(
     """
     alignment = _partial_ratio_search(s1, s2, processor, score_cutoff, _partial_ratio_impl)
     if alignment is None:
-        return 0
+        return 0.0
 
     return alignment.score
 
@@ -548,7 +548,7 @@ def token_sort_ratio(
     """
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     if processor is not None:
         s1 = processor(s1)
@@ -609,7 +609,7 @@ def token_set_ratio(
     """
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     if processor is not None:
         s1 = processor(s1)
@@ -619,7 +619,7 @@ def token_set_ratio(
         score_cutoff = 0
 
     if score_cutoff > 100:
-        return 0
+        return 0.0
 
     s1, s2 = conv_sequences(s1, s2)
 
@@ -629,7 +629,7 @@ def token_set_ratio(
     # in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well
     # see https://github.com/rapidfuzz/RapidFuzz/issues/110
     if not tokens_a or not tokens_b:
-        return 0
+        return 0.0
 
     intersect = tokens_a.intersection(tokens_b)
     diff_ab = tokens_a.difference(tokens_b)
@@ -637,7 +637,7 @@ def token_set_ratio(
 
     # one sentence is part of the other one
     if intersect and (not diff_ab or not diff_ba):
-        return 100
+        return 100.0
 
     diff_ab_joined = _join_splitted_sequence(sorted(diff_ab))
     diff_ba_joined = _join_splitted_sequence(sorted(diff_ba))
@@ -710,7 +710,7 @@ def token_ratio(
     """
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     if processor is not None:
         s1 = processor(s1)
@@ -758,7 +758,7 @@ def partial_token_sort_ratio(
     """
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     if processor is not None:
         s1 = processor(s1)
@@ -806,14 +806,14 @@ def partial_token_set_ratio(
     """
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     if processor is not None:
         s1 = processor(s1)
         s2 = processor(s2)
 
     if score_cutoff is not None and score_cutoff > 100:
-        return 0
+        return 0.0
 
     s1, s2 = conv_sequences(s1, s2)
 
@@ -822,11 +822,11 @@ def partial_token_set_ratio(
     # in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well
     # see https://github.com/rapidfuzz/RapidFuzz/issues/110
     if not tokens_a or not tokens_b:
-        return 0
+        return 0.0
 
     # exit early when there is a common word in both sequences
     if tokens_a.intersection(tokens_b):
-        return 100
+        return 100.0
 
     diff_ab = _join_splitted_sequence(sorted(tokens_a.difference(tokens_b)))
     diff_ba = _join_splitted_sequence(sorted(tokens_b.difference(tokens_a)))
@@ -869,7 +869,7 @@ def partial_token_ratio(
     """
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     if processor is not None:
         s1 = processor(s1)
@@ -879,7 +879,7 @@ def partial_token_ratio(
         score_cutoff = 0
 
     if score_cutoff > 100:
-        return 0
+        return 0.0
 
     s1, s2 = conv_sequences(s1, s2)
 
@@ -890,7 +890,7 @@ def partial_token_ratio(
 
     # exit early when there is a common word in both sequences
     if tokens_a.intersection(tokens_b):
-        return 100
+        return 100.0
 
     diff_ab = tokens_a.difference(tokens_b)
     diff_ba = tokens_b.difference(tokens_a)
@@ -951,7 +951,7 @@ def WRatio(
     """
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     UNBASE_SCALE = 0.95
 
@@ -962,13 +962,13 @@ def WRatio(
     # in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well
     # see https://github.com/rapidfuzz/RapidFuzz/issues/110
     if len(s1) == 0 or len(s2) == 0:
-        return 0
+        return 0.0
 
     if score_cutoff is None:
         score_cutoff = 0
 
     if score_cutoff > 100:
-        return 0
+        return 0.0
 
     len1 = len(s1)
     len2 = len(s2)
@@ -1030,7 +1030,7 @@ def QRatio(
     """
     setupPandas()
     if is_none(s1) or is_none(s2):
-        return 0
+        return 0.0
 
     if processor is not None:
         s1 = processor(s1)
@@ -1038,7 +1038,7 @@ def QRatio(
     # in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well
     # see https://github.com/rapidfuzz/RapidFuzz/issues/110
     if len(s1) == 0 or len(s2) == 0:
-        return 0
+        return 0.0
 
     return ratio(s1, s2, score_cutoff=score_cutoff)
 
