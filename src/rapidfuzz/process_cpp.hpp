@@ -16,105 +16,6 @@
 #include <vector>
 using namespace std::chrono_literals;
 
-template <typename T>
-struct ListMatchElem {
-    ListMatchElem()
-    {}
-    ListMatchElem(T score, int64_t index, PyObjectWrapper choice)
-        : score(score), index(index), choice(std::move(choice))
-    {}
-
-    T score;
-    int64_t index;
-    PyObjectWrapper choice;
-};
-
-template <typename T>
-struct DictMatchElem {
-    DictMatchElem()
-    {}
-    DictMatchElem(T score, int64_t index, PyObjectWrapper choice, PyObjectWrapper key)
-        : score(score), index(index), choice(std::move(choice)), key(std::move(key))
-    {}
-
-    T score;
-    int64_t index;
-    PyObjectWrapper choice;
-    PyObjectWrapper key;
-};
-
-struct DictStringElem {
-    DictStringElem() : index(-1)
-    {}
-    DictStringElem(int64_t index, PyObjectWrapper key, PyObjectWrapper val, RF_StringWrapper proc_val)
-        : index(index), key(std::move(key)), val(std::move(val)), proc_val(std::move(proc_val))
-    {}
-
-    int64_t index;
-    PyObjectWrapper key;
-    PyObjectWrapper val;
-    RF_StringWrapper proc_val;
-};
-
-struct ListStringElem {
-    ListStringElem() : index(-1)
-    {}
-    ListStringElem(int64_t index, PyObjectWrapper val, RF_StringWrapper proc_val)
-        : index(index), val(std::move(val)), proc_val(std::move(proc_val))
-    {}
-
-    int64_t index;
-    PyObjectWrapper val;
-    RF_StringWrapper proc_val;
-};
-
-struct ExtractComp {
-    ExtractComp() : m_scorer_flags(nullptr)
-    {}
-
-    explicit ExtractComp(const RF_ScorerFlags* scorer_flags) : m_scorer_flags(scorer_flags)
-    {}
-
-    template <typename T>
-    bool operator()(T const& a, T const& b) const
-    {
-        if (m_scorer_flags->flags & RF_SCORER_FLAG_RESULT_F64) {
-            return is_first(a, b, m_scorer_flags->optimal_score.f64, m_scorer_flags->worst_score.f64);
-        }
-        if (m_scorer_flags->flags & RF_SCORER_FLAG_RESULT_SIZE_T) {
-            return is_first(a, b, m_scorer_flags->optimal_score.sizet, m_scorer_flags->worst_score.sizet);
-        }
-        else {
-            return is_first(a, b, m_scorer_flags->optimal_score.i64, m_scorer_flags->worst_score.i64);
-        }
-    }
-
-private:
-    template <typename T, typename U>
-    static bool is_first(T const& a, T const& b, U optimal, U worst)
-    {
-        if (optimal > worst) {
-            if (a.score > b.score) {
-                return true;
-            }
-            else if (a.score < b.score) {
-                return false;
-            }
-        }
-        else {
-            if (a.score > b.score) {
-                return false;
-            }
-            else if (a.score < b.score) {
-                return true;
-            }
-        }
-        return a.index < b.index;
-    }
-
-    const RF_ScorerFlags* m_scorer_flags;
-};
-
 struct RF_ScorerWrapper {
     RF_ScorerFunc scorer_func;
 
@@ -217,94 +118,6 @@ bool is_lowest_score_worst(const RF_ScorerFlags* scorer_flags)
     else {
         return scorer_flags->optimal_score.i64 > scorer_flags->worst_score.i64;
     }
-}
-
-template <typename T>
-T get_optimal_score(const RF_ScorerFlags* scorer_flags)
-{
-    if (std::is_same<T, double>::value) {
-        return (T)scorer_flags->optimal_score.f64;
-    }
-    else if (std::is_same<T, size_t>::value) {
-        return (T)scorer_flags->optimal_score.sizet;
-    }
-    else {
-        return (T)scorer_flags->optimal_score.i64;
-    }
-}
-
-template <typename T>
-std::vector<DictMatchElem<T>> extract_dict_impl(const RF_Kwargs* kwargs, const RF_ScorerFlags* scorer_flags,
-                                                RF_Scorer* scorer, const RF_StringWrapper& query,
-                                                const std::vector<DictStringElem>& choices, T score_cutoff,
-                                                T score_hint)
-{
-    std::vector<DictMatchElem<T>> results;
-    results.reserve(choices.size());
-
-    RF_ScorerFunc scorer_func;
-    PyErr2RuntimeExn(scorer->scorer_func_init(&scorer_func, kwargs, 1, &query.string));
-    RF_ScorerWrapper ScorerFunc(scorer_func);
-
-    bool lowest_score_worst = is_lowest_score_worst<T>(scorer_flags);
-
-    for (size_t i = 0; i < choices.size(); ++i) {
-        if (i % 1000 == 0)
-            if (PyErr_CheckSignals() != 0) throw std::runtime_error("");
-
-        T score;
-        ScorerFunc.call(&choices[i].proc_val.string, score_cutoff, score_hint, &score);
-
-        if (lowest_score_worst) {
-            if (score >= score_cutoff) {
-                results.emplace_back(score, choices[i].index, choices[i].val, choices[i].key);
-            }
-        }
-        else {
-            if (score <= score_cutoff) {
-                results.emplace_back(score, choices[i].index, choices[i].val, choices[i].key);
-            }
-        }
-    }
-
-    return results;
-}
-
-template <typename T>
-std::vector<ListMatchElem<T>> extract_list_impl(const RF_Kwargs* kwargs, const RF_ScorerFlags* scorer_flags,
-                                                RF_Scorer* scorer, const RF_StringWrapper& query,
-                                                const std::vector<ListStringElem>& choices, T score_cutoff,
-                                                T score_hint)
-{
-    std::vector<ListMatchElem<T>> results;
-    results.reserve(choices.size());
-
-    RF_ScorerFunc scorer_func;
-    PyErr2RuntimeExn(scorer->scorer_func_init(&scorer_func, kwargs, 1, &query.string));
-    RF_ScorerWrapper ScorerFunc(scorer_func);
-
-    bool lowest_score_worst = is_lowest_score_worst<T>(scorer_flags);
-
-    for (size_t i = 0; i < choices.size(); ++i) {
-        if (i % 1000 == 0)
-            if (PyErr_CheckSignals() != 0) throw std::runtime_error("");
-
-        T score;
-        ScorerFunc.call(&choices[i].proc_val.string, score_cutoff, score_hint, &score);
-
-        if (lowest_score_worst) {
-            if (score >= score_cutoff) {
-                results.emplace_back(score, choices[i].index, choices[i].val);
-            }
-        }
-        else {
-            if (score <= score_cutoff) {
-                results.emplace_back(score, choices[i].index, choices[i].val);
-            }
-        }
-    }
-
-    return results;
 }
 
 int64_t any_round(double score)
@@ -1012,6 +825,8 @@ struct TopKSink {
     T optimal_score;
     bool higher_is_better;
     bool exclude_self; /* skip the column with the same index as the query */
+    /* added to the columns of the kernel, when the choices are passed in multiple chunks */
+    int64_t col_offset = 0;
 
     ScoreT* scores;             /* rows x k, sorted best first. Represents every value of T exactly */
     int64_t* indices;           /* rows x k */
@@ -1101,7 +916,7 @@ struct TopKSink {
                     row_cutoff[r] = sink->better_score(row_cutoff[r],
                                                        sink->shared_cutoff[row].load(std::memory_order_relaxed));
                     /* another tile found k optimal matches with smaller indices than all columns of this tile */
-                    if (sink->shared_optimal_index[row].load(std::memory_order_relaxed) < col_begin)
+                    if (sink->shared_optimal_index[row].load(std::memory_order_relaxed) < col_begin + sink->col_offset)
                         mark_optimal(r);
                 }
             }
@@ -1133,7 +948,7 @@ struct TopKSink {
                 /* scores not reaching the cutoff passed to the scorer are not exact */
                 if (sink->is_better(call_cutoff, scores[r]) || sink->is_better(row_cutoff[r], scores[r])) continue;
                 if (sink->exclude_self && rows[r] == col) continue;
-                insert(r, {scores[r], col});
+                insert(r, {scores[r], col + sink->col_offset});
             }
         }
 
@@ -1424,6 +1239,86 @@ static void within_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kwa
         }
     }
 }
+
+/**
+ * @brief the k best matches of a single query, with the choices passed in consecutive chunks
+ *
+ * Used by extract and extractOne, which preprocess the choices chunk by chunk, so they can stop once k
+ * choices reached the optimal score without preprocessing the remaining choices. The matches are ordered
+ * by score and then by index like in topk_impl. When k covers all choices, the matches reaching the cutoff
+ * are collected and sorted once in finish, which is cheaper than maintaining the k best matches.
+ */
+template <typename T>
+struct ExtractTopK {
+    std::vector<RF_StringWrapper> query;
+    CdistBlocks blocks;
+    bool collect_all;
+    std::vector<T> scores;
+    std::vector<int64_t> indices;
+    TopKSink<T, T> sink;
+    WithinSink<T, T> all_sink;
+    std::vector<TopKEntry<T>> all_matches;
+    int64_t col_offset = 0;
+
+    ExtractTopK(const RF_ScorerFlags* scorer_flags, RF_StringWrapper query_, int64_t k, bool collect_all_,
+                T score_cutoff, T optimal_score, T worst_score)
+        : collect_all(collect_all_),
+          scores(static_cast<size_t>(collect_all_ ? 0 : k)),
+          indices(static_cast<size_t>(collect_all_ ? 0 : k)),
+          sink(1, k, score_cutoff, optimal_score, worst_score, false, scores.data(), indices.data()),
+          all_sink(score_cutoff, optimal_score, worst_score, false)
+    {
+        query.push_back(std::move(query_));
+        blocks = cdist_build_blocks(query, scorer_flags);
+    }
+
+    /* compares the query with the next chunk of choices */
+    void add(const RF_Kwargs* kwargs, RF_Scorer* scorer, const std::vector<RF_StringWrapper>& choices, int workers,
+             T score_hint)
+    {
+        if (collect_all) {
+            cdist_kernel<T>(kwargs, scorer, query, &choices, blocks, workers, score_hint, all_sink);
+            for (auto& chunk : all_sink.chunks)
+                for (const auto& match : chunk)
+                    all_matches.push_back({match.score, match.col + col_offset});
+            all_sink.chunks.clear();
+        }
+        else {
+            cdist_kernel<T>(kwargs, scorer, query, &choices, blocks, workers, score_hint, sink);
+            sink.col_offset += static_cast<int64_t>(choices.size());
+        }
+        col_offset += static_cast<int64_t>(choices.size());
+    }
+
+    /* k matches reached the optimal score, so later choices can not be part of the result */
+    bool done() const
+    {
+        return !collect_all && sink.shared_optimal_index[0].load(std::memory_order_relaxed) != INT64_MAX;
+    }
+
+    /* orders the collected matches, has to be called after the last chunk */
+    void finish()
+    {
+        if (!collect_all) return;
+        std::sort(all_matches.begin(), all_matches.end(),
+                  [&](const TopKEntry<T>& a, const TopKEntry<T>& b) { return sink.is_better(a, b); });
+    }
+
+    int64_t size() const
+    {
+        return collect_all ? static_cast<int64_t>(all_matches.size()) : sink.found[0];
+    }
+
+    T score(int64_t i) const
+    {
+        return collect_all ? all_matches[static_cast<size_t>(i)].score : scores[static_cast<size_t>(i)];
+    }
+
+    int64_t index(int64_t i) const
+    {
+        return collect_all ? all_matches[static_cast<size_t>(i)].index : indices[static_cast<size_t>(i)];
+    }
+};
 
 /* sink of cdist_kernel collecting the matches with the best score of each row */
 template <typename T>

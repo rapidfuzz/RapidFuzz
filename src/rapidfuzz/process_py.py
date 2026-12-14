@@ -135,6 +135,7 @@ def extractOne(
     processor=None,
     score_cutoff=None,
     score_hint=None,
+    workers=1,
     scorer_kwargs=None,
 ):
     """
@@ -166,6 +167,11 @@ def extractOne(
         Optional argument for an expected score to be passed to the scorer.
         This is used to select a faster implementation. Default is None,
         which deactivates this behaviour.
+    workers : int, optional
+        The calculation is subdivided into workers sections and evaluated in parallel.
+        Supply -1 to use all available CPU cores. Larger values are capped to the number of CPU cores.
+        This only has an effect for scorers using the RapidFuzz C-API, since they can run
+        without the Python GIL. Other scorers ignore it and run on a single thread.
     scorer_kwargs : dict[str, Any], optional
         keyword arguments passed to the scorer, e.g. ``{"weights": (1, 2, 1)}`` to pass
         weights to `Levenshtein.distance`
@@ -253,7 +259,7 @@ def extractOne(
     None
 
     """
-    _ = score_hint
+    _ = workers, score_hint
     scorer_kwargs = scorer_kwargs or {}
     worst_score, optimal_score = _get_scorer_flags_py(scorer, scorer_kwargs)
     lowest_score_worst = optimal_score > worst_score
@@ -311,6 +317,7 @@ def extract(
     limit=5,
     score_cutoff=None,
     score_hint=None,
+    workers=1,
     scorer_kwargs=None,
 ):
     """
@@ -345,6 +352,11 @@ def extract(
         Optional argument for an expected score to be passed to the scorer.
         This is used to select a faster implementation. Default is None,
         which deactivates this behaviour.
+    workers : int, optional
+        The calculation is subdivided into workers sections and evaluated in parallel.
+        Supply -1 to use all available CPU cores. Larger values are capped to the number of CPU cores.
+        This only has an effect for scorers using the RapidFuzz C-API, since they can run
+        without the Python GIL. Other scorers ignore it and run on a single thread.
     scorer_kwargs : dict[str, Any], optional
         keyword arguments passed to the scorer, e.g. ``{"weights": (1, 2, 1)}`` to pass
         weights to `Levenshtein.distance`
@@ -377,6 +389,7 @@ def extract(
         has the `highest similarity`/`smallest distance`.
 
     """
+    _ = workers
     scorer_kwargs = scorer_kwargs or {}
     worst_score, optimal_score = _get_scorer_flags_py(scorer, scorer_kwargs)
     lowest_score_worst = optimal_score > worst_score

@@ -48,6 +48,7 @@ def extractOne(
     processor: None = None,
     score_cutoff: float,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_StringType2, float, _KeyType] | None: ...
 @overload
@@ -59,6 +60,7 @@ def extractOne(
     processor: None = None,
     score_cutoff: None = None,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_StringType2, float, _KeyType]: ...
 @overload
@@ -70,6 +72,7 @@ def extractOne(
     processor: None = None,
     score_cutoff: float,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_StringType2, float, int] | None: ...
 @overload
@@ -81,6 +84,7 @@ def extractOne(
     processor: None = None,
     score_cutoff: None = None,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_StringType2, float, int]: ...
 @overload
@@ -92,6 +96,7 @@ def extractOne(
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
     score_cutoff: float,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_UnprocessedType2, float, _KeyType] | None: ...
 @overload
@@ -103,6 +108,7 @@ def extractOne(
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
     score_cutoff: None = None,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_UnprocessedType2, float, _KeyType]: ...
 @overload
@@ -114,6 +120,7 @@ def extractOne(
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
     score_cutoff: float,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_UnprocessedType2, float, int] | None: ...
 @overload
@@ -125,6 +132,7 @@ def extractOne(
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
     score_cutoff: None = None,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_UnprocessedType2, float, int]: ...
 @overload
@@ -136,6 +144,7 @@ def extractOne(
     processor: None = None,
     score_cutoff: _ResultType,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_StringType2, _ResultType, _KeyType] | None: ...
 @overload
@@ -147,6 +156,7 @@ def extractOne(
     processor: None = None,
     score_cutoff: None = None,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_StringType2, _ResultType, _KeyType]: ...
 @overload
@@ -158,6 +168,7 @@ def extractOne(
     processor: None = None,
     score_cutoff: _ResultType,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_StringType2, _ResultType, int] | None: ...
 @overload
@@ -169,6 +180,7 @@ def extractOne(
     processor: None = None,
     score_cutoff: None = None,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_StringType2, _ResultType, int]: ...
 @overload
@@ -180,6 +192,7 @@ def extractOne(
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], _StringType1],
     score_cutoff: _ResultType,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_UnprocessedType2, _ResultType, _KeyType] | None: ...
 @overload
@@ -191,6 +204,7 @@ def extractOne(
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], _StringType1],
     score_cutoff: None = None,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_UnprocessedType2, _ResultType, _KeyType]: ...
 @overload
@@ -202,6 +216,7 @@ def extractOne(
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], _StringType1],
     score_cutoff: _ResultType,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_UnprocessedType2, _ResultType, int] | None: ...
 @overload
@@ -213,6 +228,7 @@ def extractOne(
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], _StringType1],
     score_cutoff: None = None,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> tuple[_UnprocessedType2, _ResultType, int]: ...
 
@@ -228,6 +244,7 @@ def extract(
     limit: int | None = 5,
     score_cutoff: float | None = None,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> list[tuple[_StringType2, float, _KeyType]]: ...
 @overload
@@ -240,6 +257,7 @@ def extract(
     limit: int | None = 5,
     score_cutoff: float | None = None,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> list[tuple[_StringType2, float, int]]: ...
 @overload
@@ -252,6 +270,7 @@ def extract(
     limit: int | None = 5,
     score_cutoff: float | None = None,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> list[tuple[_UnprocessedType2, float, _KeyType]]: ...
 @overload
@@ -264,6 +283,7 @@ def extract(
     limit: int | None = 5,
     score_cutoff: float | None = None,
     score_hint: float | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> list[tuple[_UnprocessedType2, float, int]]: ...
 @overload
@@ -276,6 +296,7 @@ def extract(
     limit: int | None = 5,
     score_cutoff: _ResultType | None = None,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> list[tuple[_StringType2, _ResultType, _KeyType]]: ...
 @overload
@@ -288,6 +309,7 @@ def extract(
     limit: int | None = 5,
     score_cutoff: _ResultType | None = None,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> list[tuple[_StringType2, _ResultType, int]]: ...
 @overload
@@ -300,6 +322,7 @@ def extract(
     limit: int | None = 5,
     score_cutoff: _ResultType | None = None,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> list[tuple[_UnprocessedType2, _ResultType, _KeyType]]: ...
 @overload
@@ -312,6 +335,7 @@ def extract(
     limit: int | None = 5,
     score_cutoff: _ResultType | None = None,
     score_hint: _ResultType | None = None,
+    workers: int = 1,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> list[tuple[_UnprocessedType2, _ResultType, int]]: ...
 
