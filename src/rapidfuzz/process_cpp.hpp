@@ -487,61 +487,38 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
         return;
     }
 
-    struct LoopJob final : ThreadPool::Job {
-        Func& func;
-        int64_t rows;
-        int64_t step_size;
-        int64_t step_count;
-        std::atomic<int64_t> next_step{0};
-        std::atomic<bool> cancelled{false};
-        std::exception_ptr exception = nullptr;
-        std::atomic<int> exceptions_occurred{0};
+    /* the calling thread works as well, so workers - 1 threads of the pool help. Threads that fail to start
+     * (e.g. in restricted containers or because of resource limits) only reduce the parallelism */
+    size_t wanted_helpers = static_cast<size_t>(workers - 1);
+    SharedThreadPool::Lease pool = SharedThreadPool::acquire();
+    size_t helpers = pool ? std::min(pool.get()->reserve(wanted_helpers), wanted_helpers) : 0;
 
-        LoopJob(Func& func_, int64_t rows_, int64_t step_size_, int64_t step_count_)
-            : func(func_), rows(rows_), step_size(step_size_), step_count(step_count_)
-        {}
+    ParallelLoopJob<Func> job(func, rows, step_size, step_count);
+    if (helpers) pool.get()->submit(job, helpers);
 
-        void work() noexcept override
-        {
-            for (;;) {
-                int64_t step = next_step.fetch_add(1, std::memory_order_relaxed);
-                if (step >= step_count) return;
-                /* skip work after an exception or interrupt */
-                if (cancelled.load(std::memory_order_relaxed)) continue;
-
-                try {
-                    int64_t row = step * step_size;
-                    func(row, std::min(row + step_size, rows));
-                }
-                catch (...) {
-                    cancelled.store(true, std::memory_order_relaxed);
-                    /* only store first exception */
-                    if (exceptions_occurred.fetch_add(1) == 0) exception = std::current_exception();
-                }
-            }
-        }
+    /* checking for KeyboardInterrupt requires the GIL, so it is only done once a second */
+    bool interrupted = false;
+    auto last_check = std::chrono::steady_clock::now();
+    auto check_interrupt = [&] {
+        auto now = std::chrono::steady_clock::now();
+        if (now - last_check < 1s) return false;
+        last_check = now;
+        interrupted = interrupted || KeyboardInterruptOccured(save);
+        return interrupted;
     };
 
-    /* threads that fail to start (e.g. in restricted containers or because of resource limits) only reduce
-     * the parallelism. Without any thread everything runs on the calling thread */
-    SharedThreadPool::Lease pool = SharedThreadPool::acquire();
-    size_t threads = pool ? std::min(pool.get()->reserve(static_cast<size_t>(workers)), static_cast<size_t>(workers)) : 0;
-    if (threads == 0) {
-        run_serial();
-        return;
-    }
+    job.run(check_interrupt);
 
-    LoopJob job(func, rows, step_size, step_count);
-    pool.get()->submit(job, threads);
-    while (!pool.get()->wait_for(job, 1s)) {
-        if (KeyboardInterruptOccured(save)) {
-            job.cancelled.store(true, std::memory_order_relaxed);
-            while (!pool.get()->wait_for(job, 1s)) {}
-            PyEval_RestoreThread(save);
-            throw std::runtime_error("");
+    if (helpers) {
+        /* helpers that did not start yet are not needed anymore */
+        pool.get()->retire(job);
+        while (!pool.get()->wait_for(job, 1s)) {
+            if (check_interrupt()) job.cancelled.store(true, std::memory_order_relaxed);
         }
     }
+
     PyEval_RestoreThread(save);
+    if (interrupted) throw std::runtime_error("");
 
     if (job.exception) std::rethrow_exception(job.exception);
 }

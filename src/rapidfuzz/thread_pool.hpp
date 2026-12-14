@@ -5,6 +5,7 @@
 #include <mutex>
 #include <thread>
 #include <vector>
+#include <stdexcept>
 
 #ifndef _WIN32
 #    include <pthread.h>
@@ -84,8 +85,15 @@ public:
             m_work_cv.notify_all();
     }
 
+    /* no further threads start working on job, e.g. because the caller already completed it */
+    void retire(Job& job) noexcept
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        retire_locked(job);
+    }
+
     /**
-     * @brief waits until all threads working on job are done
+     * @brief waits until the job is retired and all threads working on it are done
      * @return false when timeout passed first
      */
     template <typename Rep, typename Period>
@@ -96,6 +104,16 @@ public:
     }
 
 private:
+    void retire_locked(Job& job) noexcept
+    {
+        if (job.finished) return;
+        job.finished = true;
+        Job** link = &m_jobs;
+        while (*link != &job)
+            link = &(*link)->next;
+        *link = job.next;
+    }
+
     Job* next_job()
     {
         for (Job* job = m_jobs; job; job = job->next)
@@ -118,13 +136,7 @@ private:
             lock.lock();
 
             /* work() only returns when no work is left, so no other thread needs to join */
-            if (!job->finished) {
-                job->finished = true;
-                Job** link = &m_jobs;
-                while (*link != job)
-                    link = &(*link)->next;
-                *link = job->next;
-            }
+            retire_locked(*job);
             if (--job->running == 0) m_done_cv.notify_all();
         }
     }
@@ -279,3 +291,49 @@ inline SharedThreadPool::Lease SharedThreadPool::acquire() noexcept
     ++state.users;
     return Lease(state.pool);
 }
+
+/* calls func(row, row_end) for the steps of a parallel loop */
+template <typename Func>
+struct ParallelLoopJob final : ThreadPool::Job {
+    Func& func;
+    int64_t rows;
+    int64_t step_size;
+    int64_t step_count;
+    std::atomic<int64_t> next_step{0};
+    std::atomic<bool> cancelled{false};
+    std::exception_ptr exception = nullptr;
+    std::atomic<int> exceptions_occurred{0};
+
+    ParallelLoopJob(Func& func_, int64_t rows_, int64_t step_size_, int64_t step_count_)
+        : func(func_), rows(rows_), step_size(step_size_), step_count(step_count_)
+    {}
+
+    /* processes steps until none are left. after_step returns true to cancel the remaining steps */
+    template <typename AfterStep>
+    void run(AfterStep&& after_step) noexcept
+    {
+        for (;;) {
+            int64_t step = next_step.fetch_add(1, std::memory_order_relaxed);
+            if (step >= step_count) return;
+            /* skip work after an exception or interrupt */
+            if (cancelled.load(std::memory_order_relaxed)) continue;
+
+            try {
+                int64_t row = step * step_size;
+                func(row, std::min(row + step_size, rows));
+            }
+            catch (...) {
+                cancelled.store(true, std::memory_order_relaxed);
+                /* only store first exception */
+                if (exceptions_occurred.fetch_add(1) == 0) exception = std::current_exception();
+            }
+
+            if (after_step()) cancelled.store(true, std::memory_order_relaxed);
+        }
+    }
+
+    void work() noexcept override
+    {
+        run([] { return false; });
+    }
+};
