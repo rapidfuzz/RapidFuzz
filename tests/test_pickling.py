@@ -63,6 +63,16 @@ def test_public_scorer_roundtrip(scorer):
     assert pickle.loads(pickle.dumps(scorer)) is scorer
 
 
+def test_matcher_duplicate_keys_roundtrip():
+    pd = pytest.importorskip("pandas")
+    choices = pd.Series(["apple", "banana", "pear"], index=["x", "y", "x"])
+    matcher = process.Matcher(choices, fuzz.ratio)
+    restored = pickle.loads(pickle.dumps(matcher))
+    assert restored.keys == matcher.keys
+    assert restored.choices == matcher.choices
+    assert restored.topk(["apple", "pear"]).indices.tolist() == [[0], [2]]
+
+
 def test_extract_with_unpickled_scorer():
     scorer = pickle.loads(pickle.dumps(Levenshtein.distance))
     assert process.extractOne("abc", ["abd", "xyz"], scorer=scorer)[:2] == ("abd", 1)

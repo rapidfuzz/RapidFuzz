@@ -177,7 +177,7 @@ class Matcher:
     def __reduce__(self):
         # the preprocessed choices are not picklable, so the Matcher is recreated from its arguments
         keys = self.keys
-        choices = self.choices if keys is None else dict(zip(keys, self.choices, strict=True))
+        choices = self.choices if keys is None else process_py._KeyedChoices(keys, self.choices)
         kwargs = {"processor": self._processor, "scorer_kwargs": self._scorer_kwargs}
         return (rebuild, ("rapidfuzz.process", "Matcher", (choices, self._scorer), kwargs))
 
