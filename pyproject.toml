@@ -55,6 +55,8 @@ wheel.exclude = [
   "**.cpp",
   "**.hpp",
   "**.h",
+  # rapidfuzz.h describes the C-API used to write custom scorers and is installed on purpose
+  "!**/rapidfuzz.h",
   "CMakeLists.txt"
 ]
 wheel.packages = ["src/rapidfuzz"]

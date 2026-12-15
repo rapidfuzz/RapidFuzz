@@ -18,6 +18,7 @@ from cpp_common cimport (
     get_score_cutoff_f64,
     get_score_cutoff_i64,
     get_score_cutoff_size_t,
+    InitKwargs,
     is_none
 )
 from cpython cimport Py_buffer
@@ -291,7 +292,7 @@ cdef list extract_matches(query, choices, RF_Scorer* scorer, processor, limit, s
     cdef RF_ScorerFlags flags
     cdef int c_workers = PyNumber_Index(workers)
     kwargs_context = RF_KwargsWrapper()
-    scorer.kwargs_init(&kwargs_context.kwargs, scorer_kwargs.copy() if scorer_kwargs else {})
+    InitKwargs(scorer, &kwargs_context.kwargs, scorer_kwargs.copy() if scorer_kwargs else {})
     scorer.get_scorer_flags(&kwargs_context.kwargs, &flags)
 
     if flags.flags & RF_SCORER_FLAG_RESULT_F64:
@@ -636,7 +637,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query = processor(query)
 
     kwargs_context = RF_KwargsWrapper()
-    scorer_context.kwargs_init(&kwargs_context.kwargs, scorer_kwargs)
+    InitKwargs(scorer_context, &kwargs_context.kwargs, scorer_kwargs)
     scorer_context.get_scorer_flags(&kwargs_context.kwargs, &scorer_flags)
 
     processor_capsule = getattr(processor, '_RF_Preprocess', processor)
@@ -873,7 +874,7 @@ def cdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None, 
     scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
 
     kwargs_context = RF_KwargsWrapper()
-    scorer_context.kwargs_init(&kwargs_context.kwargs, scorer_kwargs)
+    InitKwargs(scorer_context, &kwargs_context.kwargs, scorer_kwargs)
     scorer_context.get_scorer_flags(&kwargs_context.kwargs, &scorer_flags)
 
     proc_queries = preprocess(&scorer_flags, queries, processor, workers)
@@ -907,7 +908,7 @@ def cpdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None,
     scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
 
     kwargs_context = RF_KwargsWrapper()
-    scorer_context.kwargs_init(&kwargs_context.kwargs, scorer_kwargs)
+    InitKwargs(scorer_context, &kwargs_context.kwargs, scorer_kwargs)
     scorer_context.get_scorer_flags(&kwargs_context.kwargs, &scorer_flags)
 
     return cpdist_cpp(
@@ -960,7 +961,7 @@ cdef class Matcher:
 
         self._processor = processor
         self._scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
-        self._scorer_context.kwargs_init(&self._kwargs_context.kwargs, self._scorer_kwargs)
+        InitKwargs(self._scorer_context, &self._kwargs_context.kwargs, self._scorer_kwargs)
         self._scorer_context.get_scorer_flags(&self._kwargs_context.kwargs, &self._scorer_flags)
         self._proc_choices = preprocess(&self._scorer_flags, self.choices, processor, 1)
 

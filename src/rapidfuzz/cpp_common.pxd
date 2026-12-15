@@ -568,12 +568,15 @@ cdef inline bool CheckKwargs(dict kwargs, tuple allowed) except False:
         raise TypeError("Got unexpected keyword arguments: ", ", ".join(map(str, unexpected)))
     return True
 
-cdef inline bool NoKwargsInit(RF_Kwargs* self, dict kwargs) except False:
-    if len(kwargs):
-        raise TypeError("Got unexpected keyword arguments: ", ", ".join(kwargs.keys()))
+cdef inline bool InitKwargs(const RF_Scorer* scorer, RF_Kwargs* kwargs, dict scorer_kwargs) except False:
+    if scorer.kwargs_init != NULL:
+        return scorer.kwargs_init(kwargs, scorer_kwargs)
 
-    self.context = NULL
-    self.dtor = NULL
+    if scorer_kwargs:
+        raise TypeError("Got unexpected keyword arguments: ", ", ".join(map(str, scorer_kwargs)))
+
+    kwargs.context = NULL
+    kwargs.dtor = NULL
     return True
 
 cdef inline RF_Scorer CreateScorerContext(RF_KwargsInit kwargs_init, RF_GetScorerFlags get_scorer_flags, RF_ScorerFuncInit scorer_func_init, RF_UncachedScorerFunc uncached_scorer_func) noexcept:

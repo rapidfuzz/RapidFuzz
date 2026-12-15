@@ -26,7 +26,7 @@ typedef enum RF_StringType {
  */
 typedef struct _RF_String {
     /**
-     * @brief destructor for RF_String
+     * @brief destructor for RF_String (optional)
      *
      * @param self pointer to RF_String instance to destruct
      */
@@ -83,7 +83,7 @@ typedef struct {
  */
 typedef struct _RF_Kwargs {
     /**
-     * @brief destructor for RF_Kwargs
+     * @brief destructor for RF_Kwargs (optional)
      *
      * @param self pointer to RF_Kwargs instance to destruct
      */
@@ -137,7 +137,7 @@ typedef struct _RF_Error {
  */
 typedef struct _RF_ScorerFunc {
     /**
-     * @brief Destructor for RF_ScorerFunc
+     * @brief Destructor for RF_ScorerFunc (optional)
      *
      * @param self pointer to RF_ScorerFunc instance to destruct
      */
@@ -290,11 +290,14 @@ typedef bool (*RF_GetScorerFlags)(const RF_Kwargs* kwargs, RF_ScorerFlags* score
 
 /**
  * @brief struct describing a Scorer callback function.
+ *
+ * kwargs_init is optional: when it is NULL the scorer takes no keyword arguments, and RapidFuzz rejects any
+ * it is given and passes an RF_Kwargs with NULL members.
  */
 typedef struct {
 #define SCORER_STRUCT_VERSION ((uint32_t)4)
     uint32_t version;                   /**< version number of the structure. Set to SCORER_STRUCT_VERSION */
-    RF_KwargsInit kwargs_init;          /**< keyword argument constructor */
+    RF_KwargsInit kwargs_init;          /**< keyword argument constructor (optional) */
     RF_GetScorerFlags get_scorer_flags; /**< function to retrieve additional information about the scorer */
     RF_ScorerFuncInit scorer_func_init; /**< scorer constructor */
     RF_UncachedScorerFunc uncached_scorer_func; /**< uncached scorer */

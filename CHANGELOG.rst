@@ -83,6 +83,10 @@ Fixed
   * ``Editops``/``Opcodes`` apply now throw an IndexError instead of reading/writing out of bounds
     when manually created operations do not fit the passed strings
 
+* C API:
+
+  * fix missing rapidfuzz.h header in package
+
 Changed
 ~~~~~~~
 * update to unicode 18 for default_process
