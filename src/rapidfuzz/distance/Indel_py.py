@@ -11,7 +11,6 @@ from rapidfuzz._common_py import (
 )
 from rapidfuzz._utils import is_none, setupPandas
 from rapidfuzz.distance.LCSseq_py import (
-    _block_similarity as lcs_seq_block_similarity,
     _similarity as lcs_seq_similarity,
     editops as lcs_seq_editops,
     opcodes as lcs_seq_opcodes,
@@ -77,18 +76,6 @@ def distance(
 def _distance(s1, s2, *, score_cutoff=None):
     maximum = len(s1) + len(s2)
     lcs_sim = lcs_seq_similarity(s1, s2)
-    dist = maximum - 2 * lcs_sim
-    return dist if (score_cutoff is None or dist <= score_cutoff) else score_cutoff + 1
-
-
-def _block_distance(
-    block,
-    s1,
-    s2,
-    score_cutoff=None,
-):
-    maximum = len(s1) + len(s2)
-    lcs_sim = lcs_seq_block_similarity(block, s1, s2)
     dist = maximum - 2 * lcs_sim
     return dist if (score_cutoff is None or dist <= score_cutoff) else score_cutoff + 1
 
@@ -193,18 +180,6 @@ def _normalized_distance(s1, s2, *, score_cutoff=None):
     return norm_dist if (score_cutoff is None or norm_dist <= score_cutoff) else 1.0
 
 
-def _block_normalized_distance(
-    block,
-    s1,
-    s2,
-    score_cutoff=None,
-):
-    maximum = len(s1) + len(s2)
-    dist = _block_distance(block, s1, s2)
-    norm_dist = dist / maximum if maximum else 0.0
-    return norm_dist if (score_cutoff is None or norm_dist <= score_cutoff) else 1.0
-
-
 def normalized_similarity(
     s1,
     s2,
@@ -267,17 +242,6 @@ def normalized_similarity(
 
     s1, s2 = conv_sequences(s1, s2)
     norm_dist = _normalized_distance(s1, s2)
-    norm_sim = 1.0 - norm_dist
-    return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0.0
-
-
-def _block_normalized_similarity(
-    block,
-    s1,
-    s2,
-    score_cutoff=None,
-):
-    norm_dist = _block_normalized_distance(block, s1, s2)
     norm_sim = 1.0 - norm_dist
     return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0.0
 
