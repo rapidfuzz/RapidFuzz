@@ -14,12 +14,12 @@ extern "C" {
 /**
  * @brief string types
  */
-enum RF_StringType {
+typedef enum RF_StringType {
     RF_UINT8,  /**< char type uint8_t */
     RF_UINT16, /**< char type uint16_t */
     RF_UINT32, /**< char type uint32_t */
     RF_UINT64  /**< char type uint64_t */
-};
+} RF_StringType;
 
 /**
  * @brief basic string type used for all strings in RapidFuzz
