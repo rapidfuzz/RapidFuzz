@@ -1031,7 +1031,7 @@ class Matcher:
             with themselves.
         k : int, optional
             number of matches returned for each query. Default is 1. There are at most ``len(choices)``
-            matches, so larger values return ``len(choices)`` columns.
+            matches, so larger values return ``len(choices)`` columns. A zero value skips scoring.
         score_cutoff : Any, optional
             Optional argument for a score threshold. Matches with a worse score are not returned. When an
             edit distance is used this represents the maximum edit distance, otherwise the minimum similarity.
@@ -1091,6 +1091,8 @@ class Matcher:
         k = min(k, len(self._proc_choices))
         scores = np.full((len(proc_queries), k), padding, dtype=dtype)
         indices = np.full((len(proc_queries), k), -1, dtype=np.int64)
+        if k == 0:
+            return TopKResult(indices, scores)
 
         for i, proc_query in enumerate(proc_queries):
             if is_none(proc_query):

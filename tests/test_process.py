@@ -1503,6 +1503,21 @@ def test_matcher_choices_and_keys(impl, processor):
     assert matcher.keys[res.indices[0, 0]] == "y"
 
 
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+@pytest.mark.parametrize("queries", [None, ["apples", "bananas"]])
+def test_matcher_topk_zero_skips_scoring(impl, queries):
+    np = pytest.importorskip("numpy")
+
+    def scorer(*_args, **_kwargs):
+        pytest.fail("topk should not score matches when k is zero")
+
+    matcher = impl.Matcher(["apple", "banana"], scorer)
+    result = matcher.topk(queries, k=0)
+    assert result.indices.shape == result.scores.shape == (2, 0)
+    assert result.indices.dtype == np.int64
+    assert result.scores.dtype == np.float64
+
+
 def test_matcher_topk_python_scorer():
     """scorers without the C-API use the pure Python implementation"""
     np = pytest.importorskip("numpy")
