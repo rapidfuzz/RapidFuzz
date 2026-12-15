@@ -1,0 +1,15 @@
+build*/
+_skbuild/
+dist/
+.venv/
+**/__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+.idea/
+.vscode/
+.claude/
+.review-findings/
+*.so
