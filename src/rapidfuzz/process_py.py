@@ -568,6 +568,8 @@ def _score_row(scores, score_multiplier, dtype):
             # assumed by the overflow check above, not in the scorer's dtype.
             if row.dtype.kind in "iu" and row.dtype.itemsize < 8:
                 row = row.astype(np.int64)
+            elif row.dtype.kind == "f" and row.dtype.itemsize < 8:
+                row = row.astype(np.float64)
             row = row * score_multiplier
         if not is_integer:
             return row
@@ -582,6 +584,8 @@ def _score_row(scores, score_multiplier, dtype):
             # casting from int64 wraps around like _integer_score
             return row.astype(np.int64).astype(dtype)
 
+    # Mixed rows can reach the fallback before widening. Avoid scaling in the scorer's NumPy dtype.
+    scores = (score.item() if isinstance(score, (np.integer, np.floating)) else score for score in scores)
     if is_integer:
         return [_integer_score(score * score_multiplier, dtype) for score in scores]
     return [score * score_multiplier for score in scores]

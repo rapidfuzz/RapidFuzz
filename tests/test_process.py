@@ -1040,6 +1040,48 @@ def test_matrix_narrow_scorer_multiplier(func, scalar, dtype, multiplier):
 
 @pytest.mark.parametrize("func", [process.cdist, process.cpdist, _matcher_all])
 @pytest.mark.parametrize(
+    ("scalar", "score", "dtype", "multiplier", "expected"),
+    [
+        ("float16", 0.1, "uint8", 255, 25),
+        ("float32", 0.145, "uint8", 100, 14),
+        ("float16", 100, "float64", 1000, 100000),
+        ("float16", 100, "int32", 1000, 100000),
+        ("float16", 1, "float64", 1e20, 1e20),
+    ],
+)
+def test_matrix_narrow_float_scorer_multiplier(func, scalar, score, dtype, multiplier, expected):
+    np = pytest.importorskip("numpy")
+    scorer = _constant_scorer(np.dtype(scalar).type(score))
+    result = func(["a"], ["a"], scorer=scorer, dtype=dtype, score_multiplier=multiplier)
+    assert result.item() == expected
+
+
+@pytest.mark.parametrize("func", [process.cdist, process.cpdist, _matcher_all])
+@pytest.mark.parametrize(
+    ("scalar", "score", "other_scalar", "other_score", "dtype", "multiplier", "expected"),
+    [
+        ("float16", 1, "float64", 2, "float64", 1e20, [1e20, 2e20]),
+        ("float32", 0.145, "float64", 1e16, "int64", 100, [14, 10**18]),
+        ("float16", 100, None, 2**64 + 5, "uint8", 1000, [160, 136]),
+        ("float16", 100, "int64", 2**57, "float64", 1000, [100000, 2**57 * 1000]),
+    ],
+)
+def test_matrix_narrow_float_scorer_mixed_rows(
+    func, scalar, score, other_scalar, other_score, dtype, multiplier, expected
+):
+    np = pytest.importorskip("numpy")
+    other = other_score if other_scalar is None else np.dtype(other_scalar).type(other_score)
+    scores = [np.dtype(scalar).type(score), other]
+
+    def scorer(_query, choice, **kwargs):
+        return scores[int(choice)]
+
+    result = func(["a", "b"], ["0", "1"], scorer=scorer, dtype=dtype, score_multiplier=multiplier)
+    assert np.array_equal(result, np.broadcast_to(expected, result.shape))
+
+
+@pytest.mark.parametrize("func", [process.cdist, process.cpdist, _matcher_all])
+@pytest.mark.parametrize(
     ("scorer", "dtype", "score_multiplier", "expected"),
     [
         # fuzz.ratio("abc", "abc") == 100
