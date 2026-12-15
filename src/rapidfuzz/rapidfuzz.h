@@ -112,7 +112,7 @@ typedef bool (*RF_KwargsInit)(RF_Kwargs* self, PyObject* kwargs);
  */
 typedef struct _RF_Error {
     /**
-     * @brief destructor for RF_Error. Called exactly once for every filled RF_Error. It is not
+     * @brief destructor for RF_Error (optional). Called exactly once for every filled RF_Error. It is not
      * guaranteed to be called with the GIL held, so it must not require it.
      *
      * @param self pointer to RF_Error instance to destruct

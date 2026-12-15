@@ -617,7 +617,8 @@ cdef inline bool InitScorerFunc(
         return True
 
     error.raise_error(&error)
-    error.dtor(&error)
+    if error.dtor != NULL:
+        error.dtor(&error)
     return False
 
 cdef inline RF_Preprocessor CreateProcessorContext(RF_Preprocess preprocess, RF_PreprocessRaw preprocess_raw=NULL) except *:
