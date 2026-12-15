@@ -588,7 +588,7 @@ def _score_row(scores, score_multiplier, dtype):
 
 
 def _preprocess_list(strings, processor):
-    if processor is None or processor is False:
+    if processor is None:
         return list(strings)
     return [x if is_none(x) else processor(x) for x in strings]
 
@@ -689,8 +689,6 @@ def cdist(
     _ = score_hint
     scorer_kwargs = scorer_kwargs or {}
     _check_scorer_kwargs(scorer, scorer_kwargs)
-    if processor is False:
-        processor = None
 
     setupPandas()
 
@@ -781,8 +779,6 @@ def cpdist(
     _ = score_hint
     scorer_kwargs = scorer_kwargs or {}
     _check_scorer_kwargs(scorer, scorer_kwargs)
-    if processor is False:
-        processor = None
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
     score_multiplier = _result_multiplier(score_multiplier, scorer, scorer_kwargs)
     results = np.zeros((len_queries,), dtype=dtype)
@@ -932,9 +928,6 @@ class Matcher:
 
     def __init__(self, choices, scorer, *, processor=None, scorer_kwargs=None):
         setupPandas()
-
-        if processor is False:
-            processor = None
 
         keys = None
         if hasattr(choices, "items"):

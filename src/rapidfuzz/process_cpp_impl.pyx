@@ -155,7 +155,7 @@ cdef inline vector[RF_StringWrapper] preprocess(
     proc_queries.reserve(queries_len)
 
     # Preserve the legacy False sentinel without truth-testing callables.
-    if processor is None or processor is False:
+    if processor is None:
         for query in queries:
             conv_sequence_with_none(query, &proc_str)
             if proc_str.data == NULL:
