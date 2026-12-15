@@ -871,6 +871,17 @@ def _match_score_dtype(scorer, scorer_kwargs):
     return np.float64
 
 
+class _KeyedChoices:
+    """Keep duplicate keys (e.g. a pandas Series index) when pickling a Matcher."""
+
+    def __init__(self, keys, choices):
+        self.keys = keys
+        self.choices = choices
+
+    def items(self):
+        return zip(self.keys, self.choices, strict=True)
+
+
 class Matcher:
     """
     Compares queries with a fixed collection of choices.
@@ -918,7 +929,7 @@ class Matcher:
         self._proc_choices = _preprocess_list(self._choices, processor)
 
     def __reduce__(self):
-        choices = self._choices if self._keys is None else dict(zip(self._keys, self._choices, strict=True))
+        choices = self._choices if self._keys is None else _KeyedChoices(self._keys, self._choices)
         kwargs = {"processor": self._processor, "scorer_kwargs": self._scorer_kwargs or None}
         return (rebuild, ("rapidfuzz.process", "Matcher", (choices, self._scorer), kwargs))
 
