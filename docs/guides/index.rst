@@ -8,3 +8,4 @@ Guides
    sequences
    preprocessing
    python_fallback
+   custom_scorer

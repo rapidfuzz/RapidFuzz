@@ -1,0 +1,19 @@
+[build-system]
+requires = [
+  "scikit-build-core>=0.11",
+  # in your own projects depend on rapidfuzz here so the rapidfuzz.h header is available at build time
+  # "rapidfuzz>=4.0.0",
+]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "rapidfuzz-prefix-scorer-example"
+version = "0.1.0"
+description = "Example of a custom RapidFuzz scorer written in C"
+requires-python = ">= 3.11"
+dependencies = ["rapidfuzz"]
+
+[tool.scikit-build]
+# a single extension module and no Python package
+wheel.packages = []
+minimum-version = "build-system.requires"
