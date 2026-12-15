@@ -136,13 +136,16 @@ _HAS_CPP = importlib.util.find_spec("rapidfuzz.process_cpp") is not None
 
 def _run(implementation, mode, data=None):
     env = {**os.environ, "RAPIDFUZZ_IMPLEMENTATION": implementation}
-    return subprocess.run(
-        [sys.executable, "-c", _CROSS_SCRIPT, mode],
-        input=data,
-        capture_output=True,
-        check=True,
-        env=env,
-    ).stdout
+    try:
+        return subprocess.run(
+            [sys.executable, "-c", _CROSS_SCRIPT, mode],
+            input=data,
+            capture_output=True,
+            check=True,
+            env=env,
+        ).stdout
+    except PermissionError:
+        pytest.skip("spawning subprocesses is not permitted on this target")
 
 
 @pytest.mark.skipif(not _HAS_CPP, reason="C++ implementation is not available")
