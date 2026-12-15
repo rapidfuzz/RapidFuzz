@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import sys
 from collections.abc import Callable
 from math import isnan
@@ -74,7 +75,29 @@ def is_none(s: Any) -> bool:
     return numpy_floating is not None and isinstance(s, numpy_floating) and bool(s != s)
 
 
-def add_scorer_attrs(func: Any, cached_scorer_call: dict[str, Callable[..., dict[str, Any]]]) -> None:
+def set_public_module(*objs: Any) -> None:
+    """
+    Report the public module (e.g. rapidfuzz.fuzz instead of rapidfuzz.fuzz_py), like the C++ implementation
+    does. The objects are then pickled by reference to the public module, which resolves to whichever
+    implementation is available when unpickling.
+    """
+    for obj in objs:
+        module = obj.__module__
+        for suffix in ("_py", "_cpp"):
+            if module.endswith(suffix):
+                obj.__module__ = module[: -len(suffix)]
+
+
+def rebuild(module: str, name: str, args: tuple[Any, ...], kwargs: dict[str, Any] | None = None) -> Any:
+    """
+    Used to unpickle objects independent of the implementation that created them: ``name`` is looked up in the
+    public ``module``, which provides the implementation that is available in the loading interpreter.
+    """
+    return getattr(importlib.import_module(module), name)(*args, **(kwargs or {}))
+
+
+def set_scorer_attrs(func: Any, cached_scorer_call: dict[str, Callable[..., dict[str, Any]]]) -> None:
+    set_public_module(func)
     func._RF_ScorerPy = cached_scorer_call
     # used to detect the function hasn't been wrapped afterwards
     func._RF_OriginalScorer = func

@@ -8,7 +8,7 @@ from functools import partial
 from itertools import islice
 from operator import itemgetter
 
-from rapidfuzz._utils import ScorerFlag, is_none, setupPandas
+from rapidfuzz._utils import ScorerFlag, is_none, rebuild, set_public_module, setupPandas
 from rapidfuzz.fuzz import WRatio, ratio
 
 __all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"]
@@ -954,6 +954,11 @@ class Matcher:
         _check_scorer_kwargs(scorer, self._scorer_kwargs)
         self._proc_choices = _preprocess_list(self._choices, processor)
 
+    def __reduce__(self):
+        choices = self._choices if self._keys is None else dict(zip(self._keys, self._choices, strict=True))
+        kwargs = {"processor": self._processor, "scorer_kwargs": self._scorer_kwargs or None}
+        return (rebuild, ("rapidfuzz.process", "Matcher", (choices, self._scorer), kwargs))
+
     def __len__(self):
         return len(self._proc_choices)
 
@@ -1286,3 +1291,5 @@ class Matcher:
             np.array(indices, dtype=np.int64),
             np.array(scores, dtype=_match_score_dtype(self._scorer, self._scorer_kwargs)),
         )
+
+set_public_module(extract_iter, extractOne, extract, cdist, cpdist, Matcher, TopKResult, WithinResult)

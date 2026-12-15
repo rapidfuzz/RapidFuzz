@@ -12,7 +12,7 @@ from rapidfuzz._common_py import (
     cutoff_percent_to_norm_dist,
     cutoff_unscale,
 )
-from rapidfuzz._utils import ScorerFlag, add_scorer_attrs, is_none, setupPandas
+from rapidfuzz._utils import ScorerFlag, set_scorer_attrs, is_none, setupPandas
 from rapidfuzz.distance._initialize_py import ScoreAlignment
 from rapidfuzz.distance.Indel_py import (
     _distance as indel_distance,
@@ -1047,13 +1047,13 @@ def QRatio(
     return ratio(s1, s2, score_cutoff=score_cutoff)
 
 
-add_scorer_attrs(ratio, fuzz_attribute)
-add_scorer_attrs(partial_ratio, fuzz_attribute)
-add_scorer_attrs(token_sort_ratio, fuzz_attribute)
-add_scorer_attrs(token_set_ratio, fuzz_attribute)
-add_scorer_attrs(token_ratio, fuzz_attribute)
-add_scorer_attrs(partial_token_sort_ratio, fuzz_attribute)
-add_scorer_attrs(partial_token_set_ratio, fuzz_attribute)
-add_scorer_attrs(partial_token_ratio, fuzz_attribute)
-add_scorer_attrs(WRatio, fuzz_attribute)
-add_scorer_attrs(QRatio, fuzz_attribute)
+set_scorer_attrs(ratio, fuzz_attribute)
+set_scorer_attrs(partial_ratio, fuzz_attribute)
+set_scorer_attrs(token_sort_ratio, fuzz_attribute)
+set_scorer_attrs(token_set_ratio, fuzz_attribute)
+set_scorer_attrs(token_ratio, fuzz_attribute)
+set_scorer_attrs(partial_token_sort_ratio, fuzz_attribute)
+set_scorer_attrs(partial_token_set_ratio, fuzz_attribute)
+set_scorer_attrs(partial_token_ratio, fuzz_attribute)
+set_scorer_attrs(WRatio, fuzz_attribute)
+set_scorer_attrs(QRatio, fuzz_attribute)

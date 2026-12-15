@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from rapidfuzz import process_py
+from rapidfuzz._utils import rebuild, set_public_module
 from rapidfuzz.fuzz import ratio
 from rapidfuzz.process_cpp_impl import (
     FLOAT32 as _FLOAT32,
@@ -177,7 +178,8 @@ class Matcher:
         # the preprocessed choices are not picklable, so the Matcher is recreated from its arguments
         keys = self.keys
         choices = self.choices if keys is None else dict(zip(keys, self.choices, strict=True))
-        return (_rebuild_matcher, (choices, self._scorer, self._processor, self._scorer_kwargs))
+        kwargs = {"processor": self._processor, "scorer_kwargs": self._scorer_kwargs}
+        return (rebuild, ("rapidfuzz.process", "Matcher", (choices, self._scorer), kwargs))
 
     def __len__(self):
         return len(self._impl)
@@ -265,3 +267,5 @@ Matcher.within.__doc__ = process_py.Matcher.within.__doc__
 Matcher.best.__doc__ = process_py.Matcher.best.__doc__
 Matcher.choices.__doc__ = process_py.Matcher.choices.__doc__
 Matcher.keys.__doc__ = process_py.Matcher.keys.__doc__
+
+set_public_module(cdist, cpdist, Matcher)

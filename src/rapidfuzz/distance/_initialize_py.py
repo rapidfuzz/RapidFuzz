@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import operator
 
+from rapidfuzz._utils import rebuild
+
 
 def _is_opcode_list(ops, ambiguous_is_opcodes):
     for op in ops:
@@ -182,6 +184,9 @@ class MatchingBlock:
         self.b = b
         self.size = size
 
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "MatchingBlock", (self.a, self.b, self.size)))
+
     def __len__(self):
         return 3
 
@@ -271,6 +276,9 @@ class Editop:
 
     def __iter__(self):
         return iter(self._values())
+
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "Editop", tuple(self)))
 
     def __repr__(self):
         if self.tag == "transpose":
@@ -461,6 +469,9 @@ class Editops:
 
         blocks.append(MatchingBlock(self.src_len, self.dest_len, 0))
         return blocks
+
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "Editops", (self.as_list(), self.src_len, self.dest_len)))
 
     def as_list(self):
         """
@@ -817,6 +828,9 @@ class Opcode:
         for i in range(5):
             yield self[i]
 
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "Opcode", tuple(self)))
+
     def __repr__(self):
         return (
             f"Opcode(tag={self.tag!r}, src_start={self.src_start}, src_end={self.src_end}, "
@@ -919,6 +933,9 @@ class Opcodes:
 
         blocks.append(MatchingBlock(self.src_len, self.dest_len, 0))
         return blocks
+
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "Opcodes", (self.as_list(), self.src_len, self.dest_len)))
 
     def as_list(self):
         """
@@ -1117,6 +1134,9 @@ class ScoreAlignment:
     def __iter__(self):
         for i in range(5):
             yield self[i]
+
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "ScoreAlignment", tuple(self)))
 
     def __repr__(self):
         return (

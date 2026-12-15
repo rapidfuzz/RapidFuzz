@@ -11,6 +11,7 @@ from libcpp.utility cimport move
 from libcpp.vector cimport vector
 
 from rapidfuzz cimport RF_String
+from rapidfuzz._utils import rebuild
 
 
 cdef extern from "rapidfuzz/details/types.hpp" namespace "rapidfuzz" nogil:
@@ -237,6 +238,9 @@ cdef class MatchingBlock:
         self.b = b
         self.size = size
 
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "MatchingBlock", (self.a, self.b, self.size)))
+
     def __len__(self):
         return 3
 
@@ -457,6 +461,9 @@ cdef class Editop:
             yield self.src_pos2
             yield self.dest_pos2
 
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "Editop", tuple(self)))
+
     def __repr__(self):
         if self.tag == "transpose":
             return (f"Editop(tag='{self.tag}', src_pos={self.src_pos}, dest_pos={self.dest_pos}, "
@@ -518,6 +525,9 @@ cdef class Editops:
             Editops converted to matching blocks
         """
         return editops_to_matching_blocks(self.editops)
+
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "Editops", (self.as_list(), self.src_len, self.dest_len)))
 
     def as_list(self):
         """
@@ -762,6 +772,9 @@ cdef class Opcode:
         yield self.dest_start
         yield self.dest_end
 
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "Opcode", tuple(self)))
+
     def __repr__(self):
         return f"Opcode(tag='{self.tag}', src_start={self.src_start}, src_end={self.src_end}, dest_start={self.dest_start}, dest_end={self.dest_end})"
 
@@ -818,6 +831,9 @@ cdef class Opcodes:
             Opcodes converted to matching blocks
         """
         return opcodes_to_matching_blocks(self.opcodes)
+
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "Opcodes", (self.as_list(), self.src_len, self.dest_len)))
 
     def as_list(self):
         """
@@ -988,6 +1004,9 @@ cdef class ScoreAlignment:
         yield self.src_end
         yield self.dest_start
         yield self.dest_end
+
+    def __reduce__(self):
+        return (rebuild, ("rapidfuzz.distance", "ScoreAlignment", tuple(self)))
 
     def __repr__(self):
         return f"ScoreAlignment(score={self.score}, src_start={self.src_start}, src_end={self.src_end}, dest_start={self.dest_start}, dest_end={self.dest_end})"

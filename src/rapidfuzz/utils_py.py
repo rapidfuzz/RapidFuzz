@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 from unicodedata import category
 
+from rapidfuzz._utils import set_public_module
+
 _alnum_regex = re.compile(r"(?ui)[\W_]")
 
 
@@ -89,3 +91,5 @@ def default_process_with_marks(sentence: str) -> str:
         processed.append(char if keep else " ")
 
     return "".join(processed).strip().lower()
+
+set_public_module(default_process, default_process_with_marks)

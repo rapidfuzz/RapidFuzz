@@ -97,6 +97,7 @@ Changed
   which makes short calls with ``workers`` set much cheaper. The idle pool is shut down before ``fork()``
 * added multithreading support to ``extract`` and ``extractOne`` via a workers argument
 * added support for weights in Levenshtein.editops
+* fully handle pickling so we dispatch back to the corresponding internal type
 
 
 [3.14.7] - 2026-12-01
