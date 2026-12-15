@@ -7,7 +7,7 @@ Breaking Changes
 * ``score_cutoff`` and ``score_hint`` of scorers returning integers (e.g. ``Levenshtein.distance``) have to be
   integers now. Values like floats were truncated before and raise a ``TypeError`` now, while integer types like
   ``numpy.int64`` are still accepted
-* ``workers`` of the process module, ``limit`` of ``extract`` and ``k`` of ``Matcher.topk`` have to be integers
+* ``workers`` of the process module and ``limit`` of ``extract`` have to be integers
   now. Floats were truncated before and raise a ``TypeError`` now
 
 Added
@@ -37,15 +37,13 @@ Added
 
 * C API:
 
-  * add the optional ``preprocess_raw`` member to ``RF_Preprocessor``, which preprocesses strings without
-    the GIL. ``cdist`` and ``cpdist`` use it to run ``default_process`` and ``default_process_with_marks``
-    on multiple threads when ``workers`` is set. This bumps ``PREPROCESSOR_STRUCT_VERSION`` to 2, processors
-    using version 1 of the struct are called through Python
-  * add ``multi_string_max_len`` and ``multi_string_batch_size`` to ``RF_ScorerFlags``. Scorers supporting
-    multiple strings report the longest string they accept and how many strings fill their simd vectors, instead
-    of the process module assuming the values of the scorers in RapidFuzz. ``RF_ScorerFunc::call`` may write
-    results up to a multiple of ``multi_string_batch_size``, so the result buffer has to be large enough.
-    This bumps ``SCORER_STRUCT_VERSION`` to 4, scorers using version 3 of the struct are called through Python
+  * add the optional ``preprocess_raw`` member to ``RF_Preprocessor`` for preprocessing without the GIL.
+    ``cdist`` and ``cpdist`` use it to run ``default_process`` and ``default_process_with_marks`` on multiple
+    threads. ``PREPROCESSOR_STRUCT_VERSION`` is now 2, processors using version 1 are called through Python
+  * add ``multi_string_max_len`` and ``multi_string_batch_size`` to ``RF_ScorerFlags``, so scorers report the
+    longest string they accept and their SIMD batch size. ``RF_ScorerFunc::call`` may write results up to a
+    multiple of ``multi_string_batch_size``, so result buffers have to be large enough.
+    ``SCORER_STRUCT_VERSION`` is now 4, scorers using version 3 are called through Python
 
 Fixed
 ~~~~~
