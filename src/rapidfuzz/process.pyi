@@ -430,6 +430,8 @@ def extract_iter(
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> Generator[tuple[_UnprocessedType2, _ResultType, int]]: ...
 
+def make_scorer(capsule: Any, *, name: str | None = None, doc: str | None = None) -> Callable[..., Any]: ...
+
 try:
     import numpy.typing as npt
 

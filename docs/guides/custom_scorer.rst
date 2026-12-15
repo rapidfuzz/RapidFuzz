@@ -30,8 +30,8 @@ The C-API is the header ``rapidfuzz.h``, installed next to the :mod:`rapidfuzz` 
 needs ``Python.h``. The extension does not link against RapidFuzz, so nothing of RapidFuzz has to be compiled.
 It works with every RapidFuzz release that uses the same ``SCORER_STRUCT_VERSION`` (defined in the header and stored
 in the struct, see below). The version only changes when the C-API changes in an incompatible way. A scorer built
-for another version is detected by RapidFuzz and called as a plain Python function, so it still gives correct results,
-but loses the speed benefits until it is rebuilt against a newer header.
+for another version is rejected by :func:`~rapidfuzz.process.make_scorer`, so the extension fails to import with a
+clear error until it is rebuilt against a newer header.
 
 The example's ``CMakeLists.txt`` finds the header through the installed :mod:`rapidfuzz`, or through
 ``-DRAPIDFUZZ_INCLUDE_DIR=<directory containing rapidfuzz.h>``, e.g. to use a source checkout. Since the header comes
@@ -85,22 +85,34 @@ raise exceptions either: they return ``false`` and fill the ``RF_Error``, and a 
 Making it callable from Python
 ------------------------------
 
-:mod:`rapidfuzz.process` recognizes a scorer by two attributes:
+:func:`rapidfuzz.process.make_scorer` turns the capsule of an ``RF_Scorer`` into a callable, which the module only has
+to export:
+
+.. literalinclude:: ../../examples/custom_scorer/src/prefix_scorer.c
+   :language: c
+   :start-at: capsule = PyCapsule_New(
+   :end-at: scorer = PyObject_Call(
+
+The capsule has to have no name, and does not own the struct, which has to stay valid. The module imports
+``rapidfuzz.process`` when it is initialized, so it needs the C++ implementation of RapidFuzz: without it
+``make_scorer`` raises an ``ImportError``. The returned scorer needs nothing else to work with
+:mod:`rapidfuzz.process`.
+
+It can be called directly, e.g. ``prefix_similarity("appl", "apple", score_cutoff=50, ignore_case=True)``.
+Besides ``score_cutoff`` and ``score_hint`` its keyword arguments are passed to ``kwargs_init``, like the
+``scorer_kwargs`` of the process functions. There is no ``processor`` argument, since the process functions apply
+their own.
+
+The scorer has the attributes :mod:`rapidfuzz.process` looks for:
 
 ``_RF_Scorer``
-   A ``PyCapsule`` without a name that points to the ``RF_Scorer`` struct.
+   The capsule. The functions in :mod:`rapidfuzz.process` use the C-API behind it.
 
 ``_RF_OriginalScorer``
    Refers to the scorer itself. It shows that the scorer was not wrapped, e.g. by :func:`functools.partial`, since the
    capsule would not describe what a wrapper does. A wrapped scorer still works, but is called through Python.
 
-A function defined in C cannot have attributes, so the example defines a small callable type and exports one instance
-of it. It provides both attributes, ``__name__``, and a ``__call__`` for direct calls:
-``prefix_similarity(s1, s2, *, score_cutoff=None, ignore_case=False)``.
-
-If the capsule is missing or its struct version is not the one of the installed RapidFuzz, the scorer is just called
-as a Python function. The pure Python implementation of :mod:`rapidfuzz.process` (see :doc:`python_fallback`) does
-the same, and assumes scores between 0 and 100. A scorer with a different range, e.g. a distance, can describe it with
-an optional ``_RF_ScorerPy`` attribute: a dict with a ``get_scorer_flags`` function that returns the same information
-as ``get_scorer_flags`` above.
-
+``_RF_ScorerPy``
+   The scorer flags for the pure Python implementation of :mod:`rapidfuzz.process` (see :doc:`python_fallback`),
+   which calls the scorer through Python. They are read from ``get_scorer_flags``, so a scorer with a different score
+   range, e.g. a distance, is handled correctly there as well.

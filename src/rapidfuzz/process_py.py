@@ -17,7 +17,7 @@ from rapidfuzz._utils import (
 )
 from rapidfuzz.fuzz import WRatio, ratio
 
-__all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"]
+__all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter", "make_scorer"]
 
 
 def _get_scorer_flags_py(scorer, scorer_kwargs):
@@ -40,6 +40,43 @@ def _check_scorer_kwargs(scorer, scorer_kwargs):
         # the processor is applied by the process functions, use their processor argument
         msg = "Got unexpected keyword arguments: "
         raise TypeError(msg, ", ".join(map(str, unexpected)))
+
+
+def make_scorer(capsule, *, name=None, doc=None):  # noqa: ARG001
+    """
+    Create a scorer from the RapidFuzz C-API of a scorer implemented in a compiled extension
+
+    The scorer is used by the functions in :mod:`rapidfuzz.process` through the C-API, and can be called directly
+    as ``scorer(s1, s2, *, score_cutoff=None, score_hint=None, **scorer_kwargs)``, where ``scorer_kwargs`` are
+    passed to the scorer like the ``scorer_kwargs`` of the process functions. See :doc:`the guide
+    <../guides/custom_scorer>` for how to write one.
+
+    Parameters
+    ----------
+    capsule : PyCapsule
+        unnamed capsule holding a pointer to a ``RF_Scorer`` struct, which has to stay valid as long as the
+        scorer is used
+    name : str, optional
+        ``__name__`` of the scorer. Defaults to ``"scorer"``
+    doc : str, optional
+        ``__doc__`` of the scorer
+
+    Returns
+    -------
+    scorer : Callable
+        callable that can be used as ``scorer`` of the process functions
+
+    Raises
+    ------
+    TypeError
+        when ``capsule`` is not a capsule without a name
+    ValueError
+        when the scorer was built for an incompatible version of the C-API
+    ImportError
+        when the C++ implementation of RapidFuzz is not available, since only that can call the C-API
+    """
+    msg = "make_scorer requires the C++ implementation of RapidFuzz, which is not available"
+    raise ImportError(msg)
 
 
 def extract_iter(

@@ -134,6 +134,7 @@ generate(
         "extract_iter",
         "cdist",
         "cpdist",
+        "make_scorer",
     ],
     v3=False,
 )

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import functools
+
 import pytest
 from prefix_scorer import prefix_similarity
 
@@ -49,8 +51,6 @@ def test_scorer_object():
     assert prefix_similarity._RF_OriginalScorer is prefix_similarity
     assert prefix_similarity.__name__ == "prefix_similarity"
     assert "common prefix" in prefix_similarity.__doc__
-    with pytest.raises(TypeError):
-        type(prefix_similarity)()
 
 
 def test_invalid_type():
@@ -104,7 +104,12 @@ class TestProcess:
 
 
 def test_c_api_is_used():
-    # this message is raised by kwargs_init in prefix_scorer.c. If rapidfuzz falls back to calling the
-    # Python function, the error would come from the interpreter instead
+    assert process_cpp._supports_capi(prefix_similarity)
+    assert not process_cpp._supports_capi(functools.partial(prefix_similarity, ignore_case=True))
+
+
+def test_unknown_scorer_kwarg_is_rejected():
     with pytest.raises(TypeError, match="Got unexpected keyword argument"):
         process_cpp.extractOne("a", CHOICES, scorer=prefix_similarity, scorer_kwargs={"unknown": 1})
+    with pytest.raises(TypeError, match="Got unexpected keyword argument"):
+        prefix_similarity("a", "b", unknown=1)

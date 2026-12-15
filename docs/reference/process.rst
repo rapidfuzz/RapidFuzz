@@ -25,6 +25,10 @@ extractOne
 ----------
 .. autofunction:: rapidfuzz.process.extractOne
 
+make_scorer
+-----------
+.. autofunction:: rapidfuzz.process.make_scorer
+
 Matcher
 -------
 .. autoclass:: rapidfuzz.process.Matcher

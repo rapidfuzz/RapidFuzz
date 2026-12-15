@@ -23,10 +23,11 @@ from rapidfuzz.process_cpp_impl import (
     extract,
     extract_iter,
     extractOne,
+    make_scorer,
 )
 from rapidfuzz.process_py import TopKResult, WithinResult
 
-__all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"]
+__all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter", "make_scorer"]
 
 
 def _dtype_to_type_num(dtype):

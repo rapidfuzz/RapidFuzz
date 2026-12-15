@@ -6,7 +6,8 @@
  *
  * A scorer registered through the C-API is used by rapidfuzz.process.* without going through the Python
  * interpreter for every comparison: the query is converted once, and the comparisons run without the GIL and
- * can be spread over several threads (`workers=`).
+ * can be spread over several threads (`workers=`). rapidfuzz.process.make_scorer turns the C-API into a
+ * callable Python object, which is all the module has to export.
  *
  * What a scorer has to provide (see RF_Scorer in rapidfuzz.h):
  *
@@ -249,151 +250,49 @@ static RF_Scorer prefix_scorer = {
  * Python module
  * ------------------------------------------------------------------------------------------------------- */
 
-/* Convert a Python str to a (borrowed) RF_String. Strings in rapidfuzz are plain views on memory. A real
- * scorer would likely also accept bytes and sequences of hashables, see rapidfuzz.process for details. */
-static bool to_rf_string(PyObject* obj, RF_String* out)
-{
-    if (!PyUnicode_Check(obj)) {
-        PyErr_Format(PyExc_TypeError, "expected str, got %.200s", Py_TYPE(obj)->tp_name);
-        return false;
-    }
+static const char* scorer_doc =
+    "prefix_similarity(s1, s2, *, score_cutoff=None, ignore_case=False)\n\n"
+    "Length of the common prefix of s1 and s2 relative to the longer string, as a score\n"
+    "in [0, 100]. Scores lower than score_cutoff are reported as 0.";
 
-    switch (PyUnicode_KIND(obj)) {
-    case PyUnicode_1BYTE_KIND: out->kind = RF_UINT8; break;
-    case PyUnicode_2BYTE_KIND: out->kind = RF_UINT16; break;
-    default: out->kind = RF_UINT32; break;
-    }
-    out->dtor = NULL;
-    out->data = PyUnicode_DATA(obj);
-    out->length = PyUnicode_GET_LENGTH(obj);
-    out->context = NULL;
-    return true;
-}
-
-/* ---------------------------------------------------------------------------------------------------------
- * The scorer object
- *
- * rapidfuzz.process recognizes a scorer by attributes of the callable it is given:
- *
- *   _RF_Scorer          capsule holding a pointer to the RF_Scorer struct. The capsule has to be unnamed
- *                       (NULL): rapidfuzz looks it up without a name
- *   _RF_OriginalScorer  refers to the scorer itself. It marks that the scorer was not wrapped afterwards
- *                       (e.g. by functools.partial), since a wrapper would no longer match the C-API
- *
- * A function defined in C can not have attributes, so the scorer is an instance of a small callable type.
- * ------------------------------------------------------------------------------------------------------- */
-
-typedef struct {
-    PyObject_HEAD PyObject* capsule; /* does not own the RF_Scorer, which is static */
-} ScorerObject;
-
-static void scorer_dealloc(PyObject* self)
-{
-    PyTypeObject* type = Py_TYPE(self);
-    Py_XDECREF(((ScorerObject*)self)->capsule);
-    type->tp_free(self);
-    Py_DECREF(type); /* instances of heap types own a reference to their type */
-}
-
-/* prefix_similarity(s1, s2, *, score_cutoff=None, ignore_case=False) -> float
- * The processor of rapidfuzz.process is applied by the process functions, so it is not needed here. */
-static PyObject* scorer_call(PyObject* self, PyObject* args, PyObject* kwargs)
-{
-    (void)self;
-    static char* kwlist[] = {"s1", "s2", "score_cutoff", "ignore_case", NULL};
-    PyObject *s1, *s2;
-    PyObject* score_cutoff_obj = Py_None;
-    int ignore_case = 0;
-    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "OO|$Op:prefix_similarity", kwlist, &s1, &s2,
-                                     &score_cutoff_obj, &ignore_case))
-        return NULL;
-
-    double score_cutoff = 0.0;
-    if (score_cutoff_obj != Py_None) {
-        score_cutoff = PyFloat_AsDouble(score_cutoff_obj);
-        if (score_cutoff == -1.0 && PyErr_Occurred()) return NULL;
-    }
-
-    RF_String str1, str2;
-    if (!to_rf_string(s1, &str1) || !to_rf_string(s2, &str2)) return NULL;
-
-    Options options = {ignore_case != 0};
-    RF_Kwargs kwargs_c = {NULL, &options};
-
-    double result;
-    RF_Error error;
-    if (!prefix_scorer.uncached_scorer_func.call.f64(&str1, &str2, &kwargs_c, score_cutoff, score_cutoff,
-                                                     &result, &error))
-    {
-        error.raise_error(&error);
-        if (error.dtor) error.dtor(&error);
-        return NULL;
-    }
-    return PyFloat_FromDouble(result);
-}
-
-static PyObject* scorer_get_capsule(PyObject* self, void* closure)
-{
-    (void)closure;
-    return Py_NewRef(((ScorerObject*)self)->capsule);
-}
-
-static PyObject* scorer_get_self(PyObject* self, void* closure)
-{
-    (void)closure;
-    return Py_NewRef(self);
-}
-
-static PyObject* scorer_get_name(PyObject* self, void* closure)
-{
-    (void)self;
-    (void)closure;
-    return PyUnicode_FromString("prefix_similarity");
-}
-
-static PyGetSetDef scorer_getset[] = {
-    {"_RF_Scorer", scorer_get_capsule, NULL, NULL, NULL},
-    {"_RF_OriginalScorer", scorer_get_self, NULL, NULL, NULL},
-    {"__name__", scorer_get_name, NULL, NULL, NULL},
-    {"__qualname__", scorer_get_name, NULL, NULL, NULL},
-    {NULL, NULL, NULL, NULL, NULL},
-};
-
-static PyType_Slot scorer_type_slots[] = {
-    {Py_tp_doc, (void*)"prefix_similarity(s1, s2, *, score_cutoff=None, ignore_case=False)\n--\n\n"
-                       "Length of the common prefix of s1 and s2 relative to the longer string, as a score\n"
-                       "in [0, 100]. Scores lower than score_cutoff are reported as 0."},
-    {Py_tp_dealloc, (void*)scorer_dealloc},
-    {Py_tp_call, (void*)scorer_call},
-    {Py_tp_getset, (void*)scorer_getset},
-    {0, NULL},
-};
-
-static PyType_Spec scorer_type_spec = {
-    "prefix_scorer.PrefixScorer",
-    sizeof(ScorerObject),
-    0,
-    Py_TPFLAGS_DEFAULT | Py_TPFLAGS_DISALLOW_INSTANTIATION,
-    scorer_type_slots,
-};
-
+/* rapidfuzz.process.make_scorer(capsule, name=..., doc=...) creates the callable object rapidfuzz.process
+ * recognizes as a scorer. It can be called like `prefix_similarity(s1, s2, score_cutoff=80,
+ * ignore_case=True)`: keyword arguments other than score_cutoff and score_hint are passed to kwargs_init. */
 static int module_exec(PyObject* module)
 {
-    PyObject* type = PyType_FromSpec(&scorer_type_spec);
-    if (!type) return -1;
+    int status = -1;
+    PyObject* capsule = NULL;
+    PyObject* process = NULL;
+    PyObject* make_scorer = NULL;
+    PyObject* args = NULL;
+    PyObject* kwargs = NULL;
+    PyObject* scorer = NULL;
 
-    ScorerObject* scorer = PyObject_New(ScorerObject, (PyTypeObject*)type);
-    Py_DECREF(type); /* the instance owns a reference now */
-    if (!scorer) return -1;
+    /* The capsule has to be unnamed (NULL): rapidfuzz looks it up without a name. It does not own the
+     * RF_Scorer, which is static. */
+    capsule = PyCapsule_New(&prefix_scorer, NULL, NULL);
+    if (!capsule) goto done;
 
-    scorer->capsule = PyCapsule_New(&prefix_scorer, NULL, NULL);
-    if (!scorer->capsule) {
-        Py_DECREF(scorer);
-        return -1;
-    }
+    process = PyImport_ImportModule("rapidfuzz.process");
+    if (!process) goto done;
+    make_scorer = PyObject_GetAttrString(process, "make_scorer");
+    if (!make_scorer) goto done;
 
-    int status = PyModule_AddObjectRef(module, "prefix_similarity", (PyObject*)scorer);
-    Py_DECREF(scorer);
+    args = PyTuple_Pack(1, capsule);
+    kwargs = Py_BuildValue("{s:s,s:s}", "name", "prefix_similarity", "doc", scorer_doc);
+    if (!args || !kwargs) goto done;
+    scorer = PyObject_Call(make_scorer, args, kwargs);
+    if (!scorer) goto done;
+
+    status = PyModule_AddObjectRef(module, "prefix_similarity", scorer);
+
+done:
+    Py_XDECREF(scorer);
+    Py_XDECREF(kwargs);
+    Py_XDECREF(args);
+    Py_XDECREF(make_scorer);
+    Py_XDECREF(process);
+    Py_XDECREF(capsule);
     return status;
 }
 

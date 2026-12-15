@@ -45,6 +45,7 @@ from rapidfuzz cimport (
     RF_SCORER_NONE_IS_WORST_SCORE,
     SCORER_STRUCT_VERSION,
     PREPROCESSOR_STRUCT_VERSION,
+    RF_Error,
     RF_Kwargs,
     RF_Preprocess,
     RF_PreprocessRaw,
@@ -917,6 +918,116 @@ def cpdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None,
         dtype, workers, &kwargs_context.kwargs)
 
 SetFuncAttrs(cpdist, process_py.cpdist)
+
+
+cdef bool raise_scorer_error(RF_Error* error) except False:
+    """raise the Python exception for an error reported by the C-API of a scorer"""
+    error.raise_error(error)
+    if error.dtor != NULL:
+        error.dtor(error)
+    return False
+
+
+class _CapsuleScorer:
+    """scorer calling the RapidFuzz C-API behind a capsule, see make_scorer"""
+
+    def __init__(self, capsule, name, doc):
+        self._RF_Scorer = capsule
+        # the scorer flags for the pure Python implementation, which can not read them from the capsule
+        self._RF_ScorerPy = {"get_scorer_flags": self._get_scorer_flags}
+        # used to detect the scorer hasn't been wrapped afterwards
+        self._RF_OriginalScorer = self
+        self.__name__ = name
+        self.__qualname__ = name
+        self.__doc__ = doc
+
+    def _get_scorer_flags(self, **scorer_kwargs):
+        cdef RF_Scorer* scorer = <RF_Scorer*>PyCapsule_GetPointer(self._RF_Scorer, NULL)
+        cdef RF_ScorerFlags flags
+
+        kwargs_context = RF_KwargsWrapper()
+        InitKwargs(scorer, &kwargs_context.kwargs, scorer_kwargs)
+        scorer.get_scorer_flags(&kwargs_context.kwargs, &flags)
+
+        if flags.flags & RF_SCORER_FLAG_RESULT_F64:
+            optimal, worst = flags.optimal_score.f64, flags.worst_score.f64
+        elif flags.flags & RF_SCORER_FLAG_RESULT_I64:
+            optimal, worst = flags.optimal_score.i64, flags.worst_score.i64
+        else:
+            # the scorers of rapidfuzz use 2**63 - 1 as largest size_t in the pure Python implementation
+            optimal = min(flags.optimal_score.sizet, 2**63 - 1)
+            worst = min(flags.worst_score.sizet, 2**63 - 1)
+        return {"optimal_score": optimal, "worst_score": worst, "flags": flags.flags}
+
+    def __call__(self, s1, s2, *, score_cutoff=None, score_hint=None, **scorer_kwargs):
+        cdef RF_Scorer* scorer = <RF_Scorer*>PyCapsule_GetPointer(self._RF_Scorer, NULL)
+        cdef RF_ScorerFlags flags
+        cdef RF_Error error
+        cdef double c_f64_cutoff, c_f64_hint, f64_result
+        cdef int64_t c_i64_cutoff, c_i64_hint, i64_result
+        cdef size_t c_sizet_cutoff, c_sizet_hint, sizet_result
+
+        kwargs_context = RF_KwargsWrapper()
+        InitKwargs(scorer, &kwargs_context.kwargs, scorer_kwargs)
+        scorer.get_scorer_flags(&kwargs_context.kwargs, &flags)
+
+        none_is_worst = (s1 is None or s2 is None) and (flags.flags & RF_SCORER_NONE_IS_WORST_SCORE)
+        if not none_is_worst:
+            s1_proc = RF_StringWrapper(conv_sequence(s1))
+            s2_proc = RF_StringWrapper(conv_sequence(s2))
+
+        if flags.flags & RF_SCORER_FLAG_RESULT_F64:
+            if none_is_worst:
+                return flags.worst_score.f64
+            c_f64_cutoff = get_score_cutoff_f64(score_cutoff, flags.worst_score.f64, flags.optimal_score.f64)
+            c_f64_hint = get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64, name="score_hint")
+            if not scorer.uncached_scorer_func.call.f64(
+                &s1_proc.string, &s2_proc.string, &kwargs_context.kwargs, c_f64_cutoff, c_f64_hint, &f64_result, &error
+            ):
+                raise_scorer_error(&error)
+            return f64_result
+        elif flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
+            if none_is_worst:
+                return flags.worst_score.sizet
+            c_sizet_cutoff = get_score_cutoff_size_t(score_cutoff, flags.worst_score.sizet, flags.optimal_score.sizet)
+            c_sizet_hint = get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet, name="score_hint")
+            if not scorer.uncached_scorer_func.call.sizet(
+                &s1_proc.string, &s2_proc.string, &kwargs_context.kwargs, c_sizet_cutoff, c_sizet_hint, &sizet_result, &error
+            ):
+                raise_scorer_error(&error)
+            return sizet_result
+        elif flags.flags & RF_SCORER_FLAG_RESULT_I64:
+            if none_is_worst:
+                return flags.worst_score.i64
+            c_i64_cutoff = get_score_cutoff_i64(score_cutoff, flags.worst_score.i64, flags.optimal_score.i64)
+            c_i64_hint = get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64, name="score_hint")
+            if not scorer.uncached_scorer_func.call.i64(
+                &s1_proc.string, &s2_proc.string, &kwargs_context.kwargs, c_i64_cutoff, c_i64_hint, &i64_result, &error
+            ):
+                raise_scorer_error(&error)
+            return i64_result
+
+        raise ValueError("scorer does not properly use the C-API")
+
+
+def make_scorer(capsule, *, name=None, doc=None):
+    cdef RF_Scorer* scorer_context = NULL
+
+    if not PyCapsule_IsValid(capsule, NULL):
+        raise TypeError("capsule has to be an unnamed PyCapsule holding a pointer to a RF_Scorer")
+
+    scorer_context = <RF_Scorer*>PyCapsule_GetPointer(capsule, NULL)
+    if scorer_context == NULL:
+        raise ValueError("capsule holds a NULL pointer")
+    if scorer_context.version != SCORER_STRUCT_VERSION:
+        raise ValueError(
+            f"the scorer uses RF_Scorer version {scorer_context.version}, "
+            f"while this version of RapidFuzz supports version {SCORER_STRUCT_VERSION}"
+        )
+
+    return _CapsuleScorer(capsule, "scorer" if name is None else name, doc)
+
+SetFuncAttrs(make_scorer, process_py.make_scorer)
 
 
 def _supports_capi(scorer):

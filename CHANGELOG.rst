@@ -29,6 +29,7 @@ Added
     ``Matcher.topk`` finds the k best matches of each query, ``Matcher.within`` all matches reaching a
     ``score_cutoff`` and ``Matcher.best`` all matches sharing the best score. The last two return a sparse matrix
   * add multithreading support to ``extract`` and ``extractOne`` via the ``workers`` argument
+  * add ``process.make_scorer``, which creates a scorer from the capsule of a scorer implemented against the C-API
 
 * Preprocessing:
 
