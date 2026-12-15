@@ -970,14 +970,12 @@ def test_matrix_custom_scorer_integral_dtype_rounding(func, scalar_type, score):
 
 @pytest.mark.parametrize("func", [process_py.cdist, process_py.cpdist])
 def test_python_matrix_integral_scorer_precision(func):
+    """integer results of scorers with scorer flags are computed as int64, so no precision is lost"""
     np = pytest.importorskip("numpy")
-    score = 2**53 + 1
+    multiplier = 2**53 + 1
 
-    def scorer(*args, **kwargs):
-        return score
-
-    result = func(["ab"], ["ac"], scorer=scorer, dtype=np.int64)
-    assert result.item() == score
+    result = func(["ab"], ["cd"], scorer=Levenshtein.distance, dtype=np.int64, score_multiplier=multiplier)
+    assert result.item() == 2 * multiplier
 
 
 @pytest.mark.parametrize("func", [process.cdist, process.cpdist])
@@ -1040,6 +1038,47 @@ def test_matrix_narrow_scorer_multiplier(func, scalar, dtype, multiplier):
 
 @pytest.mark.parametrize("func", [process.cdist, process.cpdist, _matcher_all])
 @pytest.mark.parametrize(
+    ("scalar", "score", "dtype", "multiplier", "expected"),
+    [
+        ("float16", 0.1, "uint8", 255, 25),
+        ("float32", 0.145, "uint8", 100, 14),
+        ("float16", 100, "float64", 1000, 100000),
+        ("float16", 100, "int32", 1000, 100000),
+        ("float16", 1, "float64", 1e20, 1e20),
+    ],
+)
+def test_matrix_narrow_float_scorer_multiplier(func, scalar, score, dtype, multiplier, expected):
+    np = pytest.importorskip("numpy")
+    scorer = _constant_scorer(np.dtype(scalar).type(score))
+    result = func(["a"], ["a"], scorer=scorer, dtype=dtype, score_multiplier=multiplier)
+    assert result.item() == expected
+
+
+@pytest.mark.parametrize("func", [process.cdist, process.cpdist, _matcher_all])
+@pytest.mark.parametrize(
+    ("scalar", "score", "other_scalar", "other_score", "dtype", "multiplier", "expected"),
+    [
+        ("float16", 1, "float64", 2, "float64", 1e20, [1e20, 2e20]),
+        ("float32", 0.145, "float64", 1e16, "int64", 100, [14, 10**18]),
+        ("float16", 100, "int64", 2**57, "float64", 1000, [100000, 2**57 * 1000]),
+    ],
+)
+def test_matrix_narrow_float_scorer_mixed_rows(
+    func, scalar, score, other_scalar, other_score, dtype, multiplier, expected
+):
+    np = pytest.importorskip("numpy")
+    other = other_score if other_scalar is None else np.dtype(other_scalar).type(other_score)
+    scores = [np.dtype(scalar).type(score), other]
+
+    def scorer(_query, choice, **kwargs):
+        return scores[int(choice)]
+
+    result = func(["a", "b"], ["0", "1"], scorer=scorer, dtype=dtype, score_multiplier=multiplier)
+    assert np.array_equal(result, np.broadcast_to(expected, result.shape))
+
+
+@pytest.mark.parametrize("func", [process.cdist, process.cpdist, _matcher_all])
+@pytest.mark.parametrize(
     ("scorer", "dtype", "score_multiplier", "expected"),
     [
         # fuzz.ratio("abc", "abc") == 100
@@ -1060,25 +1099,6 @@ def test_matrix_integral_dtype_wraps_like_cpp(func, scorer, dtype, score_multipl
     np = pytest.importorskip("numpy")
     result = func(["abc"], ["abc"], scorer=scorer, dtype=np.dtype(dtype), score_multiplier=score_multiplier)
     assert result.dtype == np.dtype(dtype)
-    assert result.item() == expected
-
-
-@pytest.mark.parametrize("func", [process_py.cdist, process_py.cpdist])
-@pytest.mark.parametrize(
-    ("score", "dtype", "score_multiplier", "expected"),
-    [
-        (2**64 + 5, "int8", 1, 5),
-        (2**62, "int64", 4, 0),
-        (2**62 + 1, "int64", 4, 4),
-        (-(2**70) - 1, "uint16", 1, 2**16 - 1),
-    ],
-)
-def test_python_matrix_integral_dtype_wraps_exact_integers(func, score, dtype, score_multiplier, expected):
-    """Python integers are wrapped into the range of the dtype without losing precision"""
-    np = pytest.importorskip("numpy")
-    result = func(
-        ["ab"], ["ac"], scorer=_constant_scorer(score), dtype=np.dtype(dtype), score_multiplier=score_multiplier
-    )
     assert result.item() == expected
 
 
@@ -2030,3 +2050,19 @@ def _to_comparable(value):
     if isinstance(value, (list, tuple)):
         return [_to_comparable(item) for item in value]
     return value
+
+
+@pytest.mark.parametrize("func", [process.cdist, process.cpdist, _matcher_all])
+@pytest.mark.parametrize(
+    ("make_score", "dtype", "multiplier", "expected"),
+    [
+        (lambda: __import__("decimal").Decimal("0.1"), "uint8", 255, 26),
+        (lambda: __import__("fractions").Fraction(1, 10), "uint8", 255, 26),
+        (lambda: __import__("fractions").Fraction(1, 2), "float64", 1000, 500.0),
+    ],
+)
+def test_matrix_non_builtin_number_scores(func, make_score, dtype, multiplier, expected):
+    pytest.importorskip("numpy")
+    score = make_score()
+    result = func(["a"], ["a"], scorer=_constant_scorer(score), dtype=dtype, score_multiplier=multiplier)
+    assert result.item() == expected

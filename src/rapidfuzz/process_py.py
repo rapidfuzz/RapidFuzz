@@ -476,16 +476,14 @@ def _dtype_to_type_num(
     return np.float32
 
 
-def _result_multiplier(score_multiplier, scorer, scorer_kwargs):
+def _result_type_and_multiplier(score_multiplier, scorer, scorer_kwargs):
     """
-    score_multiplier converted to the result type of scorer, like the C++ implementation does: integer
-    results truncate the multiplier and require it to fit into the type
+    type scores are computed in and score_multiplier converted to it. Scorers without scorer flags are floats
     """
-    params = getattr(scorer, "_RF_ScorerPy", None)
-    if params is None:
-        return score_multiplier
+    import numpy as np
 
-    flags = params["get_scorer_flags"](**scorer_kwargs)["flags"]
+    params = getattr(scorer, "_RF_ScorerPy", None)
+    flags = params["get_scorer_flags"](**scorer_kwargs)["flags"] if params is not None else 0
     if flags & ScorerFlag.RESULT_SIZE_T:
         score_multiplier = int(score_multiplier)
         if score_multiplier < 0:
@@ -494,14 +492,14 @@ def _result_multiplier(score_multiplier, scorer, scorer_kwargs):
         if score_multiplier >= 2**64:
             msg = "score_multiplier too large to convert to size_t"
             raise OverflowError(msg)
-        return score_multiplier
+        return np.uint64, score_multiplier
     if flags & ScorerFlag.RESULT_I64:
         score_multiplier = int(score_multiplier)
         if not -(2**63) <= score_multiplier < 2**63:
             msg = "score_multiplier too large to convert to int64"
             raise OverflowError(msg)
-        return score_multiplier
-    return float(score_multiplier)
+        return np.int64, score_multiplier
+    return np.float64, float(score_multiplier)
 
 
 def _is_symmetric(scorer, scorer_kwargs):
@@ -519,72 +517,36 @@ def _is_symmetric(scorer, scorer_kwargs):
     return False
 
 
-def _round_score(score):
-    # Match the C++ implementation's rounding of halfway values away from zero.
-    rounded = int(score)
-    doubled_fraction = 2 * (score - rounded)
-    if doubled_fraction >= 1:
-        return rounded + 1
-    if doubled_fraction <= -1:
-        return rounded - 1
-    return rounded
-
-
-def _integer_score(score, dtype):
+def _score_row(scores, work_type, score_multiplier, dtype):
     """
-    score converted to the integer dtype like in the C++ implementation: halfway values are rounded
-    away from zero and values out of the range of dtype wrap around like a C cast
-    """
-    import numpy as np
-
-    info = np.iinfo(dtype)
-    return (_round_score(score) - info.min) % (1 << info.bits) + info.min
-
-
-def _score_row(scores, score_multiplier, dtype):
-    """
-    scores multiplied with score_multiplier and converted like _integer_score for integer dtypes, ready
-    to be assigned to a row of the result. numpy converts the scores in one step when this is exact,
-    otherwise they are converted one by one
+    scores in work_type multiplied with score_multiplier and converted to dtype like the C++ implementation
     """
     import numpy as np
 
     scores = list(scores)
-    is_integer = np.issubdtype(dtype, np.integer)
-    if score_multiplier == 1 and not is_integer:
-        return scores
+    if scores and isinstance(scores[0], (int, float)):
+        # Python numbers convert fastest when read one by onew
+        row = np.fromiter(scores, dtype=work_type, count=len(scores))
+    else:
+        # other NumPy scalars are converted much faster after numpy inferred their dtype
+        row = np.asarray(scores).astype(work_type, copy=False)
+    if score_multiplier != 1:
+        row = row * score_multiplier
 
-    row = np.asarray(scores)
-    if row.dtype.kind in "iuf" and row.size:
-        # numpy integers overflow silently in the multiplication and integers above 2**53 lose precision when
-        # numpy converts a list mixing them with floats, while Python integers stay exact
-        limit = 2**62 if row.dtype.kind in "iu" else 2**53
-        if np.abs(row.astype(np.float64)).max() * abs(score_multiplier) >= limit:
-            row = row.astype(object)
-
-    if row.dtype.kind in "iuf":
-        if score_multiplier != 1:
-            # Custom scorers can return narrow NumPy integers. Scale in the width
-            # assumed by the overflow check above, not in the scorer's dtype.
-            if row.dtype.kind in "iu" and row.dtype.itemsize < 8:
-                row = row.astype(np.int64)
-            row = row * score_multiplier
-        if not is_integer:
-            return row
-
-        if row.dtype.kind == "f":
-            # trunc and the doubled fraction are exact, so halfway values are rounded like _round_score
-            rounded = np.trunc(row)
-            doubled_fraction = 2 * (row - rounded)
-            row = rounded + (doubled_fraction >= 1) - (doubled_fraction <= -1)
-        # inf and nan raise an error in _integer_score
-        if np.isfinite(row).all():
-            # casting from int64 wraps around like _integer_score
-            return row.astype(np.int64).astype(dtype)
-
-    if is_integer:
-        return [_integer_score(score * score_multiplier, dtype) for score in scores]
-    return [score * score_multiplier for score in scores]
+    if row.dtype.kind == "f" and np.issubdtype(dtype, np.integer):
+        if np.isnan(row).any():
+            msg = "cannot convert float NaN to integer"
+            raise ValueError(msg)
+        if np.isinf(row).any():
+            msg = "cannot convert float infinity to integer"
+            raise OverflowError(msg)
+        # trunc and the doubled fraction are exact, so halfway values are rounded away from zero like in C++
+        rounded = np.trunc(row)
+        doubled_fraction = 2 * (row - rounded)
+        row = rounded + (doubled_fraction >= 1) - (doubled_fraction <= -1)
+        # casting from int64 wraps around like a C cast
+        return row.astype(np.int64).astype(dtype)
+    return row.astype(dtype)
 
 
 def _preprocess_list(strings, processor):
@@ -601,13 +563,13 @@ def _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multipli
     import numpy as np
 
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
-    score_multiplier = _result_multiplier(score_multiplier, scorer, scorer_kwargs)
+    work_type, score_multiplier = _result_type_and_multiplier(score_multiplier, scorer, scorer_kwargs)
 
     if proc_choices is None:
         results = np.zeros((len(proc_queries), len(proc_queries)), dtype=dtype)
         for i, proc_query in enumerate(proc_queries):
             score_func = partial(scorer, proc_query, score_cutoff=score_cutoff, **scorer_kwargs)
-            row = _score_row(map(score_func, islice(proc_queries, i, None)), score_multiplier, dtype)
+            row = _score_row(map(score_func, islice(proc_queries, i, None)), work_type, score_multiplier, dtype)
             results[i, i:] = row
             results[i:, i] = row
         return results
@@ -615,7 +577,7 @@ def _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multipli
     results = np.zeros((len(proc_queries), len(proc_choices)), dtype=dtype)
     for i, proc_query in enumerate(proc_queries):
         score_func = partial(scorer, proc_query, score_cutoff=score_cutoff, **scorer_kwargs)
-        results[i] = _score_row(map(score_func, proc_choices), score_multiplier, dtype)
+        results[i] = _score_row(map(score_func, proc_choices), work_type, score_multiplier, dtype)
     return results
 
 
@@ -780,14 +742,14 @@ def cpdist(
     scorer_kwargs = scorer_kwargs or {}
     _check_scorer_kwargs(scorer, scorer_kwargs)
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
-    score_multiplier = _result_multiplier(score_multiplier, scorer, scorer_kwargs)
+    work_type, score_multiplier = _result_type_and_multiplier(score_multiplier, scorer, scorer_kwargs)
     results = np.zeros((len_queries,), dtype=dtype)
 
     setupPandas()
 
     score_func = partial(scorer, score_cutoff=score_cutoff, **scorer_kwargs)
     scores = map(score_func, _preprocess_list(queries, processor), _preprocess_list(choices, processor))
-    results[:] = _score_row(scores, score_multiplier, dtype)
+    results[:] = _score_row(scores, work_type, score_multiplier, dtype)
     return results
 
 
