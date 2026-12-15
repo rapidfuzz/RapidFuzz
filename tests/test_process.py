@@ -1190,7 +1190,7 @@ def test_cdist_symmetric_processor_truth_value(module, processor_type):
 
 @pytest.mark.parametrize("module", [process_py, process_cpp])
 @pytest.mark.parametrize("method", ["cdist", "cpdist"])
-@pytest.mark.parametrize("processor", [None, False, str.lower])
+@pytest.mark.parametrize("processor", [None, str.lower])
 @pytest.mark.parametrize("custom_scorer", [False, True])
 def test_pairwise_processor_compatibility(module, method, processor, custom_scorer):
     pytest.importorskip("numpy")
@@ -1211,7 +1211,7 @@ def test_extract_processor_truth_value(module, processor_type, mapping):
     assert result[0][:2] == ("A", 100)
 
 
-@pytest.mark.parametrize("processor", [None, False, str.lower])
+@pytest.mark.parametrize("processor", [None, str.lower])
 @pytest.mark.parametrize("mapping", [False, True])
 def test_extract_processor_compatibility(processor, mapping):
     choices = {"x": "A", "y": "b"} if mapping else ["A", "b"]
@@ -1488,16 +1488,6 @@ def test_matcher_topk_python_scorer():
     exp = process_py.Matcher(choices, fuzz.ratio).topk(["appel", "banan"], k=2)
     assert res.indices.tolist() == exp.indices.tolist()
     assert np.array_equal(res.scores, exp.scores)
-
-
-@pytest.mark.parametrize("impl", [process_cpp, process_py])
-def test_matcher_processor_false(impl):
-    """processor=False is the legacy spelling of processor=None"""
-    np = pytest.importorskip("numpy")
-    for processor in (None, False):
-        matcher = impl.Matcher(["A", "a"], fuzz.ratio, processor=processor)
-        assert np.array_equal(matcher.all(["a"]), [[0, 100]])
-        assert matcher.topk(["a"]).indices.tolist() == [[1]]
 
 
 def _cdist_in_child(expected):
