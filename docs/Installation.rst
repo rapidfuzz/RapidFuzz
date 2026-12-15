@@ -13,7 +13,7 @@ RapidFuzz can be installed with ``pip``:
    pip install rapidfuzz
 
 Pre-built binaries (wheels) are available for the common platforms, so no compiler is needed. If the C++ extension
-can not be built on your platform, RapidFuzz falls back to a pure Python implementation.
+can not be built on your platform, RapidFuzz falls back to a pure Python implementation. See :doc:`guides/python_fallback` for the differences between the two.
 
 .. raw:: html
 
