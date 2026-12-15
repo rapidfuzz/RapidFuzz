@@ -179,7 +179,7 @@ def test_mark_preserving_processor_keeps_sinhala_conjunct_together(process_backe
     assert matches == [(query, 100.0, 0)]
 
 
-@pytest.mark.parametrize("string", ["ΑΣ", "ΑΣ Α", "Σ", "ΑΣ.", "İ", "aİb", "ΑΊΣ", " ΑΣ "])
+@pytest.mark.parametrize("string", ["ΑΣ", "ΑΣ Α", "Σ", "ΑΣ.", "İ", "aİb", "ΑΊΣ", " ΑΣ "])  # noqa: RUF001
 def test_final_sigma_and_dotted_i(string):
     for func in ("default_process", "default_process_with_marks"):
         assert getattr(utils_cpp, func)(string) == getattr(utils_py, func)(string)

@@ -274,7 +274,7 @@ def _trace_pass(s1, s2):
     # the last element is accessed by index -1, which is infinity
     R2 = [maxVal] * (len1 + 2)
     R1 = [maxVal] * (len1 + 2)
-    R = list(range(len1 + 1)) + [maxVal]
+    R = [*range(len1 + 1), maxVal]
     FR = [maxVal] * (len1 + 2)
     V = [-1] * (len1 + 1)
     last_row_id = {}

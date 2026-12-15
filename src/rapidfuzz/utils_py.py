@@ -92,4 +92,5 @@ def default_process_with_marks(sentence: str) -> str:
 
     return "".join(processed).strip().lower()
 
+
 set_public_module(default_process, default_process_with_marks)

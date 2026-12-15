@@ -12,10 +12,10 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import os
 import random
 import string
 import timeit
+from pathlib import Path
 
 import matplotlib as mpl
 
@@ -92,7 +92,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--output",
-        default=os.path.join(os.path.dirname(__file__), "..", "docs", "reference", "img", "partial_ratio.svg"),
+        default=Path(__file__).parent.parent / "docs" / "reference" / "img" / "partial_ratio.svg",
         help="path of the generated SVG",
     )
     args = parser.parse_args()

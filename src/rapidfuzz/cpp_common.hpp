@@ -60,7 +60,6 @@ private:
     char const* m_error;
 };
 
-
 class RfErrorException : public std::exception {
 public:
     explicit RfErrorException(const RF_Error& error) : m_error(copy_error(error))

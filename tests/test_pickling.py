@@ -57,9 +57,7 @@ PUBLIC_SCORERS = [
 ]
 
 
-@pytest.mark.parametrize(
-    "scorer", PUBLIC_SCORERS, ids=lambda s: f"{s.__module__}.{s.__qualname__}"
-)
+@pytest.mark.parametrize("scorer", PUBLIC_SCORERS, ids=lambda s: f"{s.__module__}.{s.__qualname__}")
 def test_public_scorer_roundtrip(scorer):
     """public scorers are pickled by reference, so they can be sent to e.g. multiprocessing workers"""
     assert pickle.loads(pickle.dumps(scorer)) is scorer

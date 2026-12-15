@@ -182,7 +182,7 @@ def run_benchmark(bench: Benchmark) -> tuple[list[int], dict[str, list[float]]]:
 
         print(f"  benchmarking {label}")
         max_length = bench.library_max_length.get(label, bench.max_length)
-        results[label] = [measure(scorer, pairs) for length, pairs in zip(lengths, dataset) if length <= max_length]
+        results[label] = [measure(scorer, pairs) for length, pairs in zip(lengths, dataset, strict=True) if length <= max_length]
     return lengths, results
 
 

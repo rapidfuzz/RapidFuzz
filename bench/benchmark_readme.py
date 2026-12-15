@@ -22,6 +22,7 @@ import os
 import platform
 import random
 import string
+from pathlib import Path
 from timeit import repeat
 
 import matplotlib as mpl
@@ -102,7 +103,7 @@ def plot(labels: list[str], throughput: list[float], output: str) -> None:
     bars = ax.bar(labels, throughput, color=COLORS[: len(labels)], width=0.6)
 
     baseline = throughput[0]
-    for bar, value in zip(bars, throughput):
+    for bar, value in zip(bars, throughput, strict=True):
         ax.annotate(
             f"{value / baseline:,.0f}x" if value != baseline else "1x",
             xy=(bar.get_x() + bar.get_width() / 2, value),
@@ -139,7 +140,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--output",
-        default=os.path.join(os.path.dirname(__file__), "..", "docs", "img", "benchmark_readme.svg"),
+        default=Path(__file__).parent.parent / "docs" / "img" / "benchmark_readme.svg",
         help="path of the generated SVG",
     )
     args = parser.parse_args()

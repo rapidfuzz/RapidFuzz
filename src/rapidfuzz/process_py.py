@@ -8,7 +8,13 @@ from functools import partial
 from itertools import islice
 from operator import itemgetter
 
-from rapidfuzz._utils import ScorerFlag, is_none, rebuild, set_public_module, setupPandas
+from rapidfuzz._utils import (
+    ScorerFlag,
+    is_none,
+    rebuild,
+    set_public_module,
+    setupPandas,
+)
 from rapidfuzz.fuzz import WRatio, ratio
 
 __all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"]
@@ -32,7 +38,8 @@ def _check_scorer_kwargs(scorer, scorer_kwargs):
     unexpected = [key for key in scorer_kwargs if key in ("processor", "score_cutoff", "score_hint")]
     if unexpected:
         # the processor is applied by the process functions, use their processor argument
-        raise TypeError("Got unexpected keyword arguments: ", ", ".join(map(str, unexpected)))
+        msg = "Got unexpected keyword arguments: "
+        raise TypeError(msg, ", ".join(map(str, unexpected)))
 
 
 def extract_iter(
@@ -415,7 +422,8 @@ def extract(
     if limit is not None:
         limit = operator.index(limit)
         if limit < 0:
-            raise ValueError("limit must be None or a non-negative integer")
+            msg = "limit must be None or a non-negative integer"
+            raise ValueError(msg)
 
     if limit == 1:
         res = extractOne(
@@ -797,8 +805,8 @@ class WithinResult:
     """
 
     __slots__ = {
-        "indptr": "offsets of the matches of each query in ``indices`` and ``scores`` with ``len(queries) + 1`` elements (np.int64)",
         "indices": "indices of the matched choices in :attr:`Matcher.choices` (np.int64)",
+        "indptr": "offsets of the matches of each query in ``indices`` and ``scores`` with ``len(queries) + 1`` elements (np.int64)",
         "scores": "scores of the matches (np.float64, np.int64 or np.uint64 depending on the result type of the scorer)",
     }
 
@@ -1246,5 +1254,6 @@ class Matcher:
             np.array(indices, dtype=np.int64),
             np.array(scores, dtype=_match_score_dtype(self._scorer, self._scorer_kwargs)),
         )
+
 
 set_public_module(extract_iter, extractOne, extract, cdist, cpdist, Matcher, TopKResult, WithinResult)

@@ -565,9 +565,9 @@ def test_extract_negative_limit(limit):
     a negative limit is invalid and should raise the same error in both backends
     """
     for impl in (process_cpp, process_py):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="limit must be"):
             impl.extract("test", ["te", "test"], limit=limit)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="limit must be"):
             impl.extract("test", {"a": "te", "b": "test"}, limit=limit)
 
 
@@ -800,12 +800,12 @@ def test_cdist_default_process_parallel(workers):
     default_process manually
     """
     np = pytest.importorskip("numpy")
-    base = ["Hello World!", "  İstanbul  ", "ΣΑΣ σ", "", "  ", "ẞtraße", "a,b.c"]
+    base = ["Hello World!", "  İstanbul  ", "ΣΑΣ σ", "", "  ", "ẞtraße", "a,b.c"]  # noqa: RUF001
     # large enough to use multiple threads for the preprocessing
     queries = [base[i % len(base)] + str(i) for i in range(10000)]
     queries[::7] = [x.encode() for x in base * (len(queries[::7]) // len(base) + 1)][: len(queries[::7])]
     queries[3::11] = [None] * len(queries[3::11])
-    choices = ["hello world", "istanbul", "σας σ", b"strasse"]
+    choices = ["hello world", "istanbul", "σας σ", b"strasse"]  # noqa: RUF001
 
     res = process_cpp.cdist(queries, choices, scorer=fuzz.ratio, processor=default_process, workers=workers)
     expected = process_cpp.cdist(
@@ -1133,11 +1133,14 @@ def test_matrix_multiplier_out_of_range_for_result_type(module, method, score_mu
     """the multiplier has to fit into size_t for Levenshtein.distance, like in the C++ implementation"""
     pytest.importorskip("numpy")
     kwargs = {"scorer": Levenshtein.distance, "score_multiplier": score_multiplier}
+    if method == "Matcher.all":
+        call = module.Matcher(["x"], scorer=kwargs.pop("scorer")).all
+        args = (["abcd"],)
+    else:
+        call = getattr(module, method)
+        args = (["abcd"], ["x"])
     with pytest.raises(OverflowError):
-        if method == "Matcher.all":
-            module.Matcher(["x"], scorer=kwargs.pop("scorer")).all(["abcd"], **kwargs)
-        else:
-            getattr(module, method)(["abcd"], ["x"], **kwargs)
+        call(*args, **kwargs)
 
 
 @pytest.mark.parametrize("module", [process_cpp, process_py])
@@ -1609,7 +1612,7 @@ def test_scorer_kwargs_reject_reserved_keys(impl, scorer, key):
 
 
 def test_custom_scorer_accepts_any_kwargs():
-    def scorer(s1, s2, *, processor=None, score_cutoff=None, **kwargs):
+    def scorer(s1, s2, *, processor=None, score_cutoff=None, **kwargs):  # noqa: ARG001
         return 100 if processor is None else 50
 
     kwargs = {"processor": str.lower}
@@ -1797,7 +1800,7 @@ def test_matcher_result_helpers(impl):
 
     assert res.query_indices.tolist() == [0, 0, 0, 2]
     assert res.query_indices.dtype == np.int64
-    triples = [(int(q), int(c)) for q, c, _ in zip(res.query_indices, res.indices, res.scores)]
+    triples = [(int(q), int(c)) for q, c, _ in zip(res.query_indices, res.indices, res.scores, strict=True)]
     assert triples == [(0, 0), (0, 1), (0, 3), (2, 2)]
     assert impl.Matcher([], fuzz.ratio).within([], score_cutoff=0).query_indices.tolist() == []
     assert repr(res).startswith("WithinResult(indptr=")

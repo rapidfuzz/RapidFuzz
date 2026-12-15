@@ -36,9 +36,9 @@ if the bundled database knows it as a letter or digit:
 .. code-block:: pycon
 
    >>> import unicodedata
-   >>> unicodedata.unidata_version   # Python 3.15
+   >>> unicodedata.unidata_version  # Python 3.15
    '17.0.0'
-   >>> utils.default_process("a\u0558b")   # U+0558 was added in Unicode 18
+   >>> utils.default_process("a\u0558b")  # U+0558 was added in Unicode 18
    'a\u0558b'
    >>> # the pure Python fallback returns 'a b' instead
 

@@ -8,11 +8,11 @@ from typing import Any
 
 from rapidfuzz._utils import (
     ScorerFlag,
-    set_scorer_attrs,
     default_distance_attribute as dist_attr,
     default_normalized_distance_attribute as norm_dist_attr,
     default_normalized_similarity_attribute as norm_sim_attr,
     default_similarity_attribute as sim_attr,
+    set_scorer_attrs,
 )
 
 # DamerauLevenshtein
