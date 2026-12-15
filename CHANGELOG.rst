@@ -12,56 +12,86 @@ Breaking Changes
 
 Added
 ~~~~~
-* add ``utils.default_process_with_marks``, an opt-in processor that preserves Unicode
-  marks used by scripts such as Sinhala, Tamil, and Devanagari (#515)
-* add ``DamerauLevenshtein::editops`` and ``DamerauLevenshtein::opcodes``
-* add ``OSA::editops`` and ``OSA::opcodes``
-* add ``distance.SmithWaterman``, the score of the best local alignment of two strings, and
-  ``SmithWaterman.alignment`` for its position in both strings (#175)
-* add the optional ``preprocess_raw`` member to ``RF_Preprocessor``, which preprocesses strings without
-  the GIL. ``cdist`` and ``cpdist`` use it to run ``default_process`` and ``default_process_with_marks``
-  on multiple threads when ``workers`` is set. This bumps ``PREPROCESSOR_STRUCT_VERSION`` to 2, processors
-  using version 1 of the struct are called through Python
-* add ``multi_string_max_len`` and ``multi_string_batch_size`` to ``RF_ScorerFlags``. Scorers supporting
-  multiple strings report the longest string they accept and how many strings fill their simd vectors, instead
-  of the process module assuming the values of the scorers in RapidFuzz. ``RF_ScorerFunc::call`` may write
-  results up to a multiple of ``multi_string_batch_size``, so the result buffer has to be large enough.
-  This bumps ``SCORER_STRUCT_VERSION`` to 4, scorers using version 3 of the struct are called through Python
-* add the class ``process.Matcher``, which preprocesses a collection of choices once.
-  ``Matcher.all`` compares them with queries like ``cdist``, or with themselves when no queries are given.
-  ``Matcher.topk`` finds the k best matches of each query, ``Matcher.within`` all matches reaching a
-  ``score_cutoff`` and ``Matcher.best`` all matches sharing the best score. The last two return a sparse matrix
+* Scorers and distance metrics:
+
+  * add ``DamerauLevenshtein::editops`` and ``DamerauLevenshtein::opcodes``
+  * add ``OSA::editops`` and ``OSA::opcodes``
+  * add ``distance.SmithWaterman``, the score of the best local alignment of two strings, and
+    ``SmithWaterman.alignment`` for its position in both strings (#175)
+  * add support for weights in ``Levenshtein.editops``
+  * add transpositions to ``Editops`` and ``Opcodes``
+  * add a SIMD backend for ARM NEON
+
+* ``process``:
+
+  * add the class ``process.Matcher``, which preprocesses a collection of choices once.
+    ``Matcher.all`` compares them with queries like ``cdist``, or with themselves when no queries are given.
+    ``Matcher.topk`` finds the k best matches of each query, ``Matcher.within`` all matches reaching a
+    ``score_cutoff`` and ``Matcher.best`` all matches sharing the best score. The last two return a sparse matrix
+  * add multithreading support to ``extract`` and ``extractOne`` via the ``workers`` argument
+
+* Preprocessing:
+
+  * add ``utils.default_process_with_marks``, an opt-in processor that preserves Unicode
+    marks used by scripts such as Sinhala, Tamil, and Devanagari (#515)
+
+* C API:
+
+  * add the optional ``preprocess_raw`` member to ``RF_Preprocessor``, which preprocesses strings without
+    the GIL. ``cdist`` and ``cpdist`` use it to run ``default_process`` and ``default_process_with_marks``
+    on multiple threads when ``workers`` is set. This bumps ``PREPROCESSOR_STRUCT_VERSION`` to 2, processors
+    using version 1 of the struct are called through Python
+  * add ``multi_string_max_len`` and ``multi_string_batch_size`` to ``RF_ScorerFlags``. Scorers supporting
+    multiple strings report the longest string they accept and how many strings fill their simd vectors, instead
+    of the process module assuming the values of the scorers in RapidFuzz. ``RF_ScorerFunc::call`` may write
+    results up to a multiple of ``multi_string_batch_size``, so the result buffer has to be large enough.
+    This bumps ``SCORER_STRUCT_VERSION`` to 4, scorers using version 3 of the struct are called through Python
 
 Fixed
 ~~~~~
-* fixed a bunch of edge cases handling differences between python and C++
-* ``cdist`` could return uninitialized values in the rows of ``None`` queries for scorers with SIMD support
-* ``cdist`` comparing a list with itself returned the best score instead of the worst score for ``None``
-  compared to an empty string
-* ``cdist`` in the pure Python implementation assumed a scorer wrapped with ``functools.wraps`` was symmetric
-  when comparing a list with itself, and returned a mirrored matrix for non-symmetric wrappers
-* ``cdist`` and ``cpdist`` crashed when ``workers`` is set and the system refuses to create threads
-  (e.g. in restricted containers or when hitting process limits). They now use the threads that
-  could be started, or run on the calling thread if none could be started
-* fixed results exactly at ``score_cutoff`` being dropped due to rounding when converting the cutoff between scales
-* match results for partial_ratio_alignment in C++ and python
-* ``partial_ratio`` and ``partial_ratio_alignment`` in the pure Python fallback returned a perfect
-  score for two empty strings even when ``score_cutoff`` was above 100
-* ``default_process`` and ``default_process_with_marks`` in C++ now lowercase U+0130 to two characters
-  and use the final sigma for U+03A3 at the end of a word, like ``str.lower`` in the pure Python fallback
-* ``array`` sequences of type ``f`` and ``d`` are now hashed in the pure Python fallback, like in C++.
-  Previously they never matched a list containing the same floats
-* elements of non-string sequences are hashed consistently in C++ and Python, which fixes
-  an ``OverflowError`` for negative values in ``array`` sequences. See the guide on sequences of hashables
-* fix ukkonen band in LCSseq
-* fix out of bounds access in ``CachedLevenshtein::distance`` when ``score_hint``
-  was smaller than the length difference of the two strings
-* ``Editops``/``Opcodes`` apply now throw an IndexError instead of reading/writing out of bounds
-  when manually created operations do not fit the passed strings
+* ``process``:
+
+  * ``cdist`` could return uninitialized values in the rows of ``None`` queries for scorers with SIMD support
+  * ``cdist`` comparing a list with itself returned the best score instead of the worst score for ``None``
+    compared to an empty string
+  * ``cdist`` in the pure Python implementation assumed a scorer wrapped with ``functools.wraps`` was symmetric
+    when comparing a list with itself, and returned a mirrored matrix for non-symmetric wrappers
+  * ``cdist`` and ``cpdist`` crashed when ``workers`` is set and the system refuses to create threads
+    (e.g. in restricted containers or when hitting process limits). They now use the threads that
+    could be started, or run on the calling thread if none could be started
+
+* Consistency between Python and C++:
+
+  * fixed a bunch of edge cases handling differences between python and C++
+  * match results for partial_ratio_alignment in C++ and python
+  * ``partial_ratio`` and ``partial_ratio_alignment`` in the pure Python fallback returned a perfect
+    score for two empty strings even when ``score_cutoff`` was above 100
+  * ``default_process`` and ``default_process_with_marks`` in C++ now lowercase U+0130 to two characters
+    and use the final sigma for U+03A3 at the end of a word, like ``str.lower`` in the pure Python fallback
+  * ``array`` sequences of type ``f`` and ``d`` are now hashed in the pure Python fallback, like in C++.
+    Previously they never matched a list containing the same floats
+  * elements of non-string sequences are hashed consistently in C++ and Python, which fixes
+    an ``OverflowError`` for negative values in ``array`` sequences. See the guide on sequences of hashables
+  * pickled scorers, ``process`` and ``utils`` functions, ``process.Matcher`` and the result classes (``Editops``,
+    ``Opcode``, ...) are loaded with whichever implementation is available when unpickling, so a pickle created
+    with one implementation can be loaded with the other
+
+* Scorers and distance metrics:
+
+  * fixed results exactly at ``score_cutoff`` being dropped due to rounding when converting the cutoff between scales
+  * fix ukkonen band in LCSseq
+  * fix out of bounds access in ``CachedLevenshtein::distance`` when ``score_hint``
+    was smaller than the length difference of the two strings
+  * ``Editops``/``Opcodes`` apply now throw an IndexError instead of reading/writing out of bounds
+    when manually created operations do not fit the passed strings
 
 Changed
 ~~~~~~~
 * update to unicode 18 for default_process
+* use x64-v3 instead of pure avx2 target
+
+Performance
+~~~~~~~~~~~
 * ``array`` sequences are read directly from their buffer instead of creating a Python object for every element,
   which is around 10x faster for integer arrays
 * improve performance of partial ratio by using Semi-local LCS (seaweed combing, Tiskin 2008)
@@ -77,27 +107,19 @@ Changed
   with a ``score_cutoff``
 * use hirschbergs algorithm for ``Indel.editops`` / ``LCS.editops``,
   which reduces the memory usage and is significantly faster for long strings that are similar
-* implement simd backend for arm neon
-* implement ukkonen band for unrestricted damerau levenshtein
-* implement ukkonen band for ``OSA``
-* implement ukkonen band for the generic ``Levenshtein`` implementation with arbitrary weights
+* implement the ukkonen band for unrestricted Damerau-Levenshtein, ``OSA`` and the generic ``Levenshtein``
+  implementation with arbitrary weights
 * ``Levenshtein`` with weights where a replacement is at least as expensive as an insertion plus a deletion
   (e.g. ``(1, 2, 3)``) is now calculated using the LCS even when the insertion and deletion weights differ.
-* add Transpositions to Editops and Opcodes
-* use x64-v3 instead of pure avx2 target
 * use simd optimized common prefix/suffix removal
 * use the O(ND) algorithm of Myers for ``Indel`` / ``LCSseq`` and the diagonal transition algorithm of Landau and
   Vishkin for the uniform ``Levenshtein`` distance (both bidirectional), when ``score_cutoff`` is small compared to
-  the length of long strings. This is significantly faster for long strings that are similar
-* ``Indel`` calculated the LCS using a ``score_cutoff`` that was twice as loose as required,
+  the length of long strings. This is significantly faster for long strings that are similar.
+  ``Indel`` additionally calculated the LCS using a ``score_cutoff`` that was twice as loose as required,
   which doubled the width of the calculated band
-* the ``workers`` argument uses a small built-in thread pool instead of Taskflow, so Taskflow
-  is no longer a build dependency.
-* functions with a ``workers`` argument reuse a shared thread pool instead of starting new threads on every call,
-  which makes short calls with ``workers`` set much cheaper. The idle pool is shut down before ``fork()``
-* added multithreading support to ``extract`` and ``extractOne`` via a workers argument
-* added support for weights in Levenshtein.editops
-* fully handle pickling so we dispatch back to the corresponding internal type
+* the ``workers`` argument uses a small built-in thread pool instead of Taskflow, so Taskflow is no longer a build
+  dependency. Functions with a ``workers`` argument reuse the shared pool instead of starting new threads on every
+  call, which makes short calls much cheaper. The idle pool is shut down before ``fork()``
 
 
 [3.14.7] - 2026-12-01
