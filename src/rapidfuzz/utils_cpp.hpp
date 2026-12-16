@@ -70,6 +70,7 @@ RF_String default_process_func_impl(RF_String sentence)
     }
 
     sentence.dtor = default_string_deinit;
+    sentence.context = str;
     sentence.data = str;
     sentence.kind = sentence.kind;
     sentence.length = length;
@@ -158,6 +159,7 @@ RF_String default_process_with_marks_func_impl(RF_String sentence)
     }
 
     sentence.dtor = default_string_deinit;
+    sentence.context = str;
     sentence.data = str;
     sentence.length = length;
 

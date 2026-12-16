@@ -445,7 +445,7 @@ struct PyObjectWrapper {
 
 static inline void default_string_deinit(RF_String* string)
 {
-    free(string->data);
+    free(string->context);
 }
 
 template <typename Func, typename... Args>

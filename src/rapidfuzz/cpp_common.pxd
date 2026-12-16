@@ -416,6 +416,7 @@ cdef inline bool hash_array(arr, RF_String* s_proc) except *:
     finally:
         PyBuffer_Release(&view)
 
+    s_proc.context = s_proc.data
     s_proc.dtor = default_string_deinit
     return True
 
@@ -442,6 +443,7 @@ cdef inline bool hash_sequence(seq, RF_String* s_proc) except False:
         s_proc.data = NULL
         raise
 
+    s_proc.context = s_proc.data
     s_proc.dtor = default_string_deinit
     return True
 
