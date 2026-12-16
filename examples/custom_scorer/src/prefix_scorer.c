@@ -12,8 +12,9 @@
  * What a scorer has to provide (see RF_Scorer in rapidfuzz.h):
  *
  *   kwargs_init           parse the `scorer_kwargs` dict into a C structure (holds the GIL). Optional
- *   get_scorer_flags      describe the result type, best/worst score, ... (holds the GIL)
  *   uncached_scorer_func  compare two strings in one call
+ *   scorer_flags          describe the result type, best/worst score, ... (or get_scorer_flags, a function
+ *                         for scorers whose flags depend on the keyword arguments)
  *   scorer_func_init      build a scorer for one query, which is then compared to many choices. Optional:
  *                         without it RapidFuzz remembers the query and calls uncached_scorer_func. It is only
  *                         needed to precompute data for the query, e.g. to speed up the comparisons
@@ -131,27 +132,14 @@ static bool uncached_scorer_call(const RF_String* str1, const RF_String* str2, c
     return true;
 }
 
-/* ---------------------------------------------------------------------------------------------------------
- * Scorer flags
- * ------------------------------------------------------------------------------------------------------- */
-
-static bool get_scorer_flags(const RF_Kwargs* kwargs, RF_ScorerFlags* flags)
-{
-    /* our flags don't depend on kwargs but e.g. the worst score could depend on weights */
-    (void)kwargs;
-    flags->flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC;
-    flags->optimal_score.f64 = 100;
-    flags->worst_score.f64 = 0;
-    flags->multi_string_max_len = 0;
-    flags->multi_string_batch_size = 0;
-    return true;
-}
-
 /* The scorer description has to outlive every user of the capsule, so it has static storage duration */
 static RF_Scorer prefix_scorer = {
     .version = SCORER_STRUCT_VERSION,
     .kwargs_init = kwargs_init,
-    .get_scorer_flags = get_scorer_flags,
+    /* the flags do not depend on the keyword arguments, so they do not need a get_scorer_flags function */
+    .scorer_flags = {.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC,
+                     .optimal_score = {.f64 = 100},
+                     .worst_score = {.f64 = 0}},
     .uncached_scorer_func = {.call = {.f64 = uncached_scorer_call}},
 };
 

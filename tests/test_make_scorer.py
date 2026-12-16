@@ -6,6 +6,7 @@ import functools
 import pytest
 
 from rapidfuzz import fuzz, process_py
+from rapidfuzz._utils import get_scorer_flags_py
 from rapidfuzz.distance import Indel, Levenshtein
 
 process_cpp = pytest.importorskip("rapidfuzz.process_cpp", reason="requires the C++ implementation")
@@ -38,8 +39,8 @@ def test_matches_scorer_of_capsule(scorer):
 def test_scorer_flags_for_python_implementation(scorer):
     """the pure Python implementation reads the same flags that the C-API reports"""
     made = make_scorer(scorer._RF_Scorer)
-    from_made = made._RF_ScorerPy["get_scorer_flags"]()
-    from_scorer = scorer._RF_ScorerPy["get_scorer_flags"]()
+    from_made = get_scorer_flags_py(made, {})
+    from_scorer = get_scorer_flags_py(scorer, {})
     assert from_made["optimal_score"] == from_scorer["optimal_score"]
     assert from_made["worst_score"] == from_scorer["worst_score"]
     mask = 1 << 5 | 1 << 6 | 1 << 7 | 1 << 11  # RESULT_F64, RESULT_I64, RESULT_SIZE_T, SYMMETRIC

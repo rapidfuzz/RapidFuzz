@@ -21,15 +21,13 @@ from rapidfuzz.distance.Indel_py import (
 )
 
 
-def get_scorer_flags_fuzz(**_kwargs):
-    return {
+fuzz_attribute = {
+    "scorer_flags": {
         "optimal_score": 100,
         "worst_score": 0,
         "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC,
     }
-
-
-fuzz_attribute = {"get_scorer_flags": get_scorer_flags_fuzz}
+}
 
 
 def _norm_distance(dist, lensum, score_cutoff):

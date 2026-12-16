@@ -46,7 +46,7 @@ from the installed RapidFuzz, build without build isolation:
 The scorer
 ----------
 
-A scorer is a static ``RF_Scorer`` struct with function pointers. The example only needs three of the four:
+A scorer is a static ``RF_Scorer`` struct. The example only fills in three members, since the others are optional:
 
 .. literalinclude:: ../../examples/custom_scorer/src/prefix_scorer.c
    :language: c
@@ -58,13 +58,14 @@ A scorer is a static ``RF_Scorer`` struct with function pointers. The example on
    It holds the GIL and sets a Python exception on failure. It is optional: without it, RapidFuzz rejects any
    ``scorer_kwargs``.
 
-``get_scorer_flags``
-   Describes the scorer: the type of the result (``RF_SCORER_FLAG_RESULT_F64``, ``RESULT_I64`` or ``RESULT_SIZE_T``),
-   the best and the worst score, and whether it is symmetric. The best and the worst score tell RapidFuzz whether
-   a higher score is better, and when it can stop searching.
-
 ``uncached_scorer_func``
    Compares two strings in a single call.
+
+``scorer_flags``
+   Describes the scorer: the type of the result (``RF_SCORER_FLAG_RESULT_F64``, ``RESULT_I64`` or ``RESULT_SIZE_T``),
+   the best and the worst score, and whether it is symmetric. The best and the worst score tell RapidFuzz whether
+   a higher score is better, and when it can stop searching. A scorer whose flags depend on the keyword arguments
+   provides a ``get_scorer_flags`` function instead, which holds the GIL and sets a Python exception on failure.
 
 ``scorer_func_init``
    Creates a scorer for one query, which is then compared with many choices, e.g. by ``extract`` and ``cdist``. It is
@@ -119,5 +120,5 @@ The scorer has the attributes :mod:`rapidfuzz.process` looks for:
 
 ``_RF_ScorerPy``
    The scorer flags for the pure Python implementation of :mod:`rapidfuzz.process` (see :doc:`python_fallback`),
-   which calls the scorer through Python. They are read from ``get_scorer_flags``, so a scorer with a different score
+   which calls the scorer through Python. They are read from ``scorer_flags`` or ``get_scorer_flags``, so a scorer with a different score
    range, e.g. a distance, is handled correctly there as well.

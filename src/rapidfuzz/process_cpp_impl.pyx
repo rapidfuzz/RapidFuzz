@@ -18,6 +18,7 @@ from cpp_common cimport (
     get_score_cutoff_f64,
     get_score_cutoff_i64,
     get_score_cutoff_size_t,
+    GetScorerFlags,
     InitKwargs,
     is_none
 )
@@ -294,7 +295,7 @@ cdef list extract_matches(query, choices, RF_Scorer* scorer, processor, limit, s
     cdef int c_workers = PyNumber_Index(workers)
     kwargs_context = RF_KwargsWrapper()
     InitKwargs(scorer, &kwargs_context.kwargs, scorer_kwargs.copy() if scorer_kwargs else {})
-    scorer.get_scorer_flags(&kwargs_context.kwargs, &flags)
+    GetScorerFlags(scorer, &kwargs_context.kwargs, &flags)
 
     if flags.flags & RF_SCORER_FLAG_RESULT_F64:
         return extract_topk[double](
@@ -639,7 +640,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
 
     kwargs_context = RF_KwargsWrapper()
     InitKwargs(scorer_context, &kwargs_context.kwargs, scorer_kwargs)
-    scorer_context.get_scorer_flags(&kwargs_context.kwargs, &scorer_flags)
+    GetScorerFlags(scorer_context, &kwargs_context.kwargs, &scorer_flags)
 
     processor_capsule = getattr(processor, '_RF_Preprocess', processor)
     if PyCapsule_IsValid(processor_capsule, NULL):
@@ -876,7 +877,7 @@ def cdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None, 
 
     kwargs_context = RF_KwargsWrapper()
     InitKwargs(scorer_context, &kwargs_context.kwargs, scorer_kwargs)
-    scorer_context.get_scorer_flags(&kwargs_context.kwargs, &scorer_flags)
+    GetScorerFlags(scorer_context, &kwargs_context.kwargs, &scorer_flags)
 
     proc_queries = preprocess(&scorer_flags, queries, processor, workers)
     if queries is not choices:
@@ -910,7 +911,7 @@ def cpdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None,
 
     kwargs_context = RF_KwargsWrapper()
     InitKwargs(scorer_context, &kwargs_context.kwargs, scorer_kwargs)
-    scorer_context.get_scorer_flags(&kwargs_context.kwargs, &scorer_flags)
+    GetScorerFlags(scorer_context, &kwargs_context.kwargs, &scorer_flags)
 
     return cpdist_cpp(
         queries, choices, scorer_context, &scorer_flags, processor,
@@ -933,8 +934,13 @@ class _CapsuleScorer:
 
     def __init__(self, capsule, name, doc):
         self._RF_Scorer = capsule
+        cdef RF_Scorer* scorer = <RF_Scorer*>PyCapsule_GetPointer(capsule, NULL)
         # the scorer flags for the pure Python implementation, which can not read them from the capsule
-        self._RF_ScorerPy = {"get_scorer_flags": self._get_scorer_flags}
+        if scorer.get_scorer_flags == NULL:
+            # static flags can be read right away
+            self._RF_ScorerPy = {"scorer_flags": self._get_scorer_flags()}
+        else:
+            self._RF_ScorerPy = {"get_scorer_flags": self._get_scorer_flags}
         # used to detect the scorer hasn't been wrapped afterwards
         self._RF_OriginalScorer = self
         self.__name__ = name
@@ -947,7 +953,7 @@ class _CapsuleScorer:
 
         kwargs_context = RF_KwargsWrapper()
         InitKwargs(scorer, &kwargs_context.kwargs, scorer_kwargs)
-        scorer.get_scorer_flags(&kwargs_context.kwargs, &flags)
+        GetScorerFlags(scorer, &kwargs_context.kwargs, &flags)
 
         if flags.flags & RF_SCORER_FLAG_RESULT_F64:
             optimal, worst = flags.optimal_score.f64, flags.worst_score.f64
@@ -969,7 +975,7 @@ class _CapsuleScorer:
 
         kwargs_context = RF_KwargsWrapper()
         InitKwargs(scorer, &kwargs_context.kwargs, scorer_kwargs)
-        scorer.get_scorer_flags(&kwargs_context.kwargs, &flags)
+        GetScorerFlags(scorer, &kwargs_context.kwargs, &flags)
 
         none_is_worst = (s1 is None or s2 is None) and (flags.flags & RF_SCORER_NONE_IS_WORST_SCORE)
         if not none_is_worst:
@@ -1073,7 +1079,7 @@ cdef class Matcher:
         self._processor = processor
         self._scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
         InitKwargs(self._scorer_context, &self._kwargs_context.kwargs, self._scorer_kwargs)
-        self._scorer_context.get_scorer_flags(&self._kwargs_context.kwargs, &self._scorer_flags)
+        GetScorerFlags(self._scorer_context, &self._kwargs_context.kwargs, &self._scorer_flags)
         self._proc_choices = preprocess(&self._scorer_flags, self.choices, processor, 1)
 
     def __len__(self):

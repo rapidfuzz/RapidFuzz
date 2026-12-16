@@ -10,6 +10,7 @@ from operator import itemgetter
 
 from rapidfuzz._utils import (
     ScorerFlag,
+    get_scorer_flags_py,
     is_none,
     rebuild,
     set_public_module,
@@ -21,9 +22,8 @@ __all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"
 
 
 def _get_scorer_flags_py(scorer, scorer_kwargs):
-    params = getattr(scorer, "_RF_ScorerPy", None)
-    if params is not None:
-        flags = params["get_scorer_flags"](**scorer_kwargs)
+    flags = get_scorer_flags_py(scorer, scorer_kwargs)
+    if flags is not None:
         return (flags["worst_score"], flags["optimal_score"])
     return (0, 100)
 
@@ -509,9 +509,8 @@ def _dtype_to_type_num(
             raise TypeError(msg)
         return dtype
 
-    params = getattr(scorer, "_RF_ScorerPy", None)
-    if params is not None:
-        flags = params["get_scorer_flags"](**scorer_kwargs)
+    flags = get_scorer_flags_py(scorer, scorer_kwargs)
+    if flags is not None:
         if flags["flags"] & ScorerFlag.RESULT_I64:
             return np.int32
         if flags["flags"] & ScorerFlag.RESULT_SIZE_T:
@@ -527,8 +526,8 @@ def _result_type_and_multiplier(score_multiplier, scorer, scorer_kwargs):
     """
     import numpy as np
 
-    params = getattr(scorer, "_RF_ScorerPy", None)
-    flags = params["get_scorer_flags"](**scorer_kwargs)["flags"] if params is not None else 0
+    scorer_flags = get_scorer_flags_py(scorer, scorer_kwargs)
+    flags = scorer_flags["flags"] if scorer_flags is not None else 0
     if flags & ScorerFlag.RESULT_SIZE_T:
         score_multiplier = int(score_multiplier)
         if score_multiplier < 0:
@@ -553,13 +552,8 @@ def _is_symmetric(scorer, scorer_kwargs):
     if getattr(scorer, "_RF_OriginalScorer", scorer) is not scorer:
         return False
 
-    params = getattr(scorer, "_RF_ScorerPy", None)
-    if params is not None:
-        flags = params["get_scorer_flags"](**scorer_kwargs)
-        if flags["flags"] & ScorerFlag.SYMMETRIC:
-            return True
-
-    return False
+    flags = get_scorer_flags_py(scorer, scorer_kwargs)
+    return flags is not None and bool(flags["flags"] & ScorerFlag.SYMMETRIC)
 
 
 def _score_row(scores, work_type, score_multiplier, dtype):
@@ -898,9 +892,9 @@ def _match_score_dtype(scorer, scorer_kwargs):
     """dtype representing all results of the scorer, which is used for the scores of topk and within"""
     import numpy as np
 
-    params = getattr(scorer, "_RF_ScorerPy", None)
-    if params is not None:
-        flags = params["get_scorer_flags"](**scorer_kwargs)["flags"]
+    scorer_flags = get_scorer_flags_py(scorer, scorer_kwargs)
+    if scorer_flags is not None:
+        flags = scorer_flags["flags"]
         if flags & ScorerFlag.RESULT_SIZE_T:
             return np.uint64
         if flags & ScorerFlag.RESULT_I64:

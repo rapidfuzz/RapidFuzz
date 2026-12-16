@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from rapidfuzz import process_cpp, process_py
+from rapidfuzz._utils import get_scorer_flags_py
 
 try:
     from pandas import NA as pandas_NA
@@ -20,9 +21,8 @@ except BaseException:
 
 
 def _get_scorer_flags_py(scorer: Any, scorer_kwargs: dict[str, Any]) -> tuple[int, int]:
-    params = getattr(scorer, "_RF_ScorerPy", None)
-    if params is not None:
-        flags = params["get_scorer_flags"](**scorer_kwargs)
+    flags = get_scorer_flags_py(scorer, scorer_kwargs)
+    if flags is not None:
         return (flags["worst_score"], flags["optimal_score"])
     return (0, 100)
 

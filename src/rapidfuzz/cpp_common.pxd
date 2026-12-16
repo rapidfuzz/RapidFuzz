@@ -5,6 +5,7 @@ from cpython.number cimport PyNumber_Index
 from libc.stddef cimport wchar_t
 from libc.stdint cimport int64_t, uint64_t, SIZE_MAX, UINT64_MAX
 from libc.stdlib cimport free, malloc
+from libc.string cimport memset
 from libc.math cimport NAN
 from libcpp cimport bool
 from libcpp.cmath cimport isnan
@@ -582,11 +583,20 @@ cdef inline bool InitKwargs(const RF_Scorer* scorer, RF_Kwargs* kwargs, dict sco
 
 cdef inline RF_Scorer CreateScorerContext(RF_KwargsInit kwargs_init, RF_GetScorerFlags get_scorer_flags, RF_ScorerFuncInit scorer_func_init, RF_UncachedScorerFunc uncached_scorer_func) noexcept:
     cdef RF_Scorer context
+    # scorer_flags is only used by scorers without get_scorer_flags
+    memset(&context, 0, sizeof(RF_Scorer))
     context.version = SCORER_STRUCT_VERSION
     context.kwargs_init = kwargs_init
     context.get_scorer_flags = get_scorer_flags
     context.scorer_func_init = scorer_func_init
     context.uncached_scorer_func = uncached_scorer_func
+    return context
+
+# scorer without keyword arguments, so its flags are fixed: get_scorer_flags is evaluated once to fill scorer_flags.
+# Flags that depend on the hardware (SIMD support) are detected at this point as well
+cdef inline RF_Scorer CreateScorerContextFixedFlags(RF_GetScorerFlags get_scorer_flags, RF_ScorerFuncInit scorer_func_init, RF_UncachedScorerFunc uncached_scorer_func) except *:
+    cdef RF_Scorer context = CreateScorerContext(NULL, NULL, scorer_func_init, uncached_scorer_func)
+    get_scorer_flags(NULL, &context.scorer_flags)
     return context
 
 cdef inline void SetFuncAttrs(cpp_func, py_func) except *:
@@ -608,6 +618,13 @@ cdef inline void SetScorerAttrs(cpp_func, py_func, RF_Scorer* context) except *:
 
     # used to detect the function hasn't been wrapped afterwards
     cpp_func._RF_OriginalScorer = cpp_func
+
+cdef inline bool GetScorerFlags(const RF_Scorer* scorer, const RF_Kwargs* kwargs, RF_ScorerFlags* flags) except False:
+    if scorer.get_scorer_flags != NULL:
+        return scorer.get_scorer_flags(kwargs, flags)
+
+    flags[0] = scorer.scorer_flags
+    return True
 
 # constructs an RF_ScorerFunc, raising the Python exception when the scorer reports an error
 cdef inline bool InitScorerFuncOrRaise(

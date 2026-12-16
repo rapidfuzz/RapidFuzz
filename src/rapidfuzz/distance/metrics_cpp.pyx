@@ -42,6 +42,7 @@ from array import array
 
 from cpp_common cimport (
     CreateScorerContext,
+    CreateScorerContextFixedFlags,
     SetMultiStringFlags,
     CheckKwargs,
     RF_StringWrapper,
@@ -512,16 +513,16 @@ cdef bool GetScorerFlagsDamerauLevenshteinNormalizedSimilarity(const RF_Kwargs* 
     scorer_flags.worst_score.f64 = 0
     return True
 
-cdef RF_Scorer DamerauLevenshteinDistanceContext = CreateScorerContext(NULL, GetScorerFlagsDamerauLevenshteinDistance, DamerauLevenshteinDistanceInit, UncachedDamerauLevenshteinDistanceFuncInit())
+cdef RF_Scorer DamerauLevenshteinDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsDamerauLevenshteinDistance, DamerauLevenshteinDistanceInit, UncachedDamerauLevenshteinDistanceFuncInit())
 SetScorerAttrs(damerau_levenshtein_distance, metrics_py.damerau_levenshtein_distance, &DamerauLevenshteinDistanceContext)
 
-cdef RF_Scorer DamerauLevenshteinNormalizedDistanceContext = CreateScorerContext(NULL, GetScorerFlagsDamerauLevenshteinNormalizedDistance, DamerauLevenshteinNormalizedDistanceInit, UncachedDamerauLevenshteinNormalizedDistanceFuncInit())
+cdef RF_Scorer DamerauLevenshteinNormalizedDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsDamerauLevenshteinNormalizedDistance, DamerauLevenshteinNormalizedDistanceInit, UncachedDamerauLevenshteinNormalizedDistanceFuncInit())
 SetScorerAttrs(damerau_levenshtein_normalized_distance, metrics_py.damerau_levenshtein_normalized_distance, &DamerauLevenshteinNormalizedDistanceContext)
 
-cdef RF_Scorer DamerauLevenshteinSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsDamerauLevenshteinSimilarity, DamerauLevenshteinSimilarityInit, UncachedDamerauLevenshteinSimilarityFuncInit())
+cdef RF_Scorer DamerauLevenshteinSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsDamerauLevenshteinSimilarity, DamerauLevenshteinSimilarityInit, UncachedDamerauLevenshteinSimilarityFuncInit())
 SetScorerAttrs(damerau_levenshtein_similarity, metrics_py.damerau_levenshtein_similarity, &DamerauLevenshteinSimilarityContext)
 
-cdef RF_Scorer DamerauLevenshteinNormalizedSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsDamerauLevenshteinNormalizedSimilarity, DamerauLevenshteinNormalizedSimilarityInit, UncachedDamerauLevenshteinNormalizedSimilarityFuncInit())
+cdef RF_Scorer DamerauLevenshteinNormalizedSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsDamerauLevenshteinNormalizedSimilarity, DamerauLevenshteinNormalizedSimilarityInit, UncachedDamerauLevenshteinNormalizedSimilarityFuncInit())
 SetScorerAttrs(damerau_levenshtein_normalized_similarity, metrics_py.damerau_levenshtein_normalized_similarity, &DamerauLevenshteinNormalizedSimilarityContext)
 SetFuncAttrs(damerau_levenshtein_editops, metrics_py.damerau_levenshtein_editops)
 SetFuncAttrs(damerau_levenshtein_opcodes, metrics_py.damerau_levenshtein_opcodes)
@@ -617,16 +618,16 @@ cdef bool GetScorerFlagsLCSseqNormalizedSimilarity(const RF_Kwargs* self, RF_Sco
     scorer_flags.worst_score.f64 = 0
     return True
 
-cdef RF_Scorer LCSseqDistanceContext = CreateScorerContext(NULL, GetScorerFlagsLCSseqDistance, LCSseqDistanceInit, UncachedLCSseqDistanceFuncInit())
+cdef RF_Scorer LCSseqDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsLCSseqDistance, LCSseqDistanceInit, UncachedLCSseqDistanceFuncInit())
 SetScorerAttrs(lcs_seq_distance, metrics_py.lcs_seq_distance, &LCSseqDistanceContext)
 
-cdef RF_Scorer LCSseqNormalizedDistanceContext = CreateScorerContext(NULL, GetScorerFlagsLCSseqNormalizedDistance, LCSseqNormalizedDistanceInit, UncachedLCSseqNormalizedDistanceFuncInit())
+cdef RF_Scorer LCSseqNormalizedDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsLCSseqNormalizedDistance, LCSseqNormalizedDistanceInit, UncachedLCSseqNormalizedDistanceFuncInit())
 SetScorerAttrs(lcs_seq_normalized_distance, metrics_py.lcs_seq_normalized_distance, &LCSseqNormalizedDistanceContext)
 
-cdef RF_Scorer LCSseqSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsLCSseqSimilarity, LCSseqSimilarityInit, UncachedLCSseqSimilarityFuncInit())
+cdef RF_Scorer LCSseqSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsLCSseqSimilarity, LCSseqSimilarityInit, UncachedLCSseqSimilarityFuncInit())
 SetScorerAttrs(lcs_seq_similarity, metrics_py.lcs_seq_similarity, &LCSseqSimilarityContext)
 
-cdef RF_Scorer LCSseqNormalizedSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsLCSseqNormalizedSimilarity, LCSseqNormalizedSimilarityInit, UncachedLCSseqNormalizedSimilarityFuncInit())
+cdef RF_Scorer LCSseqNormalizedSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsLCSseqNormalizedSimilarity, LCSseqNormalizedSimilarityInit, UncachedLCSseqNormalizedSimilarityFuncInit())
 SetScorerAttrs(lcs_seq_normalized_similarity, metrics_py.lcs_seq_normalized_similarity, &LCSseqNormalizedSimilarityContext)
 
 SetFuncAttrs(lcs_seq_editops, metrics_py.lcs_seq_editops)
@@ -725,16 +726,16 @@ cdef bool GetScorerFlagsIndelNormalizedSimilarity(const RF_Kwargs* self, RF_Scor
     return True
 
 
-cdef RF_Scorer IndelDistanceContext = CreateScorerContext(NULL, GetScorerFlagsIndelDistance, IndelDistanceInit, UncachedIndelDistanceFuncInit())
+cdef RF_Scorer IndelDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsIndelDistance, IndelDistanceInit, UncachedIndelDistanceFuncInit())
 SetScorerAttrs(indel_distance, metrics_py.indel_distance, &IndelDistanceContext)
 
-cdef RF_Scorer IndelNormalizedDistanceContext = CreateScorerContext(NULL, GetScorerFlagsIndelNormalizedDistance, IndelNormalizedDistanceInit, UncachedIndelNormalizedDistanceFuncInit())
+cdef RF_Scorer IndelNormalizedDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsIndelNormalizedDistance, IndelNormalizedDistanceInit, UncachedIndelNormalizedDistanceFuncInit())
 SetScorerAttrs(indel_normalized_distance, metrics_py.indel_normalized_distance, &IndelNormalizedDistanceContext)
 
-cdef RF_Scorer IndelSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsIndelSimilarity, IndelSimilarityInit, UncachedIndelSimilarityFuncInit())
+cdef RF_Scorer IndelSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsIndelSimilarity, IndelSimilarityInit, UncachedIndelSimilarityFuncInit())
 SetScorerAttrs(indel_similarity, metrics_py.indel_similarity, &IndelSimilarityContext)
 
-cdef RF_Scorer IndelNormalizedSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsIndelNormalizedSimilarity, IndelNormalizedSimilarityInit, UncachedIndelNormalizedSimilarityFuncInit())
+cdef RF_Scorer IndelNormalizedSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsIndelNormalizedSimilarity, IndelNormalizedSimilarityInit, UncachedIndelNormalizedSimilarityFuncInit())
 SetScorerAttrs(indel_normalized_similarity, metrics_py.indel_normalized_similarity, &IndelNormalizedSimilarityContext)
 
 SetFuncAttrs(indel_editops, metrics_py.indel_editops)
@@ -939,16 +940,16 @@ cdef bool GetScorerFlagsOSANormalizedSimilarity(const RF_Kwargs* self, RF_Scorer
     scorer_flags.worst_score.f64 = 0
     return True
 
-cdef RF_Scorer OSADistanceContext = CreateScorerContext(NULL, GetScorerFlagsOSADistance, OSADistanceInit, UncachedOSADistanceFuncInit())
+cdef RF_Scorer OSADistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsOSADistance, OSADistanceInit, UncachedOSADistanceFuncInit())
 SetScorerAttrs(osa_distance, metrics_py.osa_distance, &OSADistanceContext)
 
-cdef RF_Scorer OSANormalizedDistanceContext = CreateScorerContext(NULL, GetScorerFlagsOSANormalizedDistance, OSANormalizedDistanceInit, UncachedOSANormalizedDistanceFuncInit())
+cdef RF_Scorer OSANormalizedDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsOSANormalizedDistance, OSANormalizedDistanceInit, UncachedOSANormalizedDistanceFuncInit())
 SetScorerAttrs(osa_normalized_distance, metrics_py.osa_normalized_distance, &OSANormalizedDistanceContext)
 
-cdef RF_Scorer OSASimilarityContext = CreateScorerContext(NULL, GetScorerFlagsOSASimilarity, OSASimilarityInit, UncachedOSASimilarityFuncInit())
+cdef RF_Scorer OSASimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsOSASimilarity, OSASimilarityInit, UncachedOSASimilarityFuncInit())
 SetScorerAttrs(osa_similarity, metrics_py.osa_similarity, &OSASimilarityContext)
 
-cdef RF_Scorer OSANormalizedSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsOSANormalizedSimilarity, OSANormalizedSimilarityInit, UncachedOSANormalizedSimilarityFuncInit())
+cdef RF_Scorer OSANormalizedSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsOSANormalizedSimilarity, OSANormalizedSimilarityInit, UncachedOSANormalizedSimilarityFuncInit())
 SetScorerAttrs(osa_normalized_similarity, metrics_py.osa_normalized_similarity, &OSANormalizedSimilarityContext)
 SetFuncAttrs(osa_editops, metrics_py.osa_editops)
 SetFuncAttrs(osa_opcodes, metrics_py.osa_opcodes)
@@ -1016,11 +1017,11 @@ cdef bool GetScorerFlagsJaroSimilarity(const RF_Kwargs* self, RF_ScorerFlags* sc
     scorer_flags.worst_score.f64 = 0
     return True
 
-cdef RF_Scorer JaroDistanceContext = CreateScorerContext(NULL, GetScorerFlagsJaroDistance, JaroDistanceInit, UncachedJaroDistanceFuncInit())
+cdef RF_Scorer JaroDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsJaroDistance, JaroDistanceInit, UncachedJaroDistanceFuncInit())
 SetScorerAttrs(jaro_distance, metrics_py.jaro_distance, &JaroDistanceContext)
 SetScorerAttrs(jaro_normalized_distance, metrics_py.jaro_normalized_distance, &JaroDistanceContext)
 
-cdef RF_Scorer JaroSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsJaroSimilarity, JaroSimilarityInit, UncachedJaroSimilarityFuncInit())
+cdef RF_Scorer JaroSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsJaroSimilarity, JaroSimilarityInit, UncachedJaroSimilarityFuncInit())
 SetScorerAttrs(jaro_similarity, metrics_py.jaro_similarity, &JaroSimilarityContext)
 SetScorerAttrs(jaro_normalized_similarity, metrics_py.jaro_normalized_similarity, &JaroSimilarityContext)
 
@@ -1193,16 +1194,16 @@ cdef bool GetScorerFlagsPostfixNormalizedSimilarity(const RF_Kwargs* self, RF_Sc
     scorer_flags.worst_score.f64 = 0
     return True
 
-cdef RF_Scorer PostfixDistanceContext = CreateScorerContext(NULL, GetScorerFlagsPostfixDistance, PostfixDistanceInit, UncachedPostfixDistanceFuncInit())
+cdef RF_Scorer PostfixDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsPostfixDistance, PostfixDistanceInit, UncachedPostfixDistanceFuncInit())
 SetScorerAttrs(postfix_distance, metrics_py.postfix_distance, &PostfixDistanceContext)
 
-cdef RF_Scorer PostfixNormalizedDistanceContext = CreateScorerContext(NULL, GetScorerFlagsPostfixNormalizedDistance, PostfixNormalizedDistanceInit, UncachedPostfixNormalizedDistanceFuncInit())
+cdef RF_Scorer PostfixNormalizedDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsPostfixNormalizedDistance, PostfixNormalizedDistanceInit, UncachedPostfixNormalizedDistanceFuncInit())
 SetScorerAttrs(postfix_normalized_distance, metrics_py.postfix_normalized_distance, &PostfixNormalizedDistanceContext)
 
-cdef RF_Scorer PostfixSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsPostfixSimilarity, PostfixSimilarityInit, UncachedPostfixSimilarityFuncInit())
+cdef RF_Scorer PostfixSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsPostfixSimilarity, PostfixSimilarityInit, UncachedPostfixSimilarityFuncInit())
 SetScorerAttrs(postfix_similarity, metrics_py.postfix_similarity, &PostfixSimilarityContext)
 
-cdef RF_Scorer PostfixNormalizedSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsPostfixNormalizedSimilarity, PostfixNormalizedSimilarityInit, UncachedPostfixNormalizedSimilarityFuncInit())
+cdef RF_Scorer PostfixNormalizedSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsPostfixNormalizedSimilarity, PostfixNormalizedSimilarityInit, UncachedPostfixNormalizedSimilarityFuncInit())
 SetScorerAttrs(postfix_normalized_similarity, metrics_py.postfix_normalized_similarity, &PostfixNormalizedSimilarityContext)
 
 
@@ -1270,16 +1271,16 @@ cdef bool GetScorerFlagsPrefixNormalizedSimilarity(const RF_Kwargs* self, RF_Sco
     scorer_flags.worst_score.f64 = 0
     return True
 
-cdef RF_Scorer PrefixDistanceContext = CreateScorerContext(NULL, GetScorerFlagsPrefixDistance, PrefixDistanceInit, UncachedPrefixDistanceFuncInit())
+cdef RF_Scorer PrefixDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsPrefixDistance, PrefixDistanceInit, UncachedPrefixDistanceFuncInit())
 SetScorerAttrs(prefix_distance, metrics_py.prefix_distance, &PrefixDistanceContext)
 
-cdef RF_Scorer PrefixNormalizedDistanceContext = CreateScorerContext(NULL, GetScorerFlagsPrefixNormalizedDistance, PrefixNormalizedDistanceInit, UncachedPrefixNormalizedDistanceFuncInit())
+cdef RF_Scorer PrefixNormalizedDistanceContext = CreateScorerContextFixedFlags(GetScorerFlagsPrefixNormalizedDistance, PrefixNormalizedDistanceInit, UncachedPrefixNormalizedDistanceFuncInit())
 SetScorerAttrs(prefix_normalized_distance, metrics_py.prefix_normalized_distance, &PrefixNormalizedDistanceContext)
 
-cdef RF_Scorer PrefixSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsPrefixSimilarity, PrefixSimilarityInit, UncachedPrefixSimilarityFuncInit())
+cdef RF_Scorer PrefixSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsPrefixSimilarity, PrefixSimilarityInit, UncachedPrefixSimilarityFuncInit())
 SetScorerAttrs(prefix_similarity, metrics_py.prefix_similarity, &PrefixSimilarityContext)
 
-cdef RF_Scorer PrefixNormalizedSimilarityContext = CreateScorerContext(NULL, GetScorerFlagsPrefixNormalizedSimilarity, PrefixNormalizedSimilarityInit, UncachedPrefixNormalizedSimilarityFuncInit())
+cdef RF_Scorer PrefixNormalizedSimilarityContext = CreateScorerContextFixedFlags(GetScorerFlagsPrefixNormalizedSimilarity, PrefixNormalizedSimilarityInit, UncachedPrefixNormalizedSimilarityFuncInit())
 SetScorerAttrs(prefix_normalized_similarity, metrics_py.prefix_normalized_similarity, &PrefixNormalizedSimilarityContext)
 
 

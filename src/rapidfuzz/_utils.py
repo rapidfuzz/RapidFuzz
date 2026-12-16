@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import importlib
 import sys
-from collections.abc import Callable
 from math import isnan
 from typing import Any
 
@@ -33,36 +32,41 @@ class ScorerFlag:
     SYMMETRIC = 1 << 11
 
 
-def _get_scorer_flags_distance(**_kwargs: Any) -> dict[str, Any]:
-    return {
-        "optimal_score": 0,
-        "worst_score": 2**63 - 1,
-        "flags": ScorerFlag.RESULT_SIZE_T | ScorerFlag.SYMMETRIC,
-    }
+_DISTANCE_FLAGS: dict[str, Any] = {
+    "optimal_score": 0,
+    "worst_score": 2**63 - 1,
+    "flags": ScorerFlag.RESULT_SIZE_T | ScorerFlag.SYMMETRIC,
+}
+_SIMILARITY_FLAGS: dict[str, Any] = {
+    "optimal_score": 2**63 - 1,
+    "worst_score": 0,
+    "flags": ScorerFlag.RESULT_SIZE_T | ScorerFlag.SYMMETRIC,
+}
+_NORMALIZED_DISTANCE_FLAGS: dict[str, Any] = {
+    "optimal_score": 0,
+    "worst_score": 1,
+    "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC,
+}
+_NORMALIZED_SIMILARITY_FLAGS: dict[str, Any] = {
+    "optimal_score": 1,
+    "worst_score": 0,
+    "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC,
+}
 
 
-def _get_scorer_flags_similarity(**_kwargs: Any) -> dict[str, Any]:
-    return {
-        "optimal_score": 2**63 - 1,
-        "worst_score": 0,
-        "flags": ScorerFlag.RESULT_SIZE_T | ScorerFlag.SYMMETRIC,
-    }
-
-
-def _get_scorer_flags_normalized_distance(**_kwargs: Any) -> dict[str, Any]:
-    return {
-        "optimal_score": 0,
-        "worst_score": 1,
-        "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC,
-    }
-
-
-def _get_scorer_flags_normalized_similarity(**_kwargs: Any) -> dict[str, Any]:
-    return {
-        "optimal_score": 1,
-        "worst_score": 0,
-        "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC,
-    }
+def get_scorer_flags_py(scorer: Any, scorer_kwargs: dict[str, Any]) -> dict[str, Any] | None:
+    """
+    flags of a scorer described by its ``_RF_ScorerPy`` attribute, which provides either a static ``scorer_flags``
+    dict or a ``get_scorer_flags`` function for scorers whose flags depend on the keyword arguments.
+    None for scorers without description.
+    """
+    params = getattr(scorer, "_RF_ScorerPy", None)
+    if params is None:
+        return None
+    get_scorer_flags = params.get("get_scorer_flags")
+    if get_scorer_flags is not None:
+        return get_scorer_flags(**scorer_kwargs)
+    return params["scorer_flags"]
 
 
 def is_none(s: Any) -> bool:
@@ -96,20 +100,14 @@ def rebuild(module: str, name: str, args: tuple[Any, ...], kwargs: dict[str, Any
     return getattr(importlib.import_module(module), name)(*args, **(kwargs or {}))
 
 
-def set_scorer_attrs(func: Any, cached_scorer_call: dict[str, Callable[..., dict[str, Any]]]) -> None:
+def set_scorer_attrs(func: Any, cached_scorer_call: dict[str, Any]) -> None:
     set_public_module(func)
     func._RF_ScorerPy = cached_scorer_call
     # used to detect the function hasn't been wrapped afterwards
     func._RF_OriginalScorer = func
 
 
-default_distance_attribute: dict[str, Callable[..., dict[str, Any]]] = {"get_scorer_flags": _get_scorer_flags_distance}
-default_similarity_attribute: dict[str, Callable[..., dict[str, Any]]] = {
-    "get_scorer_flags": _get_scorer_flags_similarity
-}
-default_normalized_distance_attribute: dict[str, Callable[..., dict[str, Any]]] = {
-    "get_scorer_flags": _get_scorer_flags_normalized_distance
-}
-default_normalized_similarity_attribute: dict[str, Callable[..., dict[str, Any]]] = {
-    "get_scorer_flags": _get_scorer_flags_normalized_similarity
-}
+default_distance_attribute: dict[str, Any] = {"scorer_flags": _DISTANCE_FLAGS}
+default_similarity_attribute: dict[str, Any] = {"scorer_flags": _SIMILARITY_FLAGS}
+default_normalized_distance_attribute: dict[str, Any] = {"scorer_flags": _NORMALIZED_DISTANCE_FLAGS}
+default_normalized_similarity_attribute: dict[str, Any] = {"scorer_flags": _NORMALIZED_SIMILARITY_FLAGS}

@@ -45,6 +45,11 @@ Added
     longest string they accept and their SIMD batch size. ``RF_ScorerFunc::call`` may write results up to a
     multiple of ``multi_string_batch_size``, so result buffers have to be large enough.
     ``SCORER_STRUCT_VERSION`` is now 4, scorers using version 3 are called through Python
+  * ``kwargs_init``, ``get_scorer_flags`` and ``scorer_func_init`` of ``RF_Scorer`` are optional now. A scorer
+    without ``kwargs_init`` takes no keyword arguments. ``scorer_flags`` replaces ``get_scorer_flags`` for scorers
+    whose flags do not depend on the keyword arguments. Without ``scorer_func_init``, RapidFuzz remembers the
+    query and calls ``uncached_scorer_func`` for every comparison. The ``dtor`` of ``RF_String``, ``RF_Kwargs``,
+    ``RF_ScorerFunc`` and ``RF_Error`` is optional as well
 
 Fixed
 ~~~~~

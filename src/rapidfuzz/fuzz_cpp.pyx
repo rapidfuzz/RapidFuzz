@@ -23,7 +23,7 @@ import sys
 from cpp_common cimport (
     get_fuzz_score_cutoff,
     SetFuncAttrs,
-    CreateScorerContext,
+    CreateScorerContextFixedFlags,
     SetMultiStringFlags,
     RF_StringWrapper,
     RfScoreAlignment,
@@ -238,34 +238,34 @@ cdef bool GetScorerFlagsFuzzRatio(const RF_Kwargs* self, RF_ScorerFlags* scorer_
     scorer_flags.worst_score.f64 = 0
     return True
 
-cdef RF_Scorer RatioContext = CreateScorerContext(NULL, GetScorerFlagsFuzzRatio, RatioInit, UncachedRatioFuncInit())
+cdef RF_Scorer RatioContext = CreateScorerContextFixedFlags(GetScorerFlagsFuzzRatio, RatioInit, UncachedRatioFuncInit())
 SetScorerAttrs(ratio, fuzz_py.ratio, &RatioContext)
 
-cdef RF_Scorer PartialRatioContext = CreateScorerContext(NULL, GetScorerFlagsFuzz, PartialRatioInit, UncachedPartialRatioFuncInit())
+cdef RF_Scorer PartialRatioContext = CreateScorerContextFixedFlags(GetScorerFlagsFuzz, PartialRatioInit, UncachedPartialRatioFuncInit())
 SetScorerAttrs(partial_ratio, fuzz_py.partial_ratio, &PartialRatioContext)
 
-cdef RF_Scorer TokenSortRatioContext = CreateScorerContext(NULL, GetScorerFlagsFuzzRatio, TokenSortRatioInit, UncachedTokenSortRatioFuncInit())
+cdef RF_Scorer TokenSortRatioContext = CreateScorerContextFixedFlags(GetScorerFlagsFuzzRatio, TokenSortRatioInit, UncachedTokenSortRatioFuncInit())
 SetScorerAttrs(token_sort_ratio, fuzz_py.token_sort_ratio, &TokenSortRatioContext)
 
-cdef RF_Scorer TokenSetRatioContext = CreateScorerContext(NULL, GetScorerFlagsFuzz, TokenSetRatioInit, UncachedTokenSetRatioFuncInit())
+cdef RF_Scorer TokenSetRatioContext = CreateScorerContextFixedFlags(GetScorerFlagsFuzz, TokenSetRatioInit, UncachedTokenSetRatioFuncInit())
 SetScorerAttrs(token_set_ratio, fuzz_py.token_set_ratio, &TokenSetRatioContext)
 
-cdef RF_Scorer TokenRatioContext = CreateScorerContext(NULL, GetScorerFlagsFuzz, TokenRatioInit, UncachedTokenRatioFuncInit())
+cdef RF_Scorer TokenRatioContext = CreateScorerContextFixedFlags(GetScorerFlagsFuzz, TokenRatioInit, UncachedTokenRatioFuncInit())
 SetScorerAttrs(token_ratio, fuzz_py.token_ratio, &TokenRatioContext)
 
-cdef RF_Scorer PartialTokenSortRatioContext = CreateScorerContext(NULL, GetScorerFlagsFuzz, PartialTokenSortRatioInit, UncachedPartialTokenSortRatioFuncInit())
+cdef RF_Scorer PartialTokenSortRatioContext = CreateScorerContextFixedFlags(GetScorerFlagsFuzz, PartialTokenSortRatioInit, UncachedPartialTokenSortRatioFuncInit())
 SetScorerAttrs(partial_token_sort_ratio, fuzz_py.partial_token_sort_ratio, &PartialTokenSortRatioContext)
 
-cdef RF_Scorer PartialTokenSetRatioContext = CreateScorerContext(NULL, GetScorerFlagsFuzz, PartialTokenSetRatioInit, UncachedPartialTokenSetRatioFuncInit())
+cdef RF_Scorer PartialTokenSetRatioContext = CreateScorerContextFixedFlags(GetScorerFlagsFuzz, PartialTokenSetRatioInit, UncachedPartialTokenSetRatioFuncInit())
 SetScorerAttrs(partial_token_set_ratio, fuzz_py.partial_token_set_ratio, &PartialTokenSetRatioContext)
 
-cdef RF_Scorer PartialTokenRatioContext = CreateScorerContext(NULL, GetScorerFlagsFuzz, PartialTokenRatioInit, UncachedPartialTokenRatioFuncInit())
+cdef RF_Scorer PartialTokenRatioContext = CreateScorerContextFixedFlags(GetScorerFlagsFuzz, PartialTokenRatioInit, UncachedPartialTokenRatioFuncInit())
 SetScorerAttrs(partial_token_ratio, fuzz_py.partial_token_ratio, &PartialTokenRatioContext)
 
-cdef RF_Scorer WRatioContext = CreateScorerContext(NULL, GetScorerFlagsFuzz, WRatioInit, UncachedWRatioFuncInit())
+cdef RF_Scorer WRatioContext = CreateScorerContextFixedFlags(GetScorerFlagsFuzz, WRatioInit, UncachedWRatioFuncInit())
 SetScorerAttrs(WRatio, fuzz_py.WRatio, &WRatioContext)
 
-cdef RF_Scorer QRatioContext = CreateScorerContext(NULL, GetScorerFlagsFuzzRatio, QRatioInit, UncachedQRatioFuncInit())
+cdef RF_Scorer QRatioContext = CreateScorerContextFixedFlags(GetScorerFlagsFuzzRatio, QRatioInit, UncachedQRatioFuncInit())
 SetScorerAttrs(QRatio, fuzz_py.QRatio, &QRatioContext)
 
 SetFuncAttrs(partial_ratio_alignment, fuzz_py.partial_ratio_alignment)

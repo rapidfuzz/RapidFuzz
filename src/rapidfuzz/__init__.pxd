@@ -97,3 +97,4 @@ cdef extern from "rapidfuzz.h":
         RF_GetScorerFlags get_scorer_flags
         RF_ScorerFuncInit scorer_func_init
         RF_UncachedScorerFunc uncached_scorer_func
+        RF_ScorerFlags scorer_flags
