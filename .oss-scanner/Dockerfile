@@ -1,9 +1,8 @@
-FROM ubuntu:24.04
+FROM python:3.13
 
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential cmake ninja-build git ca-certificates gdb \
-        python3 python3-dev python3-venv \
+RUN apt-get update -o Acquire::Retries=5 \
+    && apt-get install -y --no-install-recommends --fix-missing -o Acquire::Retries=5 gdb \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
@@ -12,8 +11,8 @@ RUN git submodule update --init extern/rapidfuzz-cpp
 
 ENV VIRTUAL_ENV=/opt/venv
 ENV PATH=/opt/venv/bin:$PATH
-RUN python3 -m venv /opt/venv \
-    && pip install --no-cache-dir "scikit-build-core>=0.11" hatch-fancy-pypi-readme "Cython>=3.1.6,<3.4.0" \
+RUN python -m venv /opt/venv \
+    && pip install --no-cache-dir cmake ninja "scikit-build-core>=0.11" hatch-fancy-pypi-readme "Cython>=3.1.6,<3.4.0" \
                    pytest hypothesis numpy pandas scipy
 
 ENV RAPIDFUZZ_BUILD_EXTENSION=1
