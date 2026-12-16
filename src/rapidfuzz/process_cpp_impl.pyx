@@ -264,7 +264,7 @@ cdef list extract_topk(
         values = choices if isinstance(choices, (list, tuple)) else list(choices)
 
     choices_len = <int64_t>len(values)
-    k = choices_len if limit is None else min(<int64_t>PyNumber_Index(limit), choices_len)
+    k = choices_len if limit is None or limit >= choices_len else limit
     if k == 0:
         return []
 
@@ -1120,6 +1120,7 @@ cdef class Matcher:
         k = PyNumber_Index(k)
         if k < 0:
             raise ValueError("k must be a non-negative integer")
+        k = min(k, self._proc_choices.size())
 
         if queries is not None:
             if exclude_self:

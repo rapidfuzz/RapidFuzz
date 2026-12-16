@@ -559,6 +559,22 @@ def test_extract_limits():
     assert process.extract("test", ["te", "test"], limit=0) == []
 
 
+def test_extract_oversized_limit():
+    choices = {"short": "te", "exact": "test"}
+    assert process.extract("test", choices, limit=2**100, scorer=Levenshtein.distance) == [
+        ("test", 0, "exact"),
+        ("te", 2, "short"),
+    ]
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_matcher_topk_oversized_limit(impl):
+    matcher = impl.Matcher(["te", "test"], Levenshtein.distance)
+    result = matcher.topk(["test"], k=2**100)
+    assert result.indices.tolist() == [[1, 0]]
+    assert result.scores.tolist() == [[0, 2]]
+
+
 @pytest.mark.parametrize("limit", [-1, -5])
 def test_extract_negative_limit(limit):
     """
