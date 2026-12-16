@@ -39,14 +39,17 @@ Which method to use
 Finding the best match
 ----------------------
 
-.. code-block:: python
+.. code-block:: pycon
 
    >>> from rapidfuzz import process, fuzz, utils
    >>> choices = ["Atlanta Falcons", "New York Jets", "New York Giants", "Dallas Cowboys"]
    >>> matcher = process.Matcher(choices, fuzz.WRatio, processor=utils.default_process)
    >>> queries = ["cowboys", "new york"]
    >>> result = matcher.best(queries)
-   >>> [(queries[q], matcher.choices[c], float(s)) for q, c, s in zip(result.query_indices, result.indices, result.scores)]
+   >>> [
+   ...     (queries[q], matcher.choices[c], float(s))
+   ...     for q, c, s in zip(result.query_indices, result.indices, result.scores)
+   ... ]
    [('cowboys', 'Dallas Cowboys', 90.0), ('new york', 'New York Jets', 90.0), ('new york', 'New York Giants', 90.0)]
 
 ``result.query_indices`` tells which query each match belongs to. Here "new york" is equally similar to two choices, so
@@ -55,12 +58,14 @@ it appears twice, whereas ``topk(k=1)`` would return only one of them. See below
 Finding the k best matches
 --------------------------
 
-.. code-block:: python
+.. code-block:: pycon
 
    >>> from rapidfuzz import process
    >>> from rapidfuzz.distance import Levenshtein
-   >>> matcher = process.Matcher(["apple", "apply", "ape", "banana", "bananas"], Levenshtein.distance)
-   >>> len(matcher)   # the number of choices
+   >>> matcher = process.Matcher(
+   ...     ["apple", "apply", "ape", "banana", "bananas"], Levenshtein.distance
+   ... )
+   >>> len(matcher)  # the number of choices
    5
    >>> indices, scores = matcher.topk(["appel", "banan"], k=2)
    >>> indices
@@ -76,13 +81,13 @@ When fewer than ``k`` choices match, the remaining entries have the index ``-1``
 largest value of the dtype for distances, ``0`` for similarities. This happens with a ``score_cutoff`` and with ``None``
 choices, which never match. Note that ``-1`` would select the last choice when used as an index, so check for it:
 
-.. code-block:: python
+.. code-block:: pycon
 
    >>> indices, scores = matcher.topk(["appel", "banan"], k=2, score_cutoff=1)
    >>> indices
    array([[-1, -1],
           [ 3, -1]])
-   >>> valid = indices[0] != -1   # the valid matches of the first query
+   >>> valid = indices[0] != -1  # the valid matches of the first query
 
 Finding all matches above a threshold
 -------------------------------------
@@ -90,15 +95,20 @@ Finding all matches above a threshold
 ``best`` and ``within`` return a :class:`~rapidfuzz.process.WithinResult`, a sparse matrix in CSR format, since the
 number of matches differs per query:
 
-.. code-block:: python
+.. code-block:: pycon
 
    >>> from rapidfuzz import process
    >>> from rapidfuzz.distance import Levenshtein
-   >>> matcher = process.Matcher(["apple", "apply", "ape", "banana", "bananas"], Levenshtein.distance)
+   >>> matcher = process.Matcher(
+   ...     ["apple", "apply", "ape", "banana", "bananas"], Levenshtein.distance
+   ... )
    >>> result = matcher.within(["appel", "banan"], score_cutoff=2)
-   >>> [(int(q), matcher.choices[c], int(s)) for q, c, s in zip(result.query_indices, result.indices, result.scores)]
+   >>> [
+   ...     (int(q), matcher.choices[c], int(s))
+   ...     for q, c, s in zip(result.query_indices, result.indices, result.scores)
+   ... ]
    [(0, 'apple', 2), (0, 'apply', 2), (0, 'ape', 2), (1, 'banana', 1), (1, 'bananas', 2)]
-   >>> indices, scores = result.matches(1)   # the matches of a single query
+   >>> indices, scores = result.matches(1)  # the matches of a single query
 
 The matches of query ``i`` are ``indices[indptr[i]:indptr[i + 1]]``. The result can be converted into a scipy matrix with
 ``scipy.sparse.csr_array((scores, indices, indptr), shape=(len(queries), len(matcher)))``.
@@ -118,7 +128,7 @@ Deduplicating a list
 When no queries are given, the choices are compared with themselves. ``exclude_self=True`` stops a string from matching
 itself:
 
-.. code-block:: python
+.. code-block:: pycon
 
    >>> from rapidfuzz import process, fuzz
    >>> names = ["john smith", "jon smith", "jane doe", "jane do", "bob"]
@@ -133,7 +143,7 @@ Mappings and keys
 When the choices are a ``dict`` or a ``pandas.Series``, the returned indices refer to ``matcher.choices`` (the values)
 and ``matcher.keys`` holds the corresponding keys:
 
-.. code-block:: python
+.. code-block:: pycon
 
    >>> from rapidfuzz import process
    >>> from rapidfuzz.distance import Levenshtein

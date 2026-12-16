@@ -20,7 +20,6 @@ from rapidfuzz.distance.Indel_py import (
     normalized_similarity as indel_normalized_similarity,
 )
 
-
 fuzz_attribute = {
     "scorer_flags": {
         "optimal_score": 100,

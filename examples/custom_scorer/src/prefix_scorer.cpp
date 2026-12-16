@@ -26,7 +26,9 @@ static bool kwargs_init(RF_Kwargs* self, PyObject* kwargs)
         }
 
         self->context = options.release();
-        self->release_context = [](void* context) { delete static_cast<Options*>(context); };
+        self->release_context = [](void* context) {
+            delete static_cast<Options*>(context);
+        };
         return true;
     }
     catch (py::error_already_set& e) {
@@ -55,7 +57,9 @@ static bool uncached_scorer(const RF_String* s1, const RF_String* s2, const RF_K
                             double score_cutoff, double /*score_hint*/, double* result, RF_Error* /*error*/)
 {
     bool ignore_case = static_cast<const Options*>(kwargs->context)->ignore_case;
-    auto fold = [&](uint64_t c) { return ignore_case && c >= 'A' && c <= 'Z' ? c + 32 : c; };
+    auto fold = [&](uint64_t c) {
+        return ignore_case && c >= 'A' && c <= 'Z' ? c + 32 : c;
+    };
     int64_t maximum = std::max(s1->length, s2->length);
     int64_t shortest = std::min(s1->length, s2->length);
     double score = 100.0;

@@ -70,7 +70,7 @@ pip install .
 
 ### Compare two strings
 
-```python
+```pycon
 >>> from rapidfuzz import fuzz
 >>> from rapidfuzz.distance import Levenshtein
 >>> fuzz.ratio("this is a test", "this is a test!")
@@ -83,13 +83,16 @@ pip install .
 
 `process.Matcher` (requires `numpy`) preprocesses the choices once and answers any number of queries against them. Create it once and reuse it:
 
-```python
+```pycon
 >>> from rapidfuzz import process, fuzz, utils
 >>> choices = ["Atlanta Falcons", "New York Jets", "New York Giants", "Dallas Cowboys"]
 >>> matcher = process.Matcher(choices, fuzz.WRatio, processor=utils.default_process)
 >>> queries = ["cowboys", "new york"]
 >>> result = matcher.best(queries)
->>> [(queries[q], matcher.choices[c], float(s)) for q, c, s in zip(result.query_indices, result.indices, result.scores)]
+>>> [
+...     (queries[q], matcher.choices[c], float(s))
+...     for q, c, s in zip(result.query_indices, result.indices, result.scores)
+... ]
 [('cowboys', 'Dallas Cowboys', 90.0), ('new york', 'New York Jets', 90.0), ('new york', 'New York Giants', 90.0)]
 ```
 
@@ -108,7 +111,7 @@ See the [Matcher guide](https://rapidfuzz.github.io/RapidFuzz/guides/matcher.htm
 
 Strings are compared as they are. Differences in case or punctuation change the score. Pass `processor=utils.default_process` to lower-case strings and strip non-alphanumeric characters before comparing. Use `utils.default_process_with_marks` instead for scripts where Unicode marks (e.g. vowel signs) are part of the word and must be kept:
 
-```python
+```pycon
 >>> fuzz.WRatio("this is a word", "THIS IS A WORD")
 21.42857142857143
 >>> fuzz.WRatio("this is a word", "THIS IS A WORD", processor=utils.default_process)

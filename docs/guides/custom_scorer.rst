@@ -20,7 +20,12 @@ valid C99), Cython (see below) or Rust.
    >>> from prefix_scorer import prefix_similarity
    >>> process.extractOne("appl", ["banana", "application", "apple"], scorer=prefix_similarity)
    ('apple', 80.0, 2)
-   >>> process.extractOne("APPL", ["banana", "apple"], scorer=prefix_similarity, scorer_kwargs={"ignore_case": True})
+   >>> process.extractOne(
+   ...     "APPL",
+   ...     ["banana", "apple"],
+   ...     scorer=prefix_similarity,
+   ...     scorer_kwargs={"ignore_case": True},
+   ... )
    ('apple', 80.0, 1)
 
 Building
