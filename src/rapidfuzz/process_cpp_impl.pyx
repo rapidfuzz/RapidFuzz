@@ -987,7 +987,7 @@ class _CapsuleScorer:
                 return flags.worst_score.f64
             c_f64_cutoff = get_score_cutoff_f64(score_cutoff, flags.worst_score.f64, flags.optimal_score.f64)
             c_f64_hint = get_score_cutoff_f64(score_hint, flags.worst_score.f64, flags.optimal_score.f64, name="score_hint")
-            if not scorer.uncached_scorer_func.call.f64(
+            if not scorer.uncached_scorer_func.f64(
                 &s1_proc.string, &s2_proc.string, &kwargs_context.kwargs, c_f64_cutoff, c_f64_hint, &f64_result, &error
             ):
                 raise_scorer_error(&error)
@@ -997,7 +997,7 @@ class _CapsuleScorer:
                 return flags.worst_score.sizet
             c_sizet_cutoff = get_score_cutoff_size_t(score_cutoff, flags.worst_score.sizet, flags.optimal_score.sizet)
             c_sizet_hint = get_score_cutoff_size_t(score_hint, flags.worst_score.sizet, flags.optimal_score.sizet, name="score_hint")
-            if not scorer.uncached_scorer_func.call.sizet(
+            if not scorer.uncached_scorer_func.sizet(
                 &s1_proc.string, &s2_proc.string, &kwargs_context.kwargs, c_sizet_cutoff, c_sizet_hint, &sizet_result, &error
             ):
                 raise_scorer_error(&error)
@@ -1007,7 +1007,7 @@ class _CapsuleScorer:
                 return flags.worst_score.i64
             c_i64_cutoff = get_score_cutoff_i64(score_cutoff, flags.worst_score.i64, flags.optimal_score.i64)
             c_i64_hint = get_score_cutoff_i64(score_hint, flags.worst_score.i64, flags.optimal_score.i64, name="score_hint")
-            if not scorer.uncached_scorer_func.call.i64(
+            if not scorer.uncached_scorer_func.i64(
                 &s1_proc.string, &s2_proc.string, &kwargs_context.kwargs, c_i64_cutoff, c_i64_hint, &i64_result, &error
             ):
                 raise_scorer_error(&error)

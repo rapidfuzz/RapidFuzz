@@ -234,11 +234,11 @@ struct UncachedScorerContext {
         const auto* ctx = static_cast<const UncachedScorerContext*>(self->context);
         const RF_UncachedScorerFunc& func = ctx->scorer->uncached_scorer_func;
         if constexpr (std::is_same_v<T, double>)
-            return func.call.f64(&ctx->query, str, ctx->kwargs, score_cutoff, score_hint, result, error);
+            return func.f64(&ctx->query, str, ctx->kwargs, score_cutoff, score_hint, result, error);
         else if constexpr (std::is_same_v<T, int64_t>)
-            return func.call.i64(&ctx->query, str, ctx->kwargs, score_cutoff, score_hint, result, error);
+            return func.i64(&ctx->query, str, ctx->kwargs, score_cutoff, score_hint, result, error);
         else
-            return func.call.sizet(&ctx->query, str, ctx->kwargs, score_cutoff, score_hint, result, error);
+            return func.sizet(&ctx->query, str, ctx->kwargs, score_cutoff, score_hint, result, error);
     }
 
     /* the RF_ScorerFunc comparing a copy of str with other strings */

@@ -179,17 +179,20 @@ typedef struct _RF_ScorerFunc {
 } RF_ScorerFunc;
 
 /**
- * @brief struct describing a Scorer
+ * @brief function comparing two strings in one call (without precomputing anything for the query)
+ *
+ * Which member is used is specified by RF_SCORER_FLAG_RESULT_*:
+ * - RF_SCORER_FLAG_RESULT_F64 -> f64
+ * - RF_SCORER_FLAG_RESULT_I64 -> i64
+ * - RF_SCORER_FLAG_RESULT_SIZE_T -> sizet
  */
-typedef struct _RF_UncachedScorerFunc {
-    union {
-        bool (*f64)(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs,
-                    double score_cutoff, double score_hint, double* result, RF_Error* error);
-        bool (*i64)(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs,
-                    int64_t score_cutoff, int64_t score_hint, int64_t* result, RF_Error* error);
-        bool (*sizet)(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs,
-                      size_t score_cutoff, size_t score_hint, size_t* result, RF_Error* error);
-    } call;
+typedef union _RF_UncachedScorerFunc {
+    bool (*f64)(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs, double score_cutoff,
+                double score_hint, double* result, RF_Error* error);
+    bool (*i64)(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs, int64_t score_cutoff,
+                int64_t score_hint, int64_t* result, RF_Error* error);
+    bool (*sizet)(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs, size_t score_cutoff,
+                  size_t score_hint, size_t* result, RF_Error* error);
 } RF_UncachedScorerFunc;
 
 /**

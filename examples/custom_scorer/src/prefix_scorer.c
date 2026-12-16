@@ -140,7 +140,7 @@ static RF_Scorer prefix_scorer = {
     .scorer_flags = {.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC,
                      .optimal_score = {.f64 = 100},
                      .worst_score = {.f64 = 0}},
-    .uncached_scorer_func = {.call = {.f64 = uncached_scorer_call}},
+    .uncached_scorer_func = {.f64 = uncached_scorer_call},
 };
 
 /* ---------------------------------------------------------------------------------------------------------

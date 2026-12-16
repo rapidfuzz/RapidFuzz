@@ -20,7 +20,7 @@ static inline bool RatioInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_
 static inline RF_UncachedScorerFunc UncachedRatioFuncInit()
 {
     RF_UncachedScorerFunc scorer;
-    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
+    scorer.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
                          double, double* result, RF_Error* error) {
         return PyExceptionHandler(error, [&] {
             *result = ratio_func(*str1, *str2, score_cutoff);
@@ -52,7 +52,7 @@ static inline bool PartialRatioInit(RF_ScorerFunc* self, const RF_Kwargs*, int64
 static inline RF_UncachedScorerFunc UncachedPartialRatioFuncInit()
 {
     RF_UncachedScorerFunc scorer;
-    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
+    scorer.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
                          double, double* result, RF_Error* error) {
         return PyExceptionHandler(error, [&] {
             *result = partial_ratio_func(*str1, *str2, score_cutoff);
@@ -89,7 +89,7 @@ static inline bool TokenSortRatioInit(RF_ScorerFunc* self, const RF_Kwargs*, int
 static inline RF_UncachedScorerFunc UncachedTokenSortRatioFuncInit()
 {
     RF_UncachedScorerFunc scorer;
-    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
+    scorer.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
                          double, double* result, RF_Error* error) {
         return PyExceptionHandler(error, [&] {
             *result = token_sort_ratio_func(*str1, *str2, score_cutoff);
@@ -112,7 +112,7 @@ static inline bool TokenSetRatioInit(RF_ScorerFunc* self, const RF_Kwargs*, int6
 static inline RF_UncachedScorerFunc UncachedTokenSetRatioFuncInit()
 {
     RF_UncachedScorerFunc scorer;
-    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
+    scorer.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
                          double, double* result, RF_Error* error) {
         return PyExceptionHandler(error, [&] {
             *result = token_set_ratio_func(*str1, *str2, score_cutoff);
@@ -135,7 +135,7 @@ static inline bool TokenRatioInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t
 static inline RF_UncachedScorerFunc UncachedTokenRatioFuncInit()
 {
     RF_UncachedScorerFunc scorer;
-    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
+    scorer.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
                          double, double* result, RF_Error* error) {
         return PyExceptionHandler(error, [&] {
             *result = token_ratio_func(*str1, *str2, score_cutoff);
@@ -159,7 +159,7 @@ static inline bool PartialTokenSortRatioInit(RF_ScorerFunc* self, const RF_Kwarg
 static inline RF_UncachedScorerFunc UncachedPartialTokenSortRatioFuncInit()
 {
     RF_UncachedScorerFunc scorer;
-    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
+    scorer.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
                          double, double* result, RF_Error* error) {
         return PyExceptionHandler(error, [&] {
             *result = partial_token_sort_ratio_func(*str1, *str2, score_cutoff);
@@ -183,7 +183,7 @@ static inline bool PartialTokenSetRatioInit(RF_ScorerFunc* self, const RF_Kwargs
 static inline RF_UncachedScorerFunc UncachedPartialTokenSetRatioFuncInit()
 {
     RF_UncachedScorerFunc scorer;
-    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
+    scorer.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
                          double, double* result, RF_Error* error) {
         return PyExceptionHandler(error, [&] {
             *result = partial_token_set_ratio_func(*str1, *str2, score_cutoff);
@@ -207,7 +207,7 @@ static inline bool PartialTokenRatioInit(RF_ScorerFunc* self, const RF_Kwargs*, 
 static inline RF_UncachedScorerFunc UncachedPartialTokenRatioFuncInit()
 {
     RF_UncachedScorerFunc scorer;
-    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
+    scorer.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
                          double, double* result, RF_Error* error) {
         return PyExceptionHandler(error, [&] {
             *result = partial_token_ratio_func(*str1, *str2, score_cutoff);
@@ -230,7 +230,7 @@ static inline bool WRatioInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str
 static inline RF_UncachedScorerFunc UncachedWRatioFuncInit()
 {
     RF_UncachedScorerFunc scorer;
-    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
+    scorer.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
                          double, double* result, RF_Error* error) {
         return PyExceptionHandler(error, [&] {
             *result = WRatio_func(*str1, *str2, score_cutoff);
@@ -259,7 +259,7 @@ static inline bool QRatioInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str
 static inline RF_UncachedScorerFunc UncachedQRatioFuncInit()
 {
     RF_UncachedScorerFunc scorer;
-    scorer.call.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
+    scorer.f64 = [](const RF_String* str1, const RF_String* str2, const RF_Kwargs*, double score_cutoff,
                          double, double* result, RF_Error* error) {
         return PyExceptionHandler(error, [&] {
             *result = QRatio_func(*str1, *str2, score_cutoff);

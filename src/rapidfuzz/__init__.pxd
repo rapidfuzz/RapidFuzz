@@ -60,13 +60,10 @@ cdef extern from "rapidfuzz.h":
 
         void* context
 
-    ctypedef union _RF_UncachedScorerFunc_union:
+    ctypedef union RF_UncachedScorerFunc:
         bool (*f64) (const RF_String*, const RF_String*, const RF_Kwargs*, double, double, double*, RF_Error*) noexcept nogil
         bool (*i64) (const RF_String*, const RF_String*, const RF_Kwargs*, int64_t, int64_t, int64_t*, RF_Error*) noexcept nogil
         bool (*sizet) (const RF_String*, const RF_String*, const RF_Kwargs*, size_t, size_t, size_t*, RF_Error*) noexcept nogil
-
-    ctypedef struct RF_UncachedScorerFunc:
-        _RF_UncachedScorerFunc_union call
 
     ctypedef bool (*RF_ScorerFuncInit) (RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
 

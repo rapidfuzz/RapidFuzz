@@ -97,24 +97,21 @@ struct RF_UncachedScorerWrapper {
               double score_hint, double* result) const
     {
         RF_Error error;
-        ThrowIfFailed(scorer_func.call.f64(str1, str2, kwargs, score_cutoff, score_hint, result, &error),
-                      error);
+        ThrowIfFailed(scorer_func.f64(str1, str2, kwargs, score_cutoff, score_hint, result, &error), error);
     }
 
     void call(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs, int64_t score_cutoff,
               int64_t score_hint, int64_t* result) const
     {
         RF_Error error;
-        ThrowIfFailed(scorer_func.call.i64(str1, str2, kwargs, score_cutoff, score_hint, result, &error),
-                      error);
+        ThrowIfFailed(scorer_func.i64(str1, str2, kwargs, score_cutoff, score_hint, result, &error), error);
     }
 
     void call(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs, size_t score_cutoff,
               size_t score_hint, size_t* result) const
     {
         RF_Error error;
-        ThrowIfFailed(scorer_func.call.sizet(str1, str2, kwargs, score_cutoff, score_hint, result, &error),
-                      error);
+        ThrowIfFailed(scorer_func.sizet(str1, str2, kwargs, score_cutoff, score_hint, result, &error), error);
     }
 };
 
