@@ -79,6 +79,7 @@ class TestProcess:
 
     @pytest.mark.parametrize("workers", [1, 2])
     def test_cdist(self, process, workers):
+        pytest.importorskip("numpy")
         queries = ["app", "Apple", "😀 sm"]
         matrix = process.cdist(queries, CHOICES, scorer=prefix_similarity, workers=workers)
         for i, query in enumerate(queries):
