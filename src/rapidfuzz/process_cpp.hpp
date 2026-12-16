@@ -9,6 +9,7 @@
 #include <cassert>
 #include <exception>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <thread>
@@ -352,6 +353,123 @@ void run_parallel(int workers, int64_t rows, int64_t step_size, Func&& func)
     if (job.exception) std::rethrow_exception(job.exception);
 }
 
+/* job running work(stop) once on every thread. stop() returns true once the work should be aborted, because
+ * another thread failed or the user interrupted the program */
+template <typename Work>
+struct ParallelWorkJob final : ThreadPool::Job {
+    Work& work_fn;
+    std::atomic<bool> cancelled{false};
+    std::exception_ptr exception = nullptr;
+    std::atomic<int> exceptions_occurred{0};
+
+    explicit ParallelWorkJob(Work& work_fn_) : work_fn(work_fn_)
+    {}
+
+    /* after_step returns true to cancel the work of all threads. It is called whenever stop is called */
+    template <typename AfterStep>
+    void run(AfterStep&& after_step) noexcept
+    {
+        auto stop = [&] {
+            if (after_step()) cancelled.store(true, std::memory_order_relaxed);
+            return cancelled.load(std::memory_order_relaxed);
+        };
+
+        try {
+            work_fn(stop);
+        }
+        catch (...) {
+            cancelled.store(true, std::memory_order_relaxed);
+            /* only store first exception */
+            if (exceptions_occurred.fetch_add(1) == 0) exception = std::current_exception();
+        }
+    }
+
+    void work() noexcept override
+    {
+        run([] {
+            return false;
+        });
+    }
+};
+
+/**
+ * @brief calls work(stop) once on each of up to workers threads, which share the work through atomics
+ *
+ * Like run_parallel the GIL is released and KeyboardInterrupt is only checked once a second. work has to
+ * call stop() regularly and return when it returns true. It must not rely on a certain number of threads
+ * taking part, since threads that fail to start only reduce the parallelism.
+ */
+template <typename Work>
+void run_threads(int workers, Work&& work)
+{
+    PyThreadState* save = PyEval_SaveThread();
+    workers = resolve_workers(workers);
+
+    if (workers <= 1) {
+        auto last_check = std::chrono::steady_clock::now() - 1s;
+        bool interrupted = false;
+        unsigned calls = 0;
+        auto stop = [&] {
+            if (interrupted) return true;
+            /* work calls stop often, which should not cost a clock read each time */
+            if ((++calls & 7u) != 0) return false;
+            auto now = std::chrono::steady_clock::now();
+            if (now - last_check >= 1s) {
+                last_check = now;
+                interrupted = KeyboardInterruptOccured(save);
+            }
+            return interrupted;
+        };
+
+        try {
+            work(stop);
+        }
+        catch (...) {
+            PyEval_RestoreThread(save);
+            throw;
+        }
+        PyEval_RestoreThread(save);
+        if (interrupted) throw std::runtime_error("");
+        return;
+    }
+
+    size_t wanted_helpers = static_cast<size_t>(workers - 1);
+    SharedThreadPool::Lease pool = SharedThreadPool::acquire();
+    size_t helpers = pool ? std::min(pool.get()->reserve(wanted_helpers), wanted_helpers) : 0;
+
+    ParallelWorkJob<std::remove_reference_t<Work>> job(work);
+    if (helpers) pool.get()->submit(job, helpers);
+
+    bool interrupted = false;
+    auto last_check = std::chrono::steady_clock::now();
+    auto check_interrupt = [&] {
+        auto now = std::chrono::steady_clock::now();
+        if (now - last_check < 1s) return false;
+        last_check = now;
+        interrupted = interrupted || KeyboardInterruptOccured(save);
+        return interrupted;
+    };
+
+    /* work calls stop often, which should not cost a clock read each time */
+    unsigned calls = 0;
+    job.run([&] {
+        return (++calls & 15u) == 0 ? check_interrupt() : interrupted;
+    });
+
+    if (helpers) {
+        /* helpers that did not start yet are not needed anymore */
+        pool.get()->retire(job);
+        while (!pool.get()->wait_for(job, 1s)) {
+            if (check_interrupt()) job.cancelled.store(true, std::memory_order_relaxed);
+        }
+    }
+
+    PyEval_RestoreThread(save);
+    if (interrupted) throw std::runtime_error("");
+
+    if (job.exception) std::rethrow_exception(job.exception);
+}
+
 /**
  * @brief number of threads worth using to preprocess count strings
  *
@@ -400,25 +518,31 @@ static inline void preprocess_raw_parallel(RF_PreprocessRaw preprocess_raw,
 }
 
 /*
- * cdist kernel: the rows are grouped into blocks with one scorer each. For scorers supporting
- * multiple strings a block holds strings of a similar length, so they fill whole simd vectors.
- * The work is split into tiles of (block, column range). Columns are only split when there
- * are not enough blocks to keep all workers busy.
+ * cdist kernel: the rows are grouped into blocks with one scorer each. Every thread takes a block, creates
+ * its scorer and compares it with the columns. Threads finding no unclaimed block help with the columns of
+ * blocks still in progress.
  */
 
-/* minimum number of strings passed to a multi string scorer. Blocks hold a multiple of the scorer's batch
- * size, so they fill whole simd vectors, and at least this many strings to reduce the overhead per scorer
- * call */
+/* minimum strings per block of a multi string scorer (rounded to whole simd vectors) */
 static constexpr int64_t cdist_min_block_size = 32;
+
+/* strings without simd support are ordered by their length in multiples of this */
+static constexpr int64_t cdist_single_len_step = 64;
+
 /* number of None elements in a block */
 static constexpr int64_t cdist_none_block_size = 32;
-/* minimum amount of columns in a tile when the columns are split between workers */
-static constexpr int64_t cdist_min_tile_cols = 1024;
 /* minimum number of matrix elements in a task. Single threaded this is the amount of work between two
  * checks for KeyboardInterrupt. With multiple threads tasks are kept small, since they can differ a lot
  * in their cost (e.g. rows in the upper triangle of a self comparison) */
 static constexpr int64_t cdist_min_task_elements_serial = 16384;
 static constexpr int64_t cdist_min_task_elements_parallel = 1024;
+/* time a thread aims to spend per claim of columns */
+static constexpr std::chrono::microseconds cdist_claim_time{20};
+/* upper bound for the time of a claim (except single columns), also the interval between interrupt checks */
+static constexpr std::chrono::microseconds cdist_max_claim_time{200};
+/* minimum columns per claim, so threads rarely share cache lines of the output (unless it exceeds
+ * cdist_max_claim_time) */
+static constexpr int64_t cdist_min_claim_columns = 256;
 
 template <typename OutT, typename T>
 static inline void cdist_store(OutT* dst, T score)
@@ -464,11 +588,9 @@ struct CdistBlocks {
 /**
  * @brief groups strings into blocks, which share a scorer
  *
- * order: None elements, strings without simd support (one per block), then strings fitting
- * into simd vectors sorted from the longest to the shortest. Strings of the same length keep their
- * original order. Sorting by length fills the vectors of a block with strings of the same lane width
- * and keeps the length range of a block small, so the multi string scorers skip more choices
- * whose length can not reach the score_cutoff.
+ * order: None elements, strings without simd support (one per block, longest first), then simd strings
+ * from the longest to the shortest. Similar lengths per block fill the vectors and let the scorers skip
+ * more choices which can not reach the score_cutoff.
  */
 static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>& strings,
                                              const RF_ScorerFlags* scorer_flags)
@@ -509,6 +631,13 @@ static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>
     for (size_t i = 0; i < n; ++i)
         res.order[static_cast<size_t>(pos[key[i]]++)] = static_cast<int64_t>(i);
 
+    // sort in multiples of cdist_single_len_step
+    std::stable_sort(res.order.begin() + start[SINGLE], res.order.begin() + start[SINGLE + 1],
+                     [&](int64_t a, int64_t b) {
+                         return strings[static_cast<size_t>(a)].string.length / cdist_single_len_step >
+                                strings[static_cast<size_t>(b)].string.length / cdist_single_len_step;
+                     });
+
     auto add_blocks = [&](int64_t first, int64_t last, int64_t block_size, bool none) {
         for (int64_t b = first; b < last; b += block_size)
             res.blocks.push_back({b, std::min(b + block_size, last), none});
@@ -516,54 +645,10 @@ static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>
 
     add_blocks(start[NONE], start[NONE + 1], cdist_none_block_size, true);
     add_blocks(start[SINGLE], start[SINGLE + 1], 1, false);
-    /* the simd strings are cut into blocks as one range, so a block can mix two lane widths (at most
-     * three blocks do). The scorer picks its vectors from the longest string, which is a bit slower
-     * for the shorter ones, but small inputs avoid a mostly empty block per lane width */
+    /* cut as one range, so a block can mix two lane widths, which avoids mostly empty blocks */
     add_blocks(start[SIMD], start[key_count], block_size, false);
 
     return res;
-}
-
-/* the strings of a block compared to a range of columns */
-struct CdistTile {
-    int64_t block;
-    int64_t col_begin;
-    int64_t col_end;
-};
-
-/* column chunk size so there are enough tiles to balance the work between workers */
-static inline int64_t cdist_col_chunk(int workers, int64_t block_count, int64_t cols)
-{
-    if (workers <= 1 || block_count == 0) return std::max<int64_t>(cols, 1);
-
-    int64_t target_tiles = static_cast<int64_t>(workers) * 8;
-    if (block_count >= target_tiles) return std::max<int64_t>(cols, 1);
-
-    int64_t splits = (target_tiles + block_count - 1) / block_count;
-    int64_t chunk = (cols + splits - 1) / splits;
-    return std::max<int64_t>(std::max<int64_t>(chunk, cdist_min_tile_cols), 1);
-}
-
-/**
- * @brief builds the tiles of all blocks for the columns [0, cols)
- *
- * With triangle set only the upper triangle in the position space of blocks.order is covered:
- * blocks start at their own first position, while None blocks still cover all columns.
- */
-static inline std::vector<CdistTile> cdist_build_tiles(const CdistBlocks& blocks, int64_t cols,
-                                                       int64_t col_chunk, bool triangle)
-{
-    std::vector<CdistTile> tiles;
-    if (!triangle)
-        tiles.reserve(blocks.blocks.size() * static_cast<size_t>((cols + col_chunk - 1) / col_chunk));
-
-    for (size_t b = 0; b < blocks.blocks.size(); ++b) {
-        const CdistBlock& block = blocks.blocks[b];
-        int64_t first_col = (triangle && !block.none) ? block.begin : 0;
-        for (int64_t c = first_col; c < cols; c += col_chunk)
-            tiles.push_back({static_cast<int64_t>(b), c, std::min(c + col_chunk, cols)});
-    }
-    return tiles;
 }
 
 /* runs func on all tiles, where elements is the amount of matrix elements covered by all tiles */
@@ -592,12 +677,9 @@ static inline void cdist_run_tiles(int workers, const std::vector<Tile>& tiles, 
 template <typename T>
 struct CdistBlockScorer {
     RF_ScorerWrapper scorer_func;
-    /* the scorer writes results for multiples of the batch size */
-    std::vector<T> scores;
 
     CdistBlockScorer(RF_Scorer* scorer, const RF_Kwargs* kwargs, const std::vector<RF_StringWrapper>& strings,
-                     const int64_t* indices, int64_t count, int64_t batch_size)
-        : scores(static_cast<size_t>((count + batch_size - 1) / batch_size * batch_size))
+                     const int64_t* indices, int64_t count)
     {
         std::vector<RF_String> block_strings(static_cast<size_t>(count));
         for (int64_t k = 0; k < count; ++k)
@@ -610,11 +692,45 @@ struct CdistBlockScorer {
         scorer_func = RF_ScorerWrapper(func);
     }
 
-    /* scores of all strings in the block compared to str */
-    const T* score(const RF_String* str, T score_cutoff, T score_hint)
+    /* writes the scores of all strings in the block compared to str into scores */
+    void score(const RF_String* str, T score_cutoff, T score_hint, T* scores) const
     {
-        scorer_func.call(str, score_cutoff, score_hint, scores.data());
-        return scores.data();
+        scorer_func.call(str, score_cutoff, score_hint, scores);
+    }
+};
+
+enum CdistPhase : int {
+    CDIST_UNCLAIMED, /* no thread works on the block */
+    CDIST_BUILDING,  /* a thread creates the scorer of the block */
+    CDIST_READY,     /* the scorer exists and columns of the block can be handed out */
+    CDIST_FINISHED   /* all columns of the block were handed out */
+};
+
+/*
+ * State of a block while threads compare it with the columns. The owner creates the scorer and hands out
+ * columns through next_col, other threads can join while columns remain. The last thread leaving releases
+ * the scorer, so at most one scorer per thread is alive.
+ */
+template <typename T>
+struct CdistBlockState {
+    std::atomic<int64_t> next_col{0}; /* first column which was not handed out yet */
+    std::atomic<int> users{0};        /* threads using scorer. Zero once the block is done */
+    std::atomic<int> phase{CDIST_UNCLAIMED};
+    std::unique_ptr<CdistBlockScorer<T>> scorer;
+
+    /* joins the threads using the scorer, unless the block is already done */
+    bool join()
+    {
+        int u = users.load(std::memory_order_relaxed);
+        while (u > 0)
+            if (users.compare_exchange_weak(u, u + 1, std::memory_order_acq_rel, std::memory_order_relaxed))
+                return true;
+        return false;
+    }
+
+    void leave()
+    {
+        if (users.fetch_sub(1, std::memory_order_acq_rel) == 1) scorer.reset();
     }
 };
 
@@ -703,40 +819,167 @@ static void cdist_kernel(const RF_Kwargs* kwargs, RF_Scorer* scorer,
     if (rows == 0 || cols == 0) return;
 
     workers = resolve_workers(workers);
-    int64_t col_chunk = cdist_col_chunk(workers, static_cast<int64_t>(blocks.blocks.size()), cols);
-    std::vector<CdistTile> tiles = cdist_build_tiles(blocks, cols, col_chunk, triangle);
     const int64_t* order = blocks.order.data();
+    const int64_t block_count = static_cast<int64_t>(blocks.blocks.size());
 
-    cdist_run_tiles(workers, tiles, triangle ? rows * rows / 2 : rows * cols, [&](const CdistTile& tile) {
-        const CdistBlock& block = blocks.blocks[static_cast<size_t>(tile.block)];
+    std::vector<CdistBlockState<T>> states(static_cast<size_t>(block_count));
+    for (int64_t b = 0; b < block_count; ++b) {
+        const CdistBlock& block = blocks.blocks[static_cast<size_t>(b)];
+        states[static_cast<size_t>(b)].next_col.store((triangle && !block.none) ? block.begin : 0,
+                                                      std::memory_order_relaxed);
+    }
+    std::atomic<int64_t> next_block{0}; /* next block no thread works on yet */
+    std::atomic<int64_t> first_open{0}; /* all blocks before are finished */
+
+    /* compares the block b with the columns handed out by its state until no column is left. The thread has
+     * to have joined the users of the scorer */
+    auto run_block = [&](int64_t b, auto& stop) {
+        CdistBlockState<T>& st = states[static_cast<size_t>(b)];
+        const CdistBlock& block = blocks.blocks[static_cast<size_t>(b)];
         const int64_t* block_rows = order + block.begin;
-        int64_t count = block.end - block.begin;
+        const int64_t count = block.end - block.begin;
+        const CdistBlockScorer<T>& block_scorer = *st.scorer;
 
-        if (block.none) return sink.none_rows(block_rows, count, tile.col_begin, tile.col_end);
+        /* columns per claim: scaled from the measured time of the last claim to take about claim_time */
+        using Clock = std::chrono::steady_clock;
+        const double claim_ns =
+            std::chrono::duration<double, std::nano>(workers > 1 ? cdist_claim_time : cdist_max_claim_time)
+                .count();
+        const double max_claim_ns = std::chrono::duration<double, std::nano>(cdist_max_claim_time).count();
+        int64_t step = 1;
+        Clock::time_point claim_start = Clock::now();
+        /* the scorer writes results for multiples of the batch size */
+        std::vector<T> scores(
+            static_cast<size_t>((count + blocks.batch_size - 1) / blocks.batch_size * blocks.batch_size));
 
-        CdistBlockScorer<T> block_scorer(scorer, kwargs, queries, block_rows, count, blocks.batch_size);
-        auto state = sink.tile(block_rows, count, tile.col_begin);
-        for (int64_t c = tile.col_begin; c < tile.col_end; ++c) {
-            if (state.done()) break;
-
-            if (triangle) {
-                /* None elements are placed first, so they are never in the columns of a string block */
-                int64_t j = order[c];
-                const T* scores =
-                    block_scorer.score(&queries[static_cast<size_t>(j)].string, state.cutoff(), score_hint);
-                state.add(j, scores, std::min(block.end, c + 1) - block.begin);
+        int64_t begin = 0;
+        int64_t end = 0;
+        auto claim = [&] {
+            int64_t first = st.next_col.fetch_add(step, std::memory_order_relaxed);
+            if (first >= cols) {
+                st.phase.store(CDIST_FINISHED, std::memory_order_release);
+                return false;
             }
-            else {
-                const RF_StringWrapper& choice = (*choices)[static_cast<size_t>(c)];
-                if (choice.is_none()) {
-                    state.none_col(c);
+            begin = first;
+            end = std::min(first + step, cols);
+            return true;
+        };
+
+        bool claimed = !stop() && claim();
+        while (claimed) {
+            /* columns directly following each other are passed to the same tile */
+            auto state = sink.tile(block_rows, count, begin);
+            for (;;) {
+                for (int64_t c = begin; c < end; ++c) {
+                    if (state.done()) break;
+
+                    if (triangle) {
+                        /* None elements are placed first, so never in a string block's columns */
+                        int64_t j = order[c];
+                        block_scorer.score(&queries[static_cast<size_t>(j)].string, state.cutoff(),
+                                           score_hint, scores.data());
+                        state.add(j, scores.data(), std::min(block.end, c + 1) - block.begin);
+                    }
+                    else {
+                        const RF_StringWrapper& choice = (*choices)[static_cast<size_t>(c)];
+                        if (choice.is_none()) {
+                            state.none_col(c);
+                            continue;
+                        }
+                        block_scorer.score(&choice.string, state.cutoff(), score_hint, scores.data());
+                        state.add(c, scores.data(), count);
+                    }
+                }
+
+                /* grow slowly, since short claims are measured inaccurately */
+                Clock::time_point claim_end = Clock::now();
+                double elapsed_ns = std::chrono::duration<double, std::nano>(claim_end - claim_start).count();
+                claim_start = claim_end;
+                double ns_per_col = std::max(elapsed_ns, 1.0) / static_cast<double>(end - begin);
+                int64_t min_step = std::clamp<int64_t>(static_cast<int64_t>(max_claim_ns / ns_per_col), 1,
+                                                       cdist_min_claim_columns);
+                step = std::clamp<int64_t>(static_cast<int64_t>(claim_ns / ns_per_col), min_step,
+                                           std::max<int64_t>(step * 4, min_step));
+
+                int64_t previous_end = end;
+                if (stop() || !claim()) {
+                    claimed = false;
+                    break;
+                }
+                /* another thread took the columns in between */
+                if (begin != previous_end) break;
+            }
+            state.finish();
+        }
+    };
+
+    auto work = [&](auto& stop) {
+        /* take unclaimed blocks. Threads only help others when there is nothing left to claim */
+        for (;;) {
+            int64_t b = next_block.fetch_add(1, std::memory_order_relaxed);
+            if (b >= block_count || stop()) break;
+
+            CdistBlockState<T>& st = states[static_cast<size_t>(b)];
+            const CdistBlock& block = blocks.blocks[static_cast<size_t>(b)];
+            const int64_t* block_rows = order + block.begin;
+            int64_t count = block.end - block.begin;
+
+            if (block.none) {
+                sink.none_rows(block_rows, count, 0, cols);
+                st.phase.store(CDIST_FINISHED, std::memory_order_release);
+                continue;
+            }
+
+            st.phase.store(CDIST_BUILDING, std::memory_order_relaxed);
+            st.scorer = std::make_unique<CdistBlockScorer<T>>(scorer, kwargs, queries, block_rows, count);
+            st.users.store(1, std::memory_order_relaxed);
+            st.phase.store(CDIST_READY, std::memory_order_release);
+            run_block(b, stop);
+            st.leave();
+        }
+
+        /* help with the blocks which are still in progress */
+        for (;;) {
+            if (stop()) return;
+
+            bool helped = false;
+            bool waiting = false;
+            bool prefix_finished = true;
+            int64_t end = std::min(next_block.load(std::memory_order_relaxed), block_count);
+            for (int64_t b = first_open.load(std::memory_order_relaxed); b < end; ++b) {
+                CdistBlockState<T>& st = states[static_cast<size_t>(b)];
+                int phase = st.phase.load(std::memory_order_acquire);
+
+                if (phase == CDIST_FINISHED) {
+                    if (prefix_finished) {
+                        int64_t expected = b;
+                        first_open.compare_exchange_strong(expected, b + 1, std::memory_order_relaxed);
+                    }
                     continue;
                 }
-                state.add(c, block_scorer.score(&choice.string, state.cutoff(), score_hint), count);
+                prefix_finished = false;
+
+                if (phase != CDIST_READY) {
+                    /* the owner is about to create the scorer */
+                    waiting = true;
+                    continue;
+                }
+                if (st.next_col.load(std::memory_order_relaxed) >= cols || !st.join()) continue;
+
+                run_block(b, stop);
+                st.leave();
+                helped = true;
+                if (stop()) return;
+            }
+
+            if (!helped) {
+                if (!waiting) return;
+                std::this_thread::yield();
             }
         }
-        state.finish();
-    });
+    };
+
+    run_threads(workers, work);
 }
 
 /* sink of cdist_kernel storing all scores in a matrix */

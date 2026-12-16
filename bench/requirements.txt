@@ -5,5 +5,7 @@ numpy
 pandas
 polyleven
 pyxdameraulevenshtein
+stringzilla
+stringzillas-cpus
 thefuzz
 tqdm
