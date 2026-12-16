@@ -40,7 +40,7 @@ endfunction(create_cython_target)
 
 function(rf_add_library name)
   if(CMAKE_VERSION VERSION_LESS 3.17)
-    python_add_library(${name} MODULE ${ARGV})
+    python_add_library(${name} MODULE ${ARGN})
     get_property(
       suffix
       TARGET ${name}
@@ -50,7 +50,7 @@ function(rf_add_library name)
     endif()
     set_property(TARGET ${name} PROPERTY SUFFIX ".${Python_SOABI}${suffix}")
   else()
-    python_add_library(${name} MODULE WITH_SOABI ${ARGV})
+    python_add_library(${name} MODULE WITH_SOABI ${ARGN})
   endif()
 
   if(RAPIDFUZZ_ENABLE_COVERAGE)
