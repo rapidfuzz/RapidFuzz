@@ -61,6 +61,8 @@ With a ``score_cutoff`` the time complexity improves to ``O([score_cutoff/64]M)`
 
 - ``process.cdist``/``process.extract`` (see `process <../process.html>`__) calculate the distance of multiple strings in parallel
   using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).
+  For longer strings the blockwise algorithm is used in parallel for multiple strings. It is fastest when the
+  strings have a similar length.
 
 Editops / Opcodes
 ~~~~~~~~~~~~~~~~~

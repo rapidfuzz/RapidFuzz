@@ -41,8 +41,8 @@ static inline bool LevenshteinDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*
                 return multi_long_distance_init<rf::experimental::MultiLevenshteinLong, size_t>(
                     self, error, str_count, str, weights);
 
-            return multi_distance_init<rf::experimental::MultiLevenshteinShort, size_t>(self, error, str_count,
-                                                                                   str, weights);
+            return multi_distance_init<rf::experimental::MultiLevenshteinShort, size_t>(
+                self, error, str_count, str, weights);
         }
     }
 #endif
@@ -153,8 +153,8 @@ static inline bool LevenshteinSimilarityInit(RF_ScorerFunc* self, const RF_Kwarg
                 return multi_long_similarity_init<rf::experimental::MultiLevenshteinLong, size_t>(
                     self, error, str_count, str, weights);
 
-            return multi_similarity_init<rf::experimental::MultiLevenshteinShort, size_t>(self, error, str_count,
-                                                                                     str, weights);
+            return multi_similarity_init<rf::experimental::MultiLevenshteinShort, size_t>(
+                self, error, str_count, str, weights);
         }
     }
 #endif
@@ -756,8 +756,12 @@ static inline bool OSADistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_
                                    const RF_String* str, RF_Error* error)
 {
 #ifdef RAPIDFUZZ_MULTI_SCORERS
-    if (str_count != 1)
+    if (str_count != 1) {
+        if (multi_string_longest_len(str_count, str) > multi_string_max_len)
+            return multi_long_distance_init<rf::experimental::MultiOSALong, size_t>(self, error, str_count,
+                                                                                    str);
         return multi_distance_init<rf::experimental::MultiOSA, size_t>(self, error, str_count, str);
+    }
 #endif
 
     return distance_init<rf::CachedOSA, size_t>(self, error, str_count, str);
@@ -784,6 +788,15 @@ static inline bool OSAMultiStringSupport(const RF_Kwargs*)
 #endif
 }
 
+static inline bool OSAMultiStringLongSupport(const RF_Kwargs*)
+{
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    return true;
+#else
+    return false;
+#endif
+}
+
 static inline double osa_normalized_distance_func(const RF_String& str1, const RF_String& str2,
                                                   double score_cutoff)
 {
@@ -795,9 +808,13 @@ static inline bool OSANormalizedDistanceInit(RF_ScorerFunc* self, const RF_Kwarg
                                              const RF_String* str, RF_Error* error)
 {
 #ifdef RAPIDFUZZ_MULTI_SCORERS
-    if (str_count != 1)
+    if (str_count != 1) {
+        if (multi_string_longest_len(str_count, str) > multi_string_max_len)
+            return multi_long_normalized_distance_init<rf::experimental::MultiOSALong, double>(
+                self, error, str_count, str);
         return multi_normalized_distance_init<rf::experimental::MultiOSA, double>(self, error, str_count,
                                                                                   str);
+    }
 #endif
 
     return normalized_distance_init<rf::CachedOSA, double>(self, error, str_count, str);
@@ -826,8 +843,12 @@ static inline bool OSASimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int6
                                      const RF_String* str, RF_Error* error)
 {
 #ifdef RAPIDFUZZ_MULTI_SCORERS
-    if (str_count != 1)
+    if (str_count != 1) {
+        if (multi_string_longest_len(str_count, str) > multi_string_max_len)
+            return multi_long_similarity_init<rf::experimental::MultiOSALong, size_t>(self, error, str_count,
+                                                                                      str);
         return multi_similarity_init<rf::experimental::MultiOSA, size_t>(self, error, str_count, str);
+    }
 #endif
 
     return similarity_init<rf::CachedOSA, size_t>(self, error, str_count, str);
@@ -856,9 +877,13 @@ static inline bool OSANormalizedSimilarityInit(RF_ScorerFunc* self, const RF_Kwa
                                                const RF_String* str, RF_Error* error)
 {
 #ifdef RAPIDFUZZ_MULTI_SCORERS
-    if (str_count != 1)
+    if (str_count != 1) {
+        if (multi_string_longest_len(str_count, str) > multi_string_max_len)
+            return multi_long_normalized_similarity_init<rf::experimental::MultiOSALong, double>(
+                self, error, str_count, str);
         return multi_normalized_similarity_init<rf::experimental::MultiOSA, double>(self, error, str_count,
                                                                                     str);
+    }
 #endif
 
     return normalized_similarity_init<rf::CachedOSA, double>(self, error, str_count, str);

@@ -182,6 +182,7 @@ cdef extern from "metrics.hpp":
     RF_UncachedScorerFunc UncachedOSANormalizedSimilarityFuncInit() nogil
 
     bool OSAMultiStringSupport(const RF_Kwargs*) nogil
+    bool OSAMultiStringLongSupport(const RF_Kwargs*) nogil
 
     RfEditops osa_editops_func(const RF_String&, const RF_String&, size_t) except + nogil
 
@@ -915,6 +916,8 @@ cdef bool GetScorerFlagsOSADistance(const RF_Kwargs* self, RF_ScorerFlags* score
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
     if OSAMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if OSAMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.sizet = 0
     scorer_flags.worst_score.sizet = SIZE_MAX
@@ -924,6 +927,8 @@ cdef bool GetScorerFlagsOSANormalizedDistance(const RF_Kwargs* self, RF_ScorerFl
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if OSAMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if OSAMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.f64 = 0.0
     scorer_flags.worst_score.f64 = 1.0
@@ -933,6 +938,8 @@ cdef bool GetScorerFlagsOSASimilarity(const RF_Kwargs* self, RF_ScorerFlags* sco
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
     if OSAMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if OSAMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.sizet = SIZE_MAX
     scorer_flags.worst_score.sizet = 0
@@ -942,6 +949,8 @@ cdef bool GetScorerFlagsOSANormalizedSimilarity(const RF_Kwargs* self, RF_Scorer
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if OSAMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if OSAMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.f64 = 1.0
     scorer_flags.worst_score.f64 = 0
