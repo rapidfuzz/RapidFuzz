@@ -47,7 +47,7 @@ cdef extern from "rapidfuzz.h":
         void (*dtor) (RF_Error*) noexcept nogil
         void (*raise_error) (const RF_Error*) noexcept
 
-        void* info
+        void* context
 
     ctypedef union _RF_ScorerFunc_union:
         bool (*f64) (const RF_ScorerFunc*, const RF_String*, int64_t, double, double, double*, RF_Error*) noexcept nogil

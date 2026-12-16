@@ -160,19 +160,19 @@ static inline void ThrowIfFailed(bool success, RF_Error& error)
  */
 static inline void CppError_dtor(RF_Error* self)
 {
-    delete static_cast<std::exception_ptr*>(self->info);
-    self->info = nullptr;
+    delete static_cast<std::exception_ptr*>(self->context);
+    self->context = nullptr;
 }
 
 static inline void CppError_raise(const RF_Error* self)
 {
-    if (!self->info) {
+    if (!self->context) {
         PyErr_NoMemory();
         return;
     }
 
     try {
-        std::rethrow_exception(*static_cast<const std::exception_ptr*>(self->info));
+        std::rethrow_exception(*static_cast<const std::exception_ptr*>(self->context));
     }
     catch (...) {
         CppExn2PyErr();
@@ -189,7 +189,7 @@ static inline bool PyExceptionHandler(RF_Error* error, Func&& func) noexcept
         error->dtor = CppError_dtor;
         error->raise_error = CppError_raise;
         /* a failed allocation is reported as MemoryError by CppError_raise */
-        error->info = new (std::nothrow) std::exception_ptr(std::current_exception());
+        error->context = new (std::nothrow) std::exception_ptr(std::current_exception());
         return false;
     }
     return true;

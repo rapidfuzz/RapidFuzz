@@ -129,7 +129,7 @@ typedef struct _RF_Error {
     void (*raise_error)(const struct _RF_Error* self);
 
     /* members */
-    void* info; /**< information about the error. Only used by dtor and raise_error */
+    void* context; /**< context used to store the error */
 } RF_Error;
 
 /**
