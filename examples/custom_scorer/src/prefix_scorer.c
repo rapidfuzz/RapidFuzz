@@ -39,12 +39,6 @@ typedef struct {
     bool ignore_case;
 } Options;
 
-static void kwargs_dtor(RF_Kwargs* self)
-{
-    free(self->context);
-    self->context = NULL;
-}
-
 /* Called with the GIL held, with the `scorer_kwargs` passed to the process function. On failure a Python
  * exception has to be set. */
 static bool kwargs_init(RF_Kwargs* self, PyObject* kwargs)
@@ -75,7 +69,7 @@ static bool kwargs_init(RF_Kwargs* self, PyObject* kwargs)
     }
 
     self->context = options;
-    self->dtor = kwargs_dtor;
+    self->release_context = free;
     return true;
 }
 

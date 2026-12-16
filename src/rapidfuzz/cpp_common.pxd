@@ -256,7 +256,6 @@ cdef extern from "cpp_common.hpp":
         PyObjectWrapper()
         PyObjectWrapper(object)
 
-    void default_string_deinit(RF_String* string) nogil
 
     int is_valid_string(object py_str) except +
     RF_String convert_string(object py_str)
@@ -417,7 +416,7 @@ cdef inline bool hash_array(arr, RF_String* s_proc) except *:
         PyBuffer_Release(&view)
 
     s_proc.context = s_proc.data
-    s_proc.dtor = default_string_deinit
+    s_proc.release_context = free
     return True
 
 
@@ -444,7 +443,7 @@ cdef inline bool hash_sequence(seq, RF_String* s_proc) except False:
         raise
 
     s_proc.context = s_proc.data
-    s_proc.dtor = default_string_deinit
+    s_proc.release_context = free
     return True
 
 cdef inline bool is_none(s) noexcept:
@@ -580,7 +579,7 @@ cdef inline bool InitKwargs(const RF_Scorer* scorer, RF_Kwargs* kwargs, dict sco
         raise TypeError("Got unexpected keyword arguments: ", ", ".join(map(str, scorer_kwargs)))
 
     kwargs.context = NULL
-    kwargs.dtor = NULL
+    kwargs.release_context = NULL
     return True
 
 cdef inline RF_Scorer CreateScorerContext(RF_KwargsInit kwargs_init, RF_GetScorerFlags get_scorer_flags, RF_ScorerFuncInit scorer_func_init, RF_UncachedScorerFunc uncached_scorer_func) noexcept:
@@ -637,8 +636,8 @@ cdef inline bool InitScorerFuncOrRaise(
         return True
 
     error.raise_error(&error)
-    if error.dtor != NULL:
-        error.dtor(&error)
+    if error.release_context != NULL:
+        error.release_context(error.context)
     return False
 
 cdef inline RF_Preprocessor CreateProcessorContext(RF_Preprocess preprocess, RF_PreprocessRaw preprocess_raw=NULL) except *:

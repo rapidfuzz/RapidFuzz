@@ -33,7 +33,7 @@ RF_String default_process_func_impl(RF_String sentence)
     CharT* str = static_cast<CharT*>(sentence.data);
     int64_t length = sentence.length;
 
-    if (!sentence.dtor) {
+    if (!sentence.release_context) {
         CharT* temp_str = (CharT*)malloc(std::max<int64_t>(length, 1) * sizeof(CharT));
         if (temp_str == NULL) {
             throw std::bad_alloc();
@@ -49,13 +49,14 @@ RF_String default_process_func_impl(RF_String sentence)
         /* U+0130 is lowercased to two characters, so the string has to grow */
         const size_t new_size = (static_cast<size_t>(length) + expansions) * sizeof(CharT);
         CharT* new_str;
-        if (sentence.dtor) {
-            /* the buffer is owned by someone else, so it must be released by its dtor and not be realloced */
+        if (sentence.release_context) {
+            /* the buffer is owned by someone else, so it must be released by its release_context and not be
+             * realloced */
             new_str = (CharT*)malloc(new_size);
-            /* on failure the caller still owns the buffer and releases it, so do not call the dtor here */
+            /* on failure the caller still owns the buffer and releases it, so do not release it here */
             if (new_str != NULL) {
                 std::copy(str, str + length, new_str);
-                sentence.dtor(&sentence);
+                sentence.release_context(sentence.context);
             }
         }
         else {
@@ -69,7 +70,7 @@ RF_String default_process_func_impl(RF_String sentence)
         length += static_cast<int64_t>(expansions);
     }
 
-    sentence.dtor = default_string_deinit;
+    sentence.release_context = free;
     sentence.context = str;
     sentence.data = str;
     sentence.kind = sentence.kind;
@@ -122,7 +123,7 @@ RF_String default_process_with_marks_func_impl(RF_String sentence)
     CharT* str = static_cast<CharT*>(sentence.data);
     int64_t length = sentence.length;
 
-    if (!sentence.dtor) {
+    if (!sentence.release_context) {
         CharT* temp_str = (CharT*)malloc(std::max<int64_t>(length, 1) * sizeof(CharT));
         if (temp_str == NULL) {
             throw std::bad_alloc();
@@ -138,13 +139,14 @@ RF_String default_process_with_marks_func_impl(RF_String sentence)
         /* U+0130 is lowercased to two characters, so the string has to grow */
         const size_t new_size = (static_cast<size_t>(length) + expansions) * sizeof(CharT);
         CharT* new_str;
-        if (sentence.dtor) {
-            /* the buffer is owned by someone else, so it must be released by its dtor and not be realloced */
+        if (sentence.release_context) {
+            /* the buffer is owned by someone else, so it must be released by its release_context and not be
+             * realloced */
             new_str = (CharT*)malloc(new_size);
-            /* on failure the caller still owns the buffer and releases it, so do not call the dtor here */
+            /* on failure the caller still owns the buffer and releases it, so do not release it here */
             if (new_str != NULL) {
                 std::copy(str, str + length, new_str);
-                sentence.dtor(&sentence);
+                sentence.release_context(sentence.context);
             }
         }
         else {
@@ -158,7 +160,7 @@ RF_String default_process_with_marks_func_impl(RF_String sentence)
         length += static_cast<int64_t>(expansions);
     }
 
-    sentence.dtor = default_string_deinit;
+    sentence.release_context = free;
     sentence.context = str;
     sentence.data = str;
     sentence.length = length;
@@ -184,8 +186,8 @@ static inline bool preprocess_raw_impl(const RF_String* str, RF_String* out) noe
 {
     try {
         RF_String view = *str;
-        /* without a dtor the process functions work on a copy of the data */
-        view.dtor = nullptr;
+        /* without a release_context the process functions work on a copy of the data */
+        view.release_context = nullptr;
         view.context = nullptr;
         *out = ProcessFunc(view);
         return true;

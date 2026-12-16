@@ -352,9 +352,6 @@ def levenshtein_opcodes(s1, s2, *, weights=(1,1,1), processor=None, score_hint=N
     ops.editops = levenshtein_editops_func(s1_proc.string, s2_proc.string, insertion, deletion, substitution, c_score_hint)
     return ops.as_opcodes()
 
-cdef void KwargsDeinit(RF_Kwargs* self) noexcept:
-    free(<void*>self.context)
-
 cdef bool LevenshteinKwargsInit(RF_Kwargs* self, dict kwargs) except False:
     cdef size_t insertion, deletion, substitution
     cdef LevenshteinWeightTable* weights
@@ -370,7 +367,7 @@ cdef bool LevenshteinKwargsInit(RF_Kwargs* self, dict kwargs) except False:
     weights.delete_cost = deletion
     weights.replace_cost = substitution
     self.context = weights
-    self.dtor = KwargsDeinit
+    self.release_context = free
     return True
 
 cdef bool GetScorerFlagsLevenshteinDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
@@ -807,7 +804,7 @@ cdef bool HammingKwargsInit(RF_Kwargs* self, dict kwargs) except False:
 
     pad[0] = _pad
     self.context = pad
-    self.dtor = KwargsDeinit
+    self.release_context = free
     return True
 
 cdef bool GetScorerFlagsHammingDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
@@ -1102,7 +1099,7 @@ cdef bool JaroWinklerKwargsInit(RF_Kwargs * self, dict kwargs) except False:
 
     prefix_weight[0] = _prefix_weight
     self.context = prefix_weight
-    self.dtor = KwargsDeinit
+    self.release_context = free
     return True
 
 cdef bool GetScorerFlagsJaroWinklerDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:
@@ -1365,7 +1362,7 @@ cdef bool SmithWatermanKwargsInit(RF_Kwargs* self, dict kwargs) except False:
 
     weights[0] = c_weights
     self.context = weights
-    self.dtor = KwargsDeinit
+    self.release_context = free
     return True
 
 cdef bool GetScorerFlagsSmithWatermanDistance(const RF_Kwargs* self, RF_ScorerFlags* scorer_flags) except False nogil:

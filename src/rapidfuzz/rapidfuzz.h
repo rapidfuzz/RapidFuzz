@@ -26,11 +26,13 @@ typedef enum RF_StringType {
  */
 typedef struct _RF_String {
     /**
-     * @brief destructor for RF_String (optional)
+     * @brief releases `context` (optional). It is called once, when the string is no longer used. Often
+     * the owner of the string data is stored in the context, which makes it possible to use e.g. `free`
+     * directly.
      *
-     * @param self pointer to RF_String instance to destruct
+     * @param context `context` of the string
      */
-    void (*dtor)(struct _RF_String* self);
+    void (*release_context)(void* context);
 
     /* members */
     RF_StringType kind; /**< flag to specify string type stored in data */
@@ -38,7 +40,7 @@ typedef struct _RF_String {
     int64_t length;     /**< string length */
     void* context;      /**< context which can be used to store addition information
                          * required for the string like e.g. a PyObject which needs
-                         * to be decrefed in the destructor */
+                         * to be decrefed in release_context */
 } RF_String;
 
 /**
@@ -62,7 +64,7 @@ typedef bool (*RF_Preprocess)(PyObject* obj, RF_String* str);
  * RF_Preprocess for all other objects.
  *
  * @param[in] str string view to preprocess. It is borrowed: it must neither be modified nor freed
- * @param[out] out preprocessed string, which owns its memory (released through out->dtor)
+ * @param[out] out preprocessed string, which owns its memory (released through out->release_context)
  *
  * @return true on success and false on failure (e.g. out of memory). No Python exception is set.
  */
@@ -83,11 +85,11 @@ typedef struct {
  */
 typedef struct _RF_Kwargs {
     /**
-     * @brief destructor for RF_Kwargs (optional)
+     * @brief releases `context` (optional)
      *
-     * @param self pointer to RF_Kwargs instance to destruct
+     * @param context `context` of the RF_Kwargs
      */
-    void (*dtor)(struct _RF_Kwargs* self);
+    void (*release_context)(void* context);
 
     /* members */
     void* context; /**< context used to store the keyword arguments */
@@ -112,17 +114,17 @@ typedef bool (*RF_KwargsInit)(RF_Kwargs* self, PyObject* kwargs);
  */
 typedef struct _RF_Error {
     /**
-     * @brief destructor for RF_Error (optional). Called exactly once for every filled RF_Error. It is not
+     * @brief releases `context` (optional). Called exactly once for every filled RF_Error. It is not
      * guaranteed to be called with the GIL held, so it must not require it.
      *
-     * @param self pointer to RF_Error instance to destruct
+     * @param context `context` of the RF_Error
      */
-    void (*dtor)(struct _RF_Error* self);
+    void (*release_context)(void* context);
 
     /**
      * @brief set the Python error indicator of the calling thread. Requires the GIL.
      *
-     * Does not release the error. The caller still has to call dtor
+     * Does not release the error. The caller still has to call release_context
      *
      * @param self pointer to RF_Error instance
      */
@@ -137,11 +139,11 @@ typedef struct _RF_Error {
  */
 typedef struct _RF_ScorerFunc {
     /**
-     * @brief Destructor for RF_ScorerFunc (optional)
+     * @brief releases `context` (optional)
      *
-     * @param self pointer to RF_ScorerFunc instance to destruct
+     * @param context `context` of the RF_ScorerFunc
      */
-    void (*dtor)(struct _RF_ScorerFunc* self);
+    void (*release_context)(void* context);
 
     /**
      * @brief Calculate edit distance
@@ -307,10 +309,10 @@ typedef bool (*RF_GetScorerFlags)(const RF_Kwargs* kwargs, RF_ScorerFlags* score
  */
 typedef struct {
 #define SCORER_STRUCT_VERSION ((uint32_t)4)
-    uint32_t version;                           /**< version number of the structure. Set to SCORER_STRUCT_VERSION */
-    RF_KwargsInit kwargs_init;                  /**< keyword argument constructor (optional) */
-    RF_GetScorerFlags get_scorer_flags;         /**< function to retrieve the flags of the scorer (optional) */
-    RF_ScorerFuncInit scorer_func_init;         /**< scorer constructor (optional) */
+    uint32_t version;                   /**< version number of the structure. Set to SCORER_STRUCT_VERSION */
+    RF_KwargsInit kwargs_init;          /**< keyword argument constructor (optional) */
+    RF_GetScorerFlags get_scorer_flags; /**< function to retrieve the flags of the scorer (optional) */
+    RF_ScorerFuncInit scorer_func_init; /**< scorer constructor (optional) */
     RF_UncachedScorerFunc uncached_scorer_func; /**< uncached scorer */
     RF_ScorerFlags scorer_flags;                /**< flags used when get_scorer_flags is NULL */
 } RF_Scorer;

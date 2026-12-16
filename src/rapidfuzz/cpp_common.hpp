@@ -86,12 +86,12 @@ private:
         RF_Error* copy = new (std::nothrow) RF_Error(error);
         if (!copy) {
             RF_Error release = error;
-            if (release.dtor) release.dtor(&release);
+            if (release.release_context) release.release_context(release.context);
             throw std::bad_alloc();
         }
 
         return std::shared_ptr<RF_Error>(copy, [](RF_Error* e) {
-            if (e->dtor) e->dtor(e);
+            if (e->release_context) e->release_context(e->context);
             delete e;
         });
     }
@@ -158,10 +158,9 @@ static inline void ThrowIfFailed(bool success, RF_Error& error)
  * into a Python exception later (on a thread holding the GIL). Does not touch any Python state, so it is
  * safe to use on any thread.
  */
-static inline void CppError_dtor(RF_Error* self)
+static inline void CppError_release(void* context)
 {
-    delete static_cast<std::exception_ptr*>(self->context);
-    self->context = nullptr;
+    delete static_cast<std::exception_ptr*>(context);
 }
 
 static inline void CppError_raise(const RF_Error* self)
@@ -186,7 +185,7 @@ static inline bool PyExceptionHandler(RF_Error* error, Func&& func) noexcept
         func();
     }
     catch (...) {
-        error->dtor = CppError_dtor;
+        error->release_context = CppError_release;
         error->raise_error = CppError_raise;
         /* a failed allocation is reported as MemoryError by CppError_raise */
         error->context = new (std::nothrow) std::exception_ptr(std::current_exception());
@@ -222,10 +221,9 @@ struct UncachedScorerContext {
         query = {nullptr, str.kind, query_data.data(), str.length, nullptr};
     }
 
-    static void dtor(RF_ScorerFunc* self)
+    static void release(void* context)
     {
-        delete static_cast<UncachedScorerContext*>(self->context);
-        self->context = nullptr;
+        delete static_cast<UncachedScorerContext*>(context);
     }
 
     static bool call(const RF_ScorerFunc* self, const RF_String* str, int64_t /*str_count*/, T score_cutoff,
@@ -247,7 +245,7 @@ struct UncachedScorerContext {
     {
         auto ctx = std::make_unique<UncachedScorerContext>(scorer, kwargs, str);
         self->context = ctx.release();
-        self->dtor = dtor;
+        self->release_context = release;
         if constexpr (std::is_same_v<T, double>)
             self->call.f64 = call;
         else if constexpr (std::is_same_v<T, int64_t>)
@@ -320,7 +318,7 @@ struct RF_StringWrapper {
     RF_StringWrapper& operator=(RF_StringWrapper&& other)
     {
         if (&other != this) {
-            if (string.dtor) string.dtor(&string);
+            if (string.release_context) string.release_context(string.context);
 
             Py_XDECREF(obj);
             string = other.string;
@@ -333,7 +331,7 @@ struct RF_StringWrapper {
 
     ~RF_StringWrapper()
     {
-        if (string.dtor) string.dtor(&string);
+        if (string.release_context) string.release_context(string.context);
 
         Py_XDECREF(obj);
     }
@@ -377,7 +375,7 @@ struct RF_KwargsWrapper {
     RF_KwargsWrapper& operator=(RF_KwargsWrapper&& other)
     {
         if (&other != this) {
-            if (kwargs.dtor) kwargs.dtor(&kwargs);
+            if (kwargs.release_context) kwargs.release_context(kwargs.context);
 
             kwargs = other.kwargs;
             other.kwargs = {NULL, NULL};
@@ -387,7 +385,7 @@ struct RF_KwargsWrapper {
 
     ~RF_KwargsWrapper()
     {
-        if (kwargs.dtor) kwargs.dtor(&kwargs);
+        if (kwargs.release_context) kwargs.release_context(kwargs.context);
     }
 
     friend void swap(RF_KwargsWrapper& first, RF_KwargsWrapper& second) noexcept
@@ -443,11 +441,6 @@ struct PyObjectWrapper {
     }
 };
 
-static inline void default_string_deinit(RF_String* string)
-{
-    free(string->context);
-}
-
 template <typename Func, typename... Args>
 auto visit(const RF_String& str, Func&& f, Args&&... args)
 {
@@ -497,9 +490,9 @@ static inline RF_String convert_string(PyObject* py_str)
 }
 
 template <typename CachedScorer>
-static void scorer_deinit(RF_ScorerFunc* self)
+static void scorer_release(void* context)
 {
-    delete (CachedScorer*)self->context;
+    delete (CachedScorer*)context;
 }
 
 template <typename CachedScorer, typename T>
@@ -589,7 +582,7 @@ static inline RF_ScorerFunc get_ScorerContext(Sentence1 s1, Args... args)
     RF_ScorerFunc context;
     /* deduction guides are broken here in some gcc versions */
     context.context = (void*)new CachedScorer<typename decltype(s1)::value_type>(s1, args...);
-    context.dtor = scorer_deinit<CachedScorer<typename Sentence1::value_type>>;
+    context.release_context = scorer_release<CachedScorer<typename Sentence1::value_type>>;
     return context;
 }
 
@@ -731,7 +724,7 @@ static inline RF_ScorerFunc get_MultiScorerContext(int64_t str_count, const RF_S
             scorer->insert(s);
         });
 
-    context.dtor = scorer_deinit<CachedScorer>;
+    context.release_context = scorer_release<CachedScorer>;
     return context;
 }
 

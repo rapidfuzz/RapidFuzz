@@ -35,8 +35,8 @@ struct RF_ScorerWrapper {
     RF_ScorerWrapper& operator=(RF_ScorerWrapper&& other)
     {
         if (&other != this) {
-            if (scorer_func.dtor) {
-                scorer_func.dtor(&scorer_func);
+            if (scorer_func.release_context) {
+                scorer_func.release_context(scorer_func.context);
             }
 
             scorer_func = other.scorer_func;
@@ -47,8 +47,8 @@ struct RF_ScorerWrapper {
 
     ~RF_ScorerWrapper()
     {
-        if (scorer_func.dtor) {
-            scorer_func.dtor(&scorer_func);
+        if (scorer_func.release_context) {
+            scorer_func.release_context(scorer_func.context);
         }
     }
 
@@ -393,7 +393,7 @@ static inline void preprocess_raw_parallel(RF_PreprocessRaw preprocess_raw,
             RF_String proc_str;
             if (!preprocess_raw(&str, &proc_str)) throw std::bad_alloc();
 
-            if (str.dtor) str.dtor(&str);
+            if (str.release_context) str.release_context(str.context);
             str = proc_str;
         }
     });

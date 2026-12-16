@@ -85,8 +85,8 @@ GIL, so they must not use the Python C-API. This also means they cannot raise Py
 return ``false`` and fill the ``RF_Error``. A thread that holds the GIL later calls its ``raise_error`` to raise the
 exception. The example cannot fail, so it ignores the ``RF_Error``.
 
-Destructors like ``RF_ScorerFunc::dtor`` can run without the GIL as well. Memory that they release should therefore
-not come from ``PyMem_*``, but from ``malloc`` or ``new``.
+``RF_ScorerFunc::release_context`` can run without the GIL as well. Memory it releases should therefore not come
+from ``PyMem_*``, but from ``malloc`` or ``new``.
 
 Making it callable from Python
 ------------------------------

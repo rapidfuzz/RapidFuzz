@@ -924,8 +924,8 @@ SetFuncAttrs(cpdist, process_py.cpdist)
 cdef bool raise_scorer_error(RF_Error* error) except False:
     """raise the Python exception for an error reported by the C-API of a scorer"""
     error.raise_error(error)
-    if error.dtor != NULL:
-        error.dtor(error)
+    if error.release_context != NULL:
+        error.release_context(error.context)
     return False
 
 

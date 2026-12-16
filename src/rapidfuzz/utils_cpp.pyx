@@ -34,8 +34,8 @@ cdef bool default_process_capi(sentence, RF_String* str_) except False:
     try:
         proc_str = default_process_func(proc_str)
     except:
-        if proc_str.dtor:
-            proc_str.dtor(&proc_str)
+        if proc_str.release_context:
+            proc_str.release_context(proc_str.context)
         raise
 
     str_[0] = proc_str
@@ -58,8 +58,8 @@ cdef bool default_process_with_marks_capi(sentence, RF_String* str_) except Fals
     try:
         proc_str = default_process_with_marks_func(proc_str)
     except:
-        if proc_str.dtor:
-            proc_str.dtor(&proc_str)
+        if proc_str.release_context:
+            proc_str.release_context(proc_str.context)
         raise
 
     str_[0] = proc_str

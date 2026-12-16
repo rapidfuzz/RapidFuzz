@@ -19,7 +19,7 @@ cdef extern from "rapidfuzz.h":
     uint32_t RF_SCORER_NONE_IS_WORST_SCORE
 
     ctypedef struct RF_String:
-        void (*dtor) (RF_String*) nogil
+        void (*release_context) (void*) nogil
 
         RF_StringType kind
         void* data
@@ -37,14 +37,14 @@ cdef extern from "rapidfuzz.h":
         RF_PreprocessRaw preprocess_raw
 
     ctypedef struct RF_Kwargs:
-        void (*dtor) (RF_Kwargs*)
+        void (*release_context) (void*)
 
         void* context
 
     ctypedef bool (*RF_KwargsInit) (RF_Kwargs*, dict) except False
 
     ctypedef struct RF_Error:
-        void (*dtor) (RF_Error*) noexcept nogil
+        void (*release_context) (void*) noexcept nogil
         void (*raise_error) (const RF_Error*) noexcept
 
         void* context
@@ -55,7 +55,7 @@ cdef extern from "rapidfuzz.h":
         bool (*sizet) (const RF_ScorerFunc*, const RF_String*, int64_t, size_t, size_t, size_t*, RF_Error*) noexcept nogil
 
     ctypedef struct RF_ScorerFunc:
-        void (*dtor) (RF_ScorerFunc*) nogil
+        void (*release_context) (void*) nogil
         _RF_ScorerFunc_union call
 
         void* context
