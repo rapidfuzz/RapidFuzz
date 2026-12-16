@@ -39,19 +39,7 @@ function(create_cython_target _name)
 endfunction(create_cython_target)
 
 function(rf_add_library name)
-  if(CMAKE_VERSION VERSION_LESS 3.17)
-    python_add_library(${name} MODULE ${ARGN})
-    get_property(
-      suffix
-      TARGET ${name}
-      PROPERTY SUFFIX)
-    if(NOT suffix)
-      set(suffix "${CMAKE_SHARED_MODULE_SUFFIX}")
-    endif()
-    set_property(TARGET ${name} PROPERTY SUFFIX ".${Python_SOABI}${suffix}")
-  else()
-    python_add_library(${name} MODULE WITH_SOABI ${ARGN})
-  endif()
+  python_add_library(${name} MODULE WITH_SOABI ${ARGN})
 
   if(RAPIDFUZZ_ENABLE_COVERAGE)
     target_compile_definitions(${name} PRIVATE CYTHON_TRACE_NOGIL=1)

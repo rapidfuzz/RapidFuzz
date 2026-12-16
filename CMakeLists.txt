@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15...4.5)
+cmake_minimum_required(VERSION 3.17...4.5)
 
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)

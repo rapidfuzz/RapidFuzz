@@ -66,7 +66,7 @@ wheel.cmake = false
 messages.after-success = "{yellow}CMake unavailable, falling back to pure Python Extension"
 
 [[tool.scikit-build.overrides]]
-if.any.system-cmake = ">=3.15"
+if.any.system-cmake = ">=3.17"
 if.any.cmake-wheel = true
 wheel.cmake = true
 messages.after-success = "{green}C++ Extension built successfully"
