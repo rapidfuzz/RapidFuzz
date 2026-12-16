@@ -33,7 +33,7 @@ in the struct, see below). The version only changes when the C-API changes in an
 for another version is rejected by :func:`~rapidfuzz.process.make_scorer`, so the extension fails to import with a
 clear error until it is rebuilt against a newer header.
 
-The example's ``CMakeLists.txt`` finds the header through the installed :mod:`rapidfuzz`, or through
+The example's ``CMakeLists.txt`` finds the header with :func:`rapidfuzz.get_include`, or through
 ``-DRAPIDFUZZ_INCLUDE_DIR=<directory containing rapidfuzz.h>``, e.g. to use a source checkout. Since the header comes
 from the installed RapidFuzz, build without build isolation:
 
@@ -46,7 +46,7 @@ from the installed RapidFuzz, build without build isolation:
 The scorer
 ----------
 
-A scorer is a static ``RF_Scorer`` struct with four function pointers:
+A scorer is a static ``RF_Scorer`` struct with function pointers. The example only needs three of the four:
 
 .. literalinclude:: ../../examples/custom_scorer/src/prefix_scorer.c
    :language: c
@@ -63,12 +63,14 @@ A scorer is a static ``RF_Scorer`` struct with four function pointers:
    the best and the worst score, and whether it is symmetric. The best and the worst score tell RapidFuzz whether
    a higher score is better, and when it can stop searching.
 
-``scorer_func_init``
-   Creates a scorer for one query, which is then compared with many choices, e.g. by ``extract`` and ``cdist``.
-   The ``RF_String`` passed in is only valid during the call, so the example copies the query.
-
 ``uncached_scorer_func``
-   Compares two strings in a single call, e.g. for :func:`rapidfuzz.process.cpdist`.
+   Compares two strings in a single call.
+
+``scorer_func_init``
+   Creates a scorer for one query, which is then compared with many choices, e.g. by ``extract`` and ``cdist``. It is
+   optional: without it, RapidFuzz keeps a copy of the query and calls ``uncached_scorer_func`` for every choice.
+   Provide it to precompute data for the query, e.g. to speed up the comparisons. The ``RF_String`` passed in is only
+   valid during the call, so a copy has to be made.
 
 Strings are passed as ``RF_String``: a view on memory with a character type (8 to 64 bit) and a length.
 Scores below ``score_cutoff`` should be reported as the worst score. A scorer that can stop early once it knows
@@ -77,10 +79,13 @@ the cutoff is not reached becomes faster that way.
 Threads and errors
 ^^^^^^^^^^^^^^^^^^
 
-Except for ``kwargs_init`` and ``get_scorer_flags``, the functions can run on worker threads without the GIL. They
-must not use the Python C-API, which is why the example uses ``malloc`` and ``free`` and not ``PyMem_*``. They cannot
-raise exceptions either: they return ``false`` and fill the ``RF_Error``, and a thread holding the GIL later calls its
-``raise_error`` to create the exception.
+All functions except ``kwargs_init`` and ``get_scorer_flags`` can be called on worker threads that do not hold the
+GIL, so they must not use the Python C-API. This also means they cannot raise Python exceptions. To report a failure,
+return ``false`` and fill the ``RF_Error``. A thread that holds the GIL later calls its ``raise_error`` to raise the
+exception. The example cannot fail, so it ignores the ``RF_Error``.
+
+Destructors like ``RF_ScorerFunc::dtor`` can run without the GIL as well. Memory that they release should therefore
+not come from ``PyMem_*``, but from ``malloc`` or ``new``.
 
 Making it callable from Python
 ------------------------------

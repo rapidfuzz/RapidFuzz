@@ -13,12 +13,13 @@
  *
  *   kwargs_init           parse the `scorer_kwargs` dict into a C structure (holds the GIL). Optional
  *   get_scorer_flags      describe the result type, best/worst score, ... (holds the GIL)
- *   scorer_func_init      build a scorer for one query, which is then compared to many choices
  *   uncached_scorer_func  compare two strings in one call
+ *   scorer_func_init      build a scorer for one query, which is then compared to many choices. Optional:
+ *                         without it RapidFuzz remembers the query and calls uncached_scorer_func. It is only
+ *                         needed to precompute data for the query, e.g. to speed up the comparisons
  *
- * Everything except kwargs_init and get_scorer_flags can run on threads without the GIL. These functions
- * therefore must not touch the Python C-API and report failures through RF_Error instead of raising. For the
- * same reason memory is managed with malloc/free and not PyMem_*, since destructors can run without the GIL.
+ * uncached_scorer_func can run on threads without the GIL (`workers=`). It must not touch the Python C-API
+ * and reports failures through RF_Error instead of raising. This scorer can not fail, so it ignores it.
  */
 
 #define PY_SSIZE_T_CLEAN
@@ -28,27 +29,6 @@
 
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
-
-/* ---------------------------------------------------------------------------------------------------------
- * Errors
- * ------------------------------------------------------------------------------------------------------- */
-
-/* The only error our scorer can run into on a worker thread is running out of memory. RF_Error::raise_error
- * is called later by a thread which holds the GIL, and turns it into a Python exception. */
-static void error_raise(const RF_Error* error)
-{
-    (void)error;
-    PyErr_NoMemory();
-}
-
-static bool set_no_memory(RF_Error* error)
-{
-    error->dtor = NULL; /* optional, there is nothing to release */
-    error->raise_error = error_raise;
-    error->info = NULL;
-    return false;
-}
 
 /* ---------------------------------------------------------------------------------------------------------
  * Keyword arguments
@@ -115,17 +95,6 @@ static inline uint64_t load(const RF_String* str, int64_t i)
     }
 }
 
-static size_t char_size(RF_StringType kind)
-{
-    switch (kind) {
-    case RF_UINT8: return 1;
-    case RF_UINT16: return 2;
-    case RF_UINT32: return 4;
-    case RF_UINT64:
-    default: return 8;
-    }
-}
-
 /* ASCII only case folding, to keep the example short */
 static inline uint64_t fold(uint64_t c, bool ignore_case)
 {
@@ -149,66 +118,7 @@ static double prefix_similarity(const RF_String* s1, const RF_String* s2, bool i
 }
 
 /* ---------------------------------------------------------------------------------------------------------
- * Scorer: cached version. The query is preprocessed once and compared with many choices.
- * ------------------------------------------------------------------------------------------------------- */
-
-typedef struct {
-    /* the RF_String passed to scorer_func_init is only valid during that call, so the query is copied */
-    RF_String query;
-    bool ignore_case;
-} CachedScorer;
-
-static void scorer_func_dtor(RF_ScorerFunc* self)
-{
-    CachedScorer* cached = (CachedScorer*)self->context;
-    free(cached->query.data);
-    free(cached);
-    self->context = NULL;
-}
-
-static bool scorer_func_call(const RF_ScorerFunc* self, const RF_String* str, int64_t str_count,
-                             double score_cutoff, double score_hint, double* result, RF_Error* error)
-{
-    /* RF_SCORER_FLAG_MULTI_STRING_CALL is not set, so str_count is always 1 */
-    (void)str_count;
-    (void)score_hint;
-    (void)error;
-    const CachedScorer* cached = (const CachedScorer*)self->context;
-    *result = prefix_similarity(&cached->query, str, cached->ignore_case, score_cutoff);
-    return true;
-}
-
-static bool scorer_func_init(RF_ScorerFunc* self, const RF_Kwargs* kwargs, int64_t str_count,
-                             const RF_String* strings, RF_Error* error)
-{
-    /* RF_SCORER_FLAG_MULTI_STRING_INIT is not set, so str_count is always 1 */
-    (void)str_count;
-    const Options* options = (const Options*)kwargs->context;
-
-    CachedScorer* cached = (CachedScorer*)calloc(1, sizeof(CachedScorer));
-    if (!cached) return set_no_memory(error);
-
-    size_t bytes = (size_t)strings[0].length * char_size(strings[0].kind);
-    void* data = malloc(bytes ? bytes : 1);
-    if (!data) {
-        free(cached);
-        return set_no_memory(error);
-    }
-    memcpy(data, strings[0].data, bytes);
-
-    cached->query.kind = strings[0].kind;
-    cached->query.data = data;
-    cached->query.length = strings[0].length;
-    cached->ignore_case = options->ignore_case;
-
-    self->context = cached;
-    self->dtor = scorer_func_dtor;
-    self->call.f64 = scorer_func_call;
-    return true;
-}
-
-/* ---------------------------------------------------------------------------------------------------------
- * Scorer: uncached version, used for a single comparison e.g. by process.cpdist and the Python level call
+ * Scorer: compares two strings
  * ------------------------------------------------------------------------------------------------------- */
 
 static bool uncached_scorer_call(const RF_String* str1, const RF_String* str2, const RF_Kwargs* kwargs,
@@ -242,7 +152,6 @@ static RF_Scorer prefix_scorer = {
     .version = SCORER_STRUCT_VERSION,
     .kwargs_init = kwargs_init,
     .get_scorer_flags = get_scorer_flags,
-    .scorer_func_init = scorer_func_init,
     .uncached_scorer_func = {.call = {.f64 = uncached_scorer_call}},
 };
 

@@ -2,8 +2,12 @@
 #include "Python.h"
 #include <cstdint>
 #include <exception>
+#include <vector>
+#include <stdexcept>
+#include <cstring>
 #include <memory>
 #include <new>
+#include <type_traits>
 #include <rapidfuzz/distance.hpp>
 #include <rapidfuzz/fuzz.hpp>
 
@@ -189,6 +193,98 @@ static inline bool PyExceptionHandler(RF_Error* error, Func&& func) noexcept
         return false;
     }
     return true;
+}
+
+static inline size_t RfCharSize(RF_StringType kind)
+{
+    switch (kind) {
+    case RF_UINT8: return 1;
+    case RF_UINT16: return 2;
+    case RF_UINT32: return 4;
+    default: return 8;
+    }
+}
+
+template <typename T>
+struct UncachedScorerContext {
+    const RF_Scorer* scorer;
+    const RF_Kwargs* kwargs;
+    RF_String query;
+    /* storage of the query, as uint64_t to be aligned for any character type */
+    std::vector<uint64_t> query_data;
+
+    UncachedScorerContext(const RF_Scorer* scorer_, const RF_Kwargs* kwargs_, const RF_String& str)
+        : scorer(scorer_), kwargs(kwargs_)
+    {
+        const size_t bytes = static_cast<size_t>(str.length) * RfCharSize(str.kind);
+        query_data.resize((bytes + 7) / 8);
+        if (bytes) std::memcpy(query_data.data(), str.data, bytes);
+        query = {nullptr, str.kind, query_data.data(), str.length, nullptr};
+    }
+
+    static void dtor(RF_ScorerFunc* self)
+    {
+        delete static_cast<UncachedScorerContext*>(self->context);
+        self->context = nullptr;
+    }
+
+    static bool call(const RF_ScorerFunc* self, const RF_String* str, int64_t /*str_count*/, T score_cutoff,
+                     T score_hint, T* result, RF_Error* error)
+    {
+        const auto* ctx = static_cast<const UncachedScorerContext*>(self->context);
+        const RF_UncachedScorerFunc& func = ctx->scorer->uncached_scorer_func;
+        if constexpr (std::is_same_v<T, double>)
+            return func.call.f64(&ctx->query, str, ctx->kwargs, score_cutoff, score_hint, result, error);
+        else if constexpr (std::is_same_v<T, int64_t>)
+            return func.call.i64(&ctx->query, str, ctx->kwargs, score_cutoff, score_hint, result, error);
+        else
+            return func.call.sizet(&ctx->query, str, ctx->kwargs, score_cutoff, score_hint, result, error);
+    }
+
+    /* the RF_ScorerFunc comparing a copy of str with other strings */
+    static void init(RF_ScorerFunc* self, const RF_Scorer* scorer, const RF_Kwargs* kwargs,
+                     const RF_String& str)
+    {
+        auto ctx = std::make_unique<UncachedScorerContext>(scorer, kwargs, str);
+        self->context = ctx.release();
+        self->dtor = dtor;
+        if constexpr (std::is_same_v<T, double>)
+            self->call.f64 = call;
+        else if constexpr (std::is_same_v<T, int64_t>)
+            self->call.i64 = call;
+        else
+            self->call.sizet = call;
+    }
+};
+
+/**
+ * RF_Scorer::scorer_func_init with a fallback for scorers that do not have one. T is the result type of the
+ * scorer.
+ */
+template <typename T>
+static inline bool InitScorerFuncTyped(const RF_Scorer* scorer, RF_ScorerFunc* self, const RF_Kwargs* kwargs,
+                                       int64_t str_count, const RF_String* strings, RF_Error* error)
+{
+    if (scorer->scorer_func_init) return scorer->scorer_func_init(self, kwargs, str_count, strings, error);
+
+    return PyExceptionHandler(error, [&] {
+        if (str_count != 1)
+            throw std::invalid_argument("scorers without scorer_func_init do not support multiple strings");
+
+        UncachedScorerContext<T>::init(self, scorer, kwargs, strings[0]);
+    });
+}
+
+/* same, selecting the result type from the scorer flags */
+static inline bool InitScorerFunc(const RF_Scorer* scorer, const RF_ScorerFlags* flags, RF_ScorerFunc* self,
+                                  const RF_Kwargs* kwargs, int64_t str_count, const RF_String* strings,
+                                  RF_Error* error)
+{
+    if (flags->flags & RF_SCORER_FLAG_RESULT_F64)
+        return InitScorerFuncTyped<double>(scorer, self, kwargs, str_count, strings, error);
+    if (flags->flags & RF_SCORER_FLAG_RESULT_I64)
+        return InitScorerFuncTyped<int64_t>(scorer, self, kwargs, str_count, strings, error);
+    return InitScorerFuncTyped<size_t>(scorer, self, kwargs, str_count, strings, error);
 }
 
 #define LIST_OF_CASES()                                                                                      \

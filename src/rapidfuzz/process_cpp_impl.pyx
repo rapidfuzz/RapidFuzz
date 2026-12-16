@@ -6,7 +6,7 @@ from . import process_py
 
 cimport cython
 from cpp_common cimport (
-    InitScorerFunc,
+    InitScorerFuncOrRaise,
     RF_KwargsWrapper,
     RF_StringWrapper,
     SetFuncAttrs,
@@ -385,7 +385,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
+        InitScorerFuncOrRaise(scorer_context, &scorer_flags, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[double](&scorer_flags)
         cdef double score
@@ -426,7 +426,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
+        InitScorerFuncOrRaise(scorer_context, &scorer_flags, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[int64_t](&scorer_flags)
         cdef int64_t score
@@ -467,7 +467,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
+        InitScorerFuncOrRaise(scorer_context, &scorer_flags, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[size_t](&scorer_flags)
         cdef size_t score
@@ -508,7 +508,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
+        InitScorerFuncOrRaise(scorer_context, &scorer_flags, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[double](&scorer_flags)
         cdef double score
@@ -549,7 +549,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
+        InitScorerFuncOrRaise(scorer_context, &scorer_flags, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[int64_t](&scorer_flags)
         cdef int64_t score
@@ -590,7 +590,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
         query_proc = RF_StringWrapper(conv_sequence(query))
 
         cdef RF_ScorerFunc scorer_func
-        InitScorerFunc(scorer_context, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
+        InitScorerFuncOrRaise(scorer_context, &scorer_flags, &scorer_func, &kwargs_context.kwargs, 1, &query_proc.string)
         cdef RF_ScorerWrapper ScorerFunc = RF_ScorerWrapper(scorer_func)
         cdef bool lowest_score_worst = is_lowest_score_worst[size_t](&scorer_flags)
         cdef size_t score

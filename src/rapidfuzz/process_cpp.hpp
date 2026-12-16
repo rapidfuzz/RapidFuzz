@@ -608,7 +608,8 @@ struct CdistBlockScorer {
 
         RF_ScorerFunc func;
         RF_Error error;
-        ThrowIfFailed(scorer->scorer_func_init(&func, kwargs, count, block_strings.data(), &error), error);
+        ThrowIfFailed(InitScorerFuncTyped<T>(scorer, &func, kwargs, count, block_strings.data(), &error),
+                      error);
         scorer_func = RF_ScorerWrapper(func);
     }
 

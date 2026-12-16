@@ -233,6 +233,7 @@ cdef extern from "rapidfuzz/details/types.hpp" namespace "rapidfuzz" nogil:
 
 cdef extern from "cpp_common.hpp":
     void SetMultiStringFlags(RF_ScorerFlags*) nogil
+    bool InitScorerFunc(const RF_Scorer*, const RF_ScorerFlags*, RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
 
     cdef cppclass RF_StringWrapper:
         RF_String string
@@ -609,11 +610,11 @@ cdef inline void SetScorerAttrs(cpp_func, py_func, RF_Scorer* context) except *:
     cpp_func._RF_OriginalScorer = cpp_func
 
 # constructs an RF_ScorerFunc, raising the Python exception when the scorer reports an error
-cdef inline bool InitScorerFunc(
-    const RF_Scorer* scorer, RF_ScorerFunc* func, const RF_Kwargs* kwargs, int64_t count, const RF_String* strings
+cdef inline bool InitScorerFuncOrRaise(
+    const RF_Scorer* scorer, const RF_ScorerFlags* flags, RF_ScorerFunc* func, const RF_Kwargs* kwargs, int64_t count, const RF_String* strings
 ) except False:
     cdef RF_Error error
-    if scorer.scorer_func_init(func, kwargs, count, strings, &error):
+    if InitScorerFunc(scorer, flags, func, kwargs, count, strings, &error):
         return True
 
     error.raise_error(&error)

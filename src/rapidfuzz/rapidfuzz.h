@@ -293,13 +293,18 @@ typedef bool (*RF_GetScorerFlags)(const RF_Kwargs* kwargs, RF_ScorerFlags* score
  *
  * kwargs_init is optional: when it is NULL the scorer takes no keyword arguments, and RapidFuzz rejects any
  * it is given and passes an RF_Kwargs with NULL members.
+ *
+ * scorer_func_init is optional: when it is NULL, RapidFuzz creates the RF_ScorerFunc itself. It keeps
+ * a copy of the query and calls uncached_scorer_func for every comparison. This is enough for scorers that do
+ * not precompute anything for the query, but it does not support RF_SCORER_FLAG_MULTI_STRING_INIT. The
+ * RF_Kwargs outlive the RF_ScorerFunc.
  */
 typedef struct {
 #define SCORER_STRUCT_VERSION ((uint32_t)4)
     uint32_t version;                   /**< version number of the structure. Set to SCORER_STRUCT_VERSION */
     RF_KwargsInit kwargs_init;          /**< keyword argument constructor (optional) */
     RF_GetScorerFlags get_scorer_flags; /**< function to retrieve additional information about the scorer */
-    RF_ScorerFuncInit scorer_func_init; /**< scorer constructor */
+    RF_ScorerFuncInit scorer_func_init; /**< scorer constructor (optional) */
     RF_UncachedScorerFunc uncached_scorer_func; /**< uncached scorer */
 } RF_Scorer;
 

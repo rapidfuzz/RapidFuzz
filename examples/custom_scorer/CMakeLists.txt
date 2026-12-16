@@ -7,15 +7,11 @@ find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
 # Pass -DRAPIDFUZZ_INCLUDE_DIR=<dir containing rapidfuzz.h> to build against another copy,
 # e.g. a RapidFuzz source checkout (<checkout>/src/rapidfuzz).
 if(NOT RAPIDFUZZ_INCLUDE_DIR)
-  # find_spec locates the package without importing it, so this works even when the C++ extension
-  # of the installed rapidfuzz is not loadable
   execute_process(
-    COMMAND "${Python_EXECUTABLE}" -c
-            "import importlib.util, os; print(os.path.dirname(importlib.util.find_spec('rapidfuzz').origin))"
-    OUTPUT_VARIABLE _rapidfuzz_dir
+    COMMAND "${Python_EXECUTABLE}" -c "import rapidfuzz; print(rapidfuzz.get_include())"
+    OUTPUT_VARIABLE RAPIDFUZZ_INCLUDE_DIR
     OUTPUT_STRIP_TRAILING_WHITESPACE
     ERROR_QUIET)
-  set(RAPIDFUZZ_INCLUDE_DIR "${_rapidfuzz_dir}")
 endif()
 
 if(NOT EXISTS "${RAPIDFUZZ_INCLUDE_DIR}/rapidfuzz.h")
