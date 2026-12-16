@@ -41,9 +41,8 @@ Added
   * add the optional ``preprocess_raw`` member to ``RF_Preprocessor`` for preprocessing without the GIL.
     ``cdist`` and ``cpdist`` use it to run ``default_process`` and ``default_process_with_marks`` on multiple
     threads. ``PREPROCESSOR_STRUCT_VERSION`` is now 2, processors using version 1 are called through Python
-  * add ``multi_string_max_len`` and ``multi_string_batch_size`` to ``RF_ScorerFlags``, so scorers report the
-    longest string they accept and their SIMD batch size. ``RF_ScorerFunc::call`` may write results up to a
-    multiple of ``multi_string_batch_size``, so result buffers have to be large enough.
+  * **experimental:** mark c api for multi string experimental it's subject to change in any release
+    an will be stabilized at a later point. Feedback on the API is welcome
     ``SCORER_STRUCT_VERSION`` is now 4, scorers using version 3 are called through Python
   * the Cython declarations of the C-API (``rapidfuzz/__init__.pxd``) are installed together with ``rapidfuzz.h``, so
     extensions written in Cython can use ``from rapidfuzz cimport ...``

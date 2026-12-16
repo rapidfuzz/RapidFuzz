@@ -215,12 +215,18 @@ typedef union _RF_UncachedScorerFunc {
 typedef bool (*RF_ScorerFuncInit)(RF_ScorerFunc* self, const RF_Kwargs* kwargs, int64_t str_count,
                                   const RF_String* strings, RF_Error* error);
 
-/* RF_ScorerFuncInit supports str_count != 1.
+/* EXPERIMENTAL: the multi string support (this flag, RF_SCORER_FLAG_MULTI_STRING_CALL and
+ * RF_MultiStringInfo) is subject to change or removal in any release, including minor and patch releases.
+ * Do not rely on it outside of RapidFuzz itself until it is declared stable.
+ *
+ * RF_ScorerFuncInit supports str_count != 1.
  * This is useful for scorers which have SIMD support
  */
 #define RF_SCORER_FLAG_MULTI_STRING_INIT ((uint32_t)1 << 0)
 
-/* RF_ScorerFunc::call can be called with str_count != 1
+/* EXPERIMENTAL: see RF_SCORER_FLAG_MULTI_STRING_INIT
+ *
+ * RF_ScorerFunc::call can be called with str_count != 1
  * This is useful for scorers which have SIMD support
  */
 #define RF_SCORER_FLAG_MULTI_STRING_CALL ((uint32_t)1 << 1)
