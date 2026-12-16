@@ -160,9 +160,8 @@ typedef struct _RF_ScorerFunc {
      * @param[in] score_cutoff argument for a score threshold
      * @param[in] score_hint argument for an expected score to improve the performance
      * @param[out] result array for the results of the calculation. It has to hold `str_count` elements,
-     * rounded up to a multiple of RF_ScorerFlags::multi_string_batch_size when the scorer was created with
-     *                    multiple strings, since multi string scorers may write results for whole simd
-     * vectors
+     * rounded up to a multiple of RF_MultiStringInfo::short_batch (or long_batch) when the scorer was created with
+     * multiple strings, since multi string scorers may write results for whole simd vectors
      *
      * @param[out] error only filled on failure
      *
@@ -252,6 +251,29 @@ typedef bool (*RF_ScorerFuncInit)(RF_ScorerFunc* self, const RF_Kwargs* kwargs, 
 #define RF_SCORER_NONE_IS_WORST_SCORE ((uint32_t)1 << 13)
 
 /**
+ * @brief EXPERIMENTAL: describes how a scorer can be called with multiple strings at once. Only used with
+ * RF_SCORER_FLAG_MULTI_STRING_INIT.
+ *
+ * This struct, its fields and their meaning are subject to change or removal in any release, including
+ * minor and patch releases. More experience is required before external code can depend on it.
+ *
+ * A scorer accepts strings of any length in RF_ScorerFuncInit, and picks its implementation from the
+ * strings it receives. The values below tell the caller, which strings are worth passing as a batch, since
+ * a scorer which has to fall back to the scalar implementation can not be spread over threads as well.
+ * Results are always written for multiples of the batch size that applies to the strings.
+ */
+typedef struct {
+    /** strings up to this length use the short (8/16/32-bit lane) implementation */
+    int64_t short_max_len;
+    /** batch size of the short implementation. Results are written for multiples of it */
+    int64_t short_batch;
+    /** batch size (64-bit lanes) for strings longer than short_max_len. 0: no long implementation */
+    int64_t long_batch;
+    /** batches of the long implementation with fewer strings than this are faster using scalar code */
+    int64_t long_min_count;
+} RF_MultiStringInfo;
+
+/**
  * @brief information associated with a scorer
  */
 typedef struct _RF_ScorerFlags {
@@ -278,17 +300,9 @@ typedef struct _RF_ScorerFlags {
     } worst_score;
 
     /**
-     * @brief longest string accepted by RF_ScorerFuncInit with str_count != 1.
-     * Only used with RF_SCORER_FLAG_MULTI_STRING_INIT
+     * @brief EXPERIMENTAL, see RF_MultiStringInfo. Only used with RF_SCORER_FLAG_MULTI_STRING_INIT
      */
-    int64_t multi_string_max_len;
-
-    /**
-     * @brief number of strings passed to RF_ScorerFuncInit, which fills the simd vectors for strings of
-     * any length up to multi_string_max_len. Results are written for multiples of it.
-     * Only used with RF_SCORER_FLAG_MULTI_STRING_INIT
-     */
-    int64_t multi_string_batch_size;
+    RF_MultiStringInfo multi_string;
 } RF_ScorerFlags;
 
 /**

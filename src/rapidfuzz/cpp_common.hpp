@@ -46,8 +46,19 @@ static inline int64_t multi_string_batch_size()
 static inline void SetMultiStringFlags(RF_ScorerFlags* scorer_flags)
 {
     scorer_flags->flags |= RF_SCORER_FLAG_MULTI_STRING_INIT;
-    scorer_flags->multi_string_max_len = multi_string_max_len;
-    scorer_flags->multi_string_batch_size = multi_string_batch_size();
+    scorer_flags->multi_string = {multi_string_max_len, multi_string_batch_size(), 0, 0};
+}
+
+static inline void SetMultiStringLongFlags(RF_ScorerFlags* scorer_flags, int64_t min_count)
+{
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    /* a vector holds eight times fewer 64 bit than 8 bit lanes */
+    scorer_flags->multi_string.long_batch = multi_string_batch_size() / 8;
+    scorer_flags->multi_string.long_min_count = min_count;
+#else
+    (void)scorer_flags;
+    (void)min_count;
+#endif
 }
 
 class PythonTypeError : public std::bad_typeid {
@@ -857,6 +868,76 @@ static inline bool multi_normalized_distance_init(RF_ScorerFunc* self, RF_Error*
                 get_MultiScorerContext_normalized_distance<CachedScorer<64>, T>(str_count, strings, args...);
         else
             throw std::runtime_error("invalid string length");
+    });
+}
+
+/* longest string passed to a multi string scorer */
+static inline int64_t multi_string_longest_len(int64_t str_count, const RF_String* strings)
+{
+    int64_t length = 0;
+    for (int64_t i = 0; i < str_count; ++i)
+        length = std::max(length, strings[i].length);
+    return length;
+}
+
+/* scorers for strings of any length, which have to know the longest string when they are created */
+template <typename CachedScorer, typename T, typename... Args>
+static inline RF_ScorerFunc get_MultiLongScorerContext(int64_t str_count, const RF_String* strings,
+                                                       Args... args)
+{
+    std::unique_ptr<CachedScorer> scorer(
+        new CachedScorer(static_cast<size_t>(str_count),
+                         static_cast<size_t>(multi_string_longest_len(str_count, strings)), args...));
+    for (int64_t i = 0; i < str_count; ++i)
+        visit(strings[i], [&](auto s) {
+            scorer->insert(s);
+        });
+
+    RF_ScorerFunc context;
+    context.context = (void*)scorer.release();
+    context.release_context = scorer_release<CachedScorer>;
+    return context;
+}
+
+template <typename CachedScorer, typename T, typename... Args>
+static inline bool multi_long_distance_init(RF_ScorerFunc* self, RF_Error* error, int64_t str_count,
+                                            const RF_String* strings, Args... args)
+{
+    return PyExceptionHandler(error, [&] {
+        *self = get_MultiLongScorerContext<CachedScorer, T>(str_count, strings, args...);
+        assign_callback(*self, multi_distance_func_wrapper<CachedScorer, T>);
+    });
+}
+
+template <typename CachedScorer, typename T, typename... Args>
+static inline bool multi_long_similarity_init(RF_ScorerFunc* self, RF_Error* error, int64_t str_count,
+                                              const RF_String* strings, Args... args)
+{
+    return PyExceptionHandler(error, [&] {
+        *self = get_MultiLongScorerContext<CachedScorer, T>(str_count, strings, args...);
+        assign_callback(*self, multi_similarity_func_wrapper<CachedScorer, T>);
+    });
+}
+
+template <typename CachedScorer, typename T, typename... Args>
+static inline bool multi_long_normalized_distance_init(RF_ScorerFunc* self, RF_Error* error,
+                                                       int64_t str_count, const RF_String* strings,
+                                                       Args... args)
+{
+    return PyExceptionHandler(error, [&] {
+        *self = get_MultiLongScorerContext<CachedScorer, T>(str_count, strings, args...);
+        assign_callback(*self, multi_normalized_distance_func_wrapper<CachedScorer, T>);
+    });
+}
+
+template <typename CachedScorer, typename T, typename... Args>
+static inline bool multi_long_normalized_similarity_init(RF_ScorerFunc* self, RF_Error* error,
+                                                         int64_t str_count, const RF_String* strings,
+                                                         Args... args)
+{
+    return PyExceptionHandler(error, [&] {
+        *self = get_MultiLongScorerContext<CachedScorer, T>(str_count, strings, args...);
+        assign_callback(*self, multi_normalized_similarity_func_wrapper<CachedScorer, T>);
     });
 }
 

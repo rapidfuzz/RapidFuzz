@@ -767,6 +767,49 @@ def test_cdist_self_compare(scorer, workers):
 
 
 @pytest.mark.parametrize(
+    "scorer",
+    [
+        Levenshtein.distance,
+        Levenshtein.similarity,
+        Levenshtein.normalized_distance,
+        Levenshtein.normalized_similarity,
+    ],
+)
+@pytest.mark.parametrize("alphabet", ["ACGT", "abcdefghijklmnopqrstuvwxyz", "".join(chr(0x100 + i) for i in range(40))])
+@pytest.mark.parametrize("workers", [1, 4])
+def test_cdist_levenshtein_long_strings(scorer, alphabet, workers):
+    """
+    strings longer than 64 characters use the long simd implementation. Mixes lengths around the 64
+    character limit, counts which do not fill whole vectors and strings of very different length
+    """
+    pytest.importorskip("numpy")
+
+    rng = random.Random(1)
+    base = "".join(rng.choices(alphabet, k=400))
+
+    def mutate(length):
+        chars = list(base[:length])
+        for _ in range(length // 10):
+            chars[rng.randrange(length)] = rng.choice(alphabet)
+        return "".join(chars)
+
+    queries = [mutate(rng.choice([30, 64, 65, 66, 100, 128, 129, 200, 399])) for _ in range(45)]
+    queries[7] = ""
+    choices = [mutate(rng.randint(60, 400)) for _ in range(9)] + [""]
+    # None is only supported by the normalized scorers
+    if scorer in (Levenshtein.normalized_distance, Levenshtein.normalized_similarity):
+        queries[3] = None
+        choices.append(None)
+
+    # the process.cdist test wrapper also checks the result against process_py.cdist
+    process.cdist(queries, choices, scorer=scorer, workers=workers, dtype="float64")
+    process.cdist(queries, queries, scorer=scorer, workers=workers, dtype="float64")
+    # a single long string, and fewer strings than fit into a vector
+    for count in (1, 2, 3, 5):
+        process.cdist(queries[10 : 10 + count], choices, scorer=scorer, workers=workers, dtype="float64")
+
+
+@pytest.mark.parametrize(
     ("scorer", "dtype"),
     [(fuzz.ratio, None), (fuzz.ratio, "uint8"), (Levenshtein.distance, None), (fuzz.WRatio, None)],
 )

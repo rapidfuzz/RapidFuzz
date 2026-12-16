@@ -44,6 +44,7 @@ from cpp_common cimport (
     CreateScorerContext,
     CreateScorerContextFixedFlags,
     SetMultiStringFlags,
+    SetMultiStringLongFlags,
     CheckKwargs,
     RF_StringWrapper,
     RfScoreAlignment,
@@ -91,6 +92,7 @@ cdef extern from "metrics.hpp":
     RF_UncachedScorerFunc UncachedLevenshteinNormalizedSimilarityFuncInit() nogil
 
     bool LevenshteinMultiStringSupport(const RF_Kwargs*) nogil
+    bool LevenshteinMultiStringLongSupport(const RF_Kwargs*) nogil
 
     # Damerau Levenshtein
     double damerau_levenshtein_normalized_distance_func(  const RF_String&, const RF_String&, double) except + nogil
@@ -377,6 +379,8 @@ cdef bool GetScorerFlagsLevenshteinDistance(const RF_Kwargs* self, RF_ScorerFlag
         scorer_flags.flags |= RF_SCORER_FLAG_SYMMETRIC
     if LevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if LevenshteinMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.sizet = 0
     scorer_flags.worst_score.sizet = SIZE_MAX
@@ -389,6 +393,8 @@ cdef bool GetScorerFlagsLevenshteinSimilarity(const RF_Kwargs* self, RF_ScorerFl
         scorer_flags.flags |= RF_SCORER_FLAG_SYMMETRIC
     if LevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if LevenshteinMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.sizet = SIZE_MAX
     scorer_flags.worst_score.sizet = 0
@@ -401,6 +407,8 @@ cdef bool GetScorerFlagsLevenshteinNormalizedDistance(const RF_Kwargs* self, RF_
         scorer_flags.flags |= RF_SCORER_FLAG_SYMMETRIC
     if LevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if LevenshteinMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.f64 = 0
     scorer_flags.worst_score.f64 = 1.0
@@ -413,6 +421,8 @@ cdef bool GetScorerFlagsLevenshteinNormalizedSimilarity(const RF_Kwargs* self, R
         scorer_flags.flags |= RF_SCORER_FLAG_SYMMETRIC
     if LevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if LevenshteinMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.f64 = 1.0
     scorer_flags.worst_score.f64 = 0

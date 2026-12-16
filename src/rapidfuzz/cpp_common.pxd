@@ -234,6 +234,7 @@ cdef extern from "rapidfuzz/details/types.hpp" namespace "rapidfuzz" nogil:
 
 cdef extern from "cpp_common.hpp":
     void SetMultiStringFlags(RF_ScorerFlags*) nogil
+    void SetMultiStringLongFlags(RF_ScorerFlags*, int64_t) nogil
     bool InitScorerFunc(const RF_Scorer*, const RF_ScorerFlags*, RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
 
     cdef cppclass RF_StringWrapper:

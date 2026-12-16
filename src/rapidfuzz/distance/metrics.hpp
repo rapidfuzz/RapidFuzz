@@ -13,12 +13,18 @@ static inline size_t levenshtein_distance_func(const RF_String& str1, const RF_S
 }
 
 #ifdef RAPIDFUZZ_MULTI_SCORERS
-/* weights supported by rf::experimental::MultiLevenshtein */
+/* weights supported by rf::experimental::MultiLevenshteinShort */
 static inline bool LevenshteinMultiWeightSupport(const rf::LevenshteinWeightTable& weights)
 {
     bool uniform = weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
     bool no_replace = weights.replace_cost >= weights.insert_cost + weights.delete_cost;
     return uniform || no_replace;
+}
+
+/* weights supported by rf::experimental::MultiLevenshteinLong */
+static inline bool LevenshteinMultiLongWeightSupport(const rf::LevenshteinWeightTable& weights)
+{
+    return weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
 }
 #endif
 
@@ -29,9 +35,15 @@ static inline bool LevenshteinDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*
 
 #ifdef RAPIDFUZZ_MULTI_SCORERS
     if (LevenshteinMultiWeightSupport(weights)) {
-        if (str_count != 1)
-            return multi_distance_init<rf::experimental::MultiLevenshtein, size_t>(self, error, str_count,
+        if (str_count != 1) {
+            if (LevenshteinMultiLongWeightSupport(weights) &&
+                multi_string_longest_len(str_count, str) > multi_string_max_len)
+                return multi_long_distance_init<rf::experimental::MultiLevenshteinLong, size_t>(
+                    self, error, str_count, str, weights);
+
+            return multi_distance_init<rf::experimental::MultiLevenshteinShort, size_t>(self, error, str_count,
                                                                                    str, weights);
+        }
     }
 #endif
 
@@ -61,6 +73,17 @@ static inline bool LevenshteinMultiStringSupport(const RF_Kwargs* kwargs)
     return false;
 }
 
+static inline bool LevenshteinMultiStringLongSupport(const RF_Kwargs* kwargs)
+{
+    [[maybe_unused]] rf::LevenshteinWeightTable weights =
+        *static_cast<rf::LevenshteinWeightTable*>(kwargs->context);
+
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    if (LevenshteinMultiLongWeightSupport(weights)) return true;
+#endif
+    return false;
+}
+
 static inline double levenshtein_normalized_distance_func(const RF_String& str1, const RF_String& str2,
                                                           size_t insertion, size_t deletion,
                                                           size_t substitution, double score_cutoff,
@@ -78,9 +101,15 @@ static inline bool LevenshteinNormalizedDistanceInit(RF_ScorerFunc* self, const 
 
 #ifdef RAPIDFUZZ_MULTI_SCORERS
     if (LevenshteinMultiWeightSupport(weights)) {
-        if (str_count != 1)
-            return multi_normalized_distance_init<rf::experimental::MultiLevenshtein, double>(
+        if (str_count != 1) {
+            if (LevenshteinMultiLongWeightSupport(weights) &&
+                multi_string_longest_len(str_count, str) > multi_string_max_len)
+                return multi_long_normalized_distance_init<rf::experimental::MultiLevenshteinLong, double>(
+                    self, error, str_count, str, weights);
+
+            return multi_normalized_distance_init<rf::experimental::MultiLevenshteinShort, double>(
                 self, error, str_count, str, weights);
+        }
     }
 #endif
 
@@ -118,9 +147,15 @@ static inline bool LevenshteinSimilarityInit(RF_ScorerFunc* self, const RF_Kwarg
 
 #ifdef RAPIDFUZZ_MULTI_SCORERS
     if (LevenshteinMultiWeightSupport(weights)) {
-        if (str_count != 1)
-            return multi_similarity_init<rf::experimental::MultiLevenshtein, size_t>(self, error, str_count,
+        if (str_count != 1) {
+            if (LevenshteinMultiLongWeightSupport(weights) &&
+                multi_string_longest_len(str_count, str) > multi_string_max_len)
+                return multi_long_similarity_init<rf::experimental::MultiLevenshteinLong, size_t>(
+                    self, error, str_count, str, weights);
+
+            return multi_similarity_init<rf::experimental::MultiLevenshteinShort, size_t>(self, error, str_count,
                                                                                      str, weights);
+        }
     }
 #endif
 
@@ -159,9 +194,15 @@ static inline bool LevenshteinNormalizedSimilarityInit(RF_ScorerFunc* self, cons
 
 #ifdef RAPIDFUZZ_MULTI_SCORERS
     if (LevenshteinMultiWeightSupport(weights)) {
-        if (str_count != 1)
-            return multi_normalized_similarity_init<rf::experimental::MultiLevenshtein, double>(
+        if (str_count != 1) {
+            if (LevenshteinMultiLongWeightSupport(weights) &&
+                multi_string_longest_len(str_count, str) > multi_string_max_len)
+                return multi_long_normalized_similarity_init<rf::experimental::MultiLevenshteinLong, double>(
+                    self, error, str_count, str, weights);
+
+            return multi_normalized_similarity_init<rf::experimental::MultiLevenshteinShort, double>(
                 self, error, str_count, str, weights);
+        }
     }
 #endif
 

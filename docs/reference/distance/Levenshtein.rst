@@ -132,6 +132,8 @@ performance of ``O([N/64]M)``. It uses the following optimized implementations:
   using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).
   This is supported for uniform weights (e.g. ``(1,1,1)`` or ``(2,2,2)``) and for weights where a replacement
   is at least the sum of an insertion and a deletion (e.g. ``(1,1,2)``).
+  For longer strings the blockwise algorithm is used in parallel for multiple strings, which is supported for uniform
+  weights only. It is fastest when the strings have a similar length.
 
 Indel
 ~~~~~

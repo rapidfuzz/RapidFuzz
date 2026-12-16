@@ -80,12 +80,17 @@ cdef extern from "rapidfuzz.h":
         int64_t i64
         size_t sizet
 
+    ctypedef struct RF_MultiStringInfo:
+        int64_t short_max_len
+        int64_t short_batch
+        int64_t long_batch
+        int64_t long_min_count
+
     ctypedef struct RF_ScorerFlags:
         uint32_t flags
         _RF_RF_ScorerFlags_OptimalScore_union optimal_score
         _RF_RF_ScorerFlags_WorstScore_union worst_score
-        int64_t multi_string_max_len
-        int64_t multi_string_batch_size
+        RF_MultiStringInfo multi_string
 
     ctypedef bool (*RF_GetScorerFlags) (const RF_Kwargs*, RF_ScorerFlags*) except False nogil
 

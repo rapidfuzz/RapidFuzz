@@ -588,22 +588,34 @@ struct CdistBlocks {
 /**
  * @brief groups strings into blocks, which share a scorer
  *
- * order: None elements, strings without simd support (one per block, longest first), then simd strings
- * from the longest to the shortest. Similar lengths per block fill the vectors and let the scorers skip
- * more choices which can not reach the score_cutoff.
+ * order: None elements, then long strings for the 64 bit lane scorer (experimental, see RF_MultiStringInfo,
+ * longest first), then strings scored one at a time (the scorer has no simd support for them, or too few
+ * remain to fill a long group; longest first), then short strings for the 8/16/32 bit lane scorer from the
+ * longest to the shortest. Similar lengths per block fill the vectors and let the scorers skip more choices
+ * which can not reach the score_cutoff.
  */
 static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>& strings,
                                              const RF_ScorerFlags* scorer_flags)
 {
-    bool multi_string = (scorer_flags->flags & RF_SCORER_FLAG_MULTI_STRING_INIT) &&
-                        scorer_flags->multi_string_max_len > 0 && scorer_flags->multi_string_batch_size > 0;
-    int64_t max_len = multi_string ? scorer_flags->multi_string_max_len : 0;
-    int64_t batch_size = multi_string ? scorer_flags->multi_string_batch_size : 1;
-    int64_t block_size = batch_size * std::max<int64_t>(1, cdist_min_block_size / batch_size);
+    const RF_MultiStringInfo& info = scorer_flags->multi_string;
+    bool short_multi = (scorer_flags->flags & RF_SCORER_FLAG_MULTI_STRING_INIT) && info.short_max_len > 0 &&
+                       info.short_batch > 0;
+    int64_t short_max_len = short_multi ? info.short_max_len : 0;
+    int64_t short_batch = short_multi ? info.short_batch : 1;
+    int64_t short_block_size = short_batch * std::max<int64_t>(1, cdist_min_block_size / short_batch);
 
-    /* counting sort by key: None, single strings, then simd strings of length max_len down to 0 */
-    constexpr size_t NONE = 0, SINGLE = 1, SIMD = 2;
-    size_t key_count = SIMD + static_cast<size_t>(max_len) + 1;
+    /* strings longer than short_max_len, which a simd scorer with 64 bit lanes handles */
+    bool long_multi = short_multi && info.long_batch > 0;
+    int64_t long_batch = std::max<int64_t>(info.long_batch, 1);
+    int64_t long_min_count = std::max<int64_t>(info.long_min_count, 1);
+    /* a block holds whole groups of long_batch strings. short_block_size is a multiple, unless the vectors of
+     * the long implementation are wider */
+    int64_t long_simd_block_size = long_batch * std::max<int64_t>(1, short_block_size / long_batch);
+
+    /* counting sort by key: None, long simd strings, single strings, then short simd strings of length
+     * short_max_len down to 0 */
+    constexpr size_t NONE = 0, LONG_SIMD = 1, SINGLE = 2, SHORT_SIMD = 3;
+    size_t key_count = SHORT_SIMD + static_cast<size_t>(short_max_len) + 1;
     size_t n = strings.size();
     std::vector<uint32_t> key(n);
     std::vector<int64_t> start(key_count + 1, 0);
@@ -614,7 +626,12 @@ static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>
             k = NONE;
         else {
             int64_t len = strings[i].string.length;
-            k = (!multi_string || len > max_len) ? SINGLE : SIMD + static_cast<size_t>(max_len - len);
+            if (short_multi && len <= short_max_len)
+                k = SHORT_SIMD + static_cast<size_t>(short_max_len - len);
+            else if (long_multi)
+                k = LONG_SIMD;
+            else
+                k = SINGLE;
         }
         key[i] = static_cast<uint32_t>(k);
         start[k + 1]++;
@@ -625,28 +642,44 @@ static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>
 
     CdistBlocks res;
     res.none_count = start[NONE + 1];
-    res.batch_size = batch_size;
+    res.batch_size = long_multi ? std::max(short_batch, long_batch) : short_batch;
     res.order.resize(n);
     std::vector<int64_t> pos(start.begin(), start.end() - 1);
     for (size_t i = 0; i < n; ++i)
         res.order[static_cast<size_t>(pos[key[i]]++)] = static_cast<int64_t>(i);
 
+    /* long strings are grouped by the amount of 64 bit blocks they need, since a group of strings costs as
+     * much as its longest string */
+    std::stable_sort(res.order.begin() + start[LONG_SIMD], res.order.begin() + start[LONG_SIMD + 1],
+                     [&](int64_t a, int64_t b) {
+                         return (strings[static_cast<size_t>(a)].string.length + 63) / 64 >
+                                (strings[static_cast<size_t>(b)].string.length + 63) / 64;
+                     });
+
+    /* the shortest strings, which do not fill a group of the long implementation are handled as single
+     * strings. They are placed directly before the other single strings */
+    int64_t single_start = start[LONG_SIMD + 1];
+    int64_t long_simd_count = single_start - start[LONG_SIMD];
+    int64_t remainder = long_simd_count % long_batch;
+    if (remainder < long_min_count) single_start -= remainder;
+
     // sort in multiples of cdist_single_len_step
-    std::stable_sort(res.order.begin() + start[SINGLE], res.order.begin() + start[SINGLE + 1],
+    std::stable_sort(res.order.begin() + single_start, res.order.begin() + start[SINGLE + 1],
                      [&](int64_t a, int64_t b) {
                          return strings[static_cast<size_t>(a)].string.length / cdist_single_len_step >
                                 strings[static_cast<size_t>(b)].string.length / cdist_single_len_step;
                      });
 
-    auto add_blocks = [&](int64_t first, int64_t last, int64_t block_size, bool none) {
-        for (int64_t b = first; b < last; b += block_size)
-            res.blocks.push_back({b, std::min(b + block_size, last), none});
+    auto add_blocks = [&](int64_t first, int64_t last, int64_t size, bool none) {
+        for (int64_t b = first; b < last; b += size)
+            res.blocks.push_back({b, std::min(b + size, last), none});
     };
 
     add_blocks(start[NONE], start[NONE + 1], cdist_none_block_size, true);
-    add_blocks(start[SINGLE], start[SINGLE + 1], 1, false);
+    add_blocks(start[LONG_SIMD], single_start, long_simd_block_size, false);
+    add_blocks(single_start, start[SINGLE + 1], 1, false);
     /* cut as one range, so a block can mix two lane widths, which avoids mostly empty blocks */
-    add_blocks(start[SIMD], start[key_count], block_size, false);
+    add_blocks(start[SHORT_SIMD], start[key_count], short_block_size, false);
 
     return res;
 }

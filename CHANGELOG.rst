@@ -121,6 +121,8 @@ Performance
   implementation with arbitrary weights
 * ``Levenshtein`` with weights where a replacement is at least as expensive as an insertion plus a deletion
   (e.g. ``(1, 2, 3)``) is now calculated using the LCS even when the insertion and deletion weights differ.
+* ``process.cdist``/``process.extract`` use SIMD for ``Levenshtein`` with uniform weights on strings longer than 64
+  characters as well. The strings are processed in groups using the blockwise algorithm
 * use simd optimized common prefix/suffix removal
 * use the O(ND) algorithm of Myers for ``Indel`` / ``LCSseq`` and the diagonal transition algorithm of Landau and
   Vishkin for the uniform ``Levenshtein`` distance (both bidirectional), when ``score_cutoff`` is small compared to
