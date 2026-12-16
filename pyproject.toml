@@ -55,8 +55,10 @@ wheel.exclude = [
   "**.cpp",
   "**.hpp",
   "**.h",
-  # rapidfuzz.h describes the C-API used to write custom scorers and is installed on purpose
+  # rapidfuzz.h describes the C-API used to write custom scorers and is installed on purpose,
+  # together with the Cython declarations of it (__init__.pxd)
   "!**/rapidfuzz.h",
+  "!**/__init__.pxd",
   "CMakeLists.txt"
 ]
 wheel.packages = ["src/rapidfuzz"]

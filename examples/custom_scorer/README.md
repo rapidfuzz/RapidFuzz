@@ -1,18 +1,18 @@
-# Custom scorer in C
+# Custom scorer in C++
 
-A scorer (normalized prefix similarity) implemented in C against the RapidFuzz C-API (`rapidfuzz.h`). It
+A scorer (normalized prefix similarity) implemented in C++ (with pybind11) against the RapidFuzz C-API (`rapidfuzz.h`). It
 works as the `scorer` of `rapidfuzz.process.extract`, `extractOne`, `cdist`, ... and is then called without
 the interpreter in between and without holding the GIL.
 
 ```
 CMakeLists.txt                  finds rapidfuzz.h and builds the extension module
 pyproject.toml                  builds a wheel with scikit-build-core
-src/prefix_scorer.c             the scorer and the Python module, no Python code
+src/prefix_scorer.cpp           the scorer and the Python module
 tests/test_prefix_scorer.py     minimal test, run in CI
 ```
 
 ```sh
-pip install rapidfuzz scikit-build-core pytest
+pip install rapidfuzz scikit-build-core pybind11 numpy pytest
 pip install --no-build-isolation .
 pytest tests
 ```

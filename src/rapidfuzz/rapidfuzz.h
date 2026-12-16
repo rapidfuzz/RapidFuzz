@@ -1,3 +1,5 @@
+/* C-API for custom scorers and preprocessors. The Cython declarations are in rapidfuzz/__init__.pxd and have
+ * to be kept in sync with this file. */
 #ifndef RAPIDFUZZ_CAPI_H
 #define RAPIDFUZZ_CAPI_H
 

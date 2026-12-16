@@ -1,9 +1,10 @@
 cmake_minimum_required(VERSION 3.15...3.30)
-project(rapidfuzz_custom_scorer_example LANGUAGES C)
+project(rapidfuzz_custom_scorer_example LANGUAGES CXX)
 
 find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
+find_package(pybind11 CONFIG REQUIRED)
 
-# The C-API is a single header, rapidfuzz.h, installed next to the rapidfuzz package.
+# The C-API is the header rapidfuzz.h, installed next to the rapidfuzz package.
 # Pass -DRAPIDFUZZ_INCLUDE_DIR=<dir containing rapidfuzz.h> to build against another copy,
 # e.g. a RapidFuzz source checkout (<checkout>/src/rapidfuzz).
 if(NOT RAPIDFUZZ_INCLUDE_DIR)
@@ -20,13 +21,12 @@ if(NOT EXISTS "${RAPIDFUZZ_INCLUDE_DIR}/rapidfuzz.h")
 endif()
 message(STATUS "Using rapidfuzz.h from ${RAPIDFUZZ_INCLUDE_DIR}")
 
-Python_add_library(prefix_scorer MODULE WITH_SOABI src/prefix_scorer.c)
-target_compile_features(prefix_scorer PRIVATE c_std_99)
+pybind11_add_module(prefix_scorer src/prefix_scorer.cpp)
+target_compile_features(prefix_scorer PRIVATE cxx_std_17)
 target_include_directories(prefix_scorer PRIVATE "${RAPIDFUZZ_INCLUDE_DIR}")
 if(MSVC)
   target_compile_options(prefix_scorer PRIVATE /W4)
 else()
-  # no -pedantic: CPython's module slots store function pointers as void*, which ISO C forbids
   target_compile_options(prefix_scorer PRIVATE -Wall -Wextra)
 endif()
 

@@ -6,4 +6,4 @@ RapidFuzz. Each example has its own README with build and test instructions.
 
 | Example                        | Shows                                                                  |
 | ------------------------------ | ---------------------------------------------------------------------- |
-| [custom_scorer](custom_scorer) | a custom scorer in C using the RapidFuzz C-API, usable with `process` |
+| [custom_scorer](custom_scorer) | a custom scorer in C++ using the RapidFuzz C-API, usable with `process` |

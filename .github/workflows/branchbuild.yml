@@ -170,7 +170,7 @@ jobs:
 
       - name: Build custom_scorer example
         run: |
-          pip install scikit-build-core pytest
+          pip install scikit-build-core pybind11 numpy pytest
           pip install --no-build-isolation ./examples/custom_scorer -v
 
       - name: Test custom_scorer example

@@ -1,3 +1,6 @@
+# Cython declarations of the C-API in rapidfuzz.h. This file is installed with RapidFuzz, so extensions written
+# in Cython can use `from rapidfuzz cimport ...`. Keep it in sync with rapidfuzz.h.
+
 from libc.stdint cimport int64_t, uint32_t
 from libcpp cimport bool
 

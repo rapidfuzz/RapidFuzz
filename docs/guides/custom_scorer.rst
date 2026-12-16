@@ -1,5 +1,5 @@
-Writing a custom scorer in C
-============================
+Writing a custom scorer
+=======================
 
 :mod:`rapidfuzz.process` accepts any callable as ``scorer``, but calling a Python function for every comparison is
 slow and cannot run in parallel because of the GIL. A scorer that also provides RapidFuzz's C-API avoids both: the
@@ -7,12 +7,12 @@ query is converted once, the comparisons run without the GIL, and ``workers`` ca
 
 The example in
 `examples/custom_scorer <https://github.com/rapidfuzz/RapidFuzz/tree/main/examples/custom_scorer>`__
-is a complete scorer in a single C file. It returns the length of the common prefix of two strings relative to the
+is a complete scorer in a single C++ file, which uses pybind11 for the Python module. It returns the length of the common prefix of two strings relative to the
 longer one, as a score between 0 and 100.
 
-The C-API is a plain C interface, so a scorer does not have to be written in C. Any language that can build a Python
-extension and reproduce the layout of the structs in ``rapidfuzz.h`` works, e.g. C++ (the header can be included as
-it is), Cython (RapidFuzz's own scorers are written this way) or Rust.
+The C-API is a plain C interface, so a scorer does not have to be written in C++ or with pybind11. Any language that
+can build a Python extension and reproduce the layout of the structs in ``rapidfuzz.h`` works, e.g. C (the header is
+valid C99), Cython (see below) or Rust.
 
 .. code-block:: pycon
 
@@ -26,8 +26,8 @@ it is), Cython (RapidFuzz's own scorers are written this way) or Rust.
 Building
 --------
 
-The C-API is the header ``rapidfuzz.h``, installed next to the :mod:`rapidfuzz` package. It is valid C99 and only
-needs ``Python.h``. The extension does not link against RapidFuzz, so nothing of RapidFuzz has to be compiled.
+The C-API is the header ``rapidfuzz.h``, installed next to the :mod:`rapidfuzz` package. It only needs ``Python.h``.
+The extension does not link against RapidFuzz, so nothing of RapidFuzz has to be compiled.
 It works with every RapidFuzz release that uses the same ``SCORER_STRUCT_VERSION`` (defined in the header and stored
 in the struct, see below). The version only changes when the C-API changes in an incompatible way. A scorer built
 for another version is rejected by :func:`~rapidfuzz.process.make_scorer`, so the extension fails to import with a
@@ -39,19 +39,19 @@ from the installed RapidFuzz, build without build isolation:
 
 .. code-block:: sh
 
-   pip install rapidfuzz scikit-build-core pytest
+   pip install rapidfuzz scikit-build-core pybind11 numpy pytest
    pip install --no-build-isolation ./examples/custom_scorer
    pytest examples/custom_scorer/tests
 
 The scorer
 ----------
 
-A scorer is a static ``RF_Scorer`` struct. The example only fills in three members, since the others are optional:
+A scorer is an ``RF_Scorer`` struct. The example only fills in three members, since the others are optional:
 
-.. literalinclude:: ../../examples/custom_scorer/src/prefix_scorer.c
-   :language: c
-   :start-at: /* The scorer description has to outlive
-   :end-at: };
+.. literalinclude:: ../../examples/custom_scorer/src/prefix_scorer.cpp
+   :language: cpp
+   :start-at: static RF_Scorer scorer
+   :end-at: }();
 
 ``kwargs_init``
    Converts the ``scorer_kwargs`` dict into a C structure, which is passed to the other functions as ``RF_Kwargs``.
@@ -81,8 +81,7 @@ Threads and errors
 ^^^^^^^^^^^^^^^^^^
 
 All functions except ``kwargs_init`` and ``get_scorer_flags`` can be called on worker threads that do not hold the
-GIL, so they must not use the Python C-API. This also means they cannot raise Python exceptions. To report a failure,
-return ``false`` and fill the ``RF_Error``. A thread that holds the GIL later calls its ``raise_error`` to raise the
+GIL, so they must not use the Python C-API. This also means they cannot raise Python exceptions. To report a failure, return ``false`` and fill the ``RF_Error``. A thread that holds the GIL later calls its ``raise_error`` to raise the
 exception. The example cannot fail, so it ignores the ``RF_Error``.
 
 ``RF_ScorerFunc::release_context`` can run without the GIL as well. Memory it releases should therefore not come
@@ -94,10 +93,9 @@ Making it callable from Python
 :func:`rapidfuzz.process.make_scorer` turns the capsule of an ``RF_Scorer`` into a callable, which the module only has
 to export:
 
-.. literalinclude:: ../../examples/custom_scorer/src/prefix_scorer.c
-   :language: c
-   :start-at: capsule = PyCapsule_New(
-   :end-at: scorer = PyObject_Call(
+.. literalinclude:: ../../examples/custom_scorer/src/prefix_scorer.cpp
+   :language: cpp
+   :start-at: PYBIND11_MODULE
 
 The capsule has to have no name, and does not own the struct, which has to stay valid. The module imports
 ``rapidfuzz.process`` when it is initialized, so it needs the C++ implementation of RapidFuzz: without it
@@ -122,3 +120,39 @@ The scorer has the attributes :mod:`rapidfuzz.process` looks for:
    The scorer flags for the pure Python implementation of :mod:`rapidfuzz.process` (see :doc:`python_fallback`),
    which calls the scorer through Python. They are read from ``scorer_flags`` or ``get_scorer_flags``, so a scorer with a different score
    range, e.g. a distance, is handled correctly there as well.
+
+Writing the scorer in Cython
+----------------------------
+
+RapidFuzz's own scorers are written in Cython, and the declarations of the C-API are installed as
+``rapidfuzz/__init__.pxd``. A Cython extension can use them with ``from rapidfuzz cimport RF_Scorer, ...`` as long as
+RapidFuzz is installed at build time. The functions called through the C-API (except ``kwargs_init``) run without the
+GIL, so they have to be ``noexcept nogil``. ``kwargs_init`` can raise exceptions when it is declared ``except False``.
+The scorer of the example looks like this:
+
+.. code-block:: cython
+
+   from libc.stdlib cimport calloc, free
+   from libcpp cimport bool
+   from rapidfuzz cimport RF_Kwargs, RF_Scorer, SCORER_STRUCT_VERSION
+   from rapidfuzz.process import make_scorer
+   from cpython.pycapsule cimport PyCapsule_New
+
+   cdef bool kwargs_init(RF_Kwargs* self, dict kwargs) except False:
+       for key in kwargs:
+           if key != "ignore_case":
+               raise TypeError(f"Got unexpected keyword argument: {key!r}")
+       cdef bool* ignore_case = <bool*>calloc(1, sizeof(bool))
+       if not ignore_case:
+           raise MemoryError
+       ignore_case[0] = kwargs.get("ignore_case", False)
+       self.context = ignore_case
+       self.release_context = free
+       return True
+
+   cdef RF_Scorer scorer
+   scorer.version = SCORER_STRUCT_VERSION
+   scorer.kwargs_init = kwargs_init
+   scorer.uncached_scorer_func.f64 = uncached_scorer  # a noexcept nogil function
+   # ... scorer.scorer_flags as in the C++ example
+   prefix_similarity = make_scorer(PyCapsule_New(&scorer, NULL, NULL), name="prefix_similarity")
