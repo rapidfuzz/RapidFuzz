@@ -143,6 +143,8 @@ _HAS_CPP = importlib.util.find_spec("rapidfuzz.process_cpp") is not None
 
 
 def _run(implementation, mode, data=None):
+    if sys.platform == "emscripten":
+        pytest.skip("emscripten does not support subprocesses")
     env = {**os.environ, "RAPIDFUZZ_IMPLEMENTATION": implementation}
     try:
         return subprocess.run(
