@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import random
 
 import pytest
@@ -40,6 +41,10 @@ def check_invalid_weights(weights, exception, msg):
             for s1, s2 in [("ab", "ba"), ("", ""), ("", "ab")]:
                 with pytest.raises(exception, match=msg):
                     getattr(module, "smith_waterman_" + name)(s1, s2, weights=weights)
+
+    # cdist requires numpy
+    if importlib.util.find_spec("numpy") is None:
+        return
 
     for module in cpp_scorer_modules:
         for name in names:

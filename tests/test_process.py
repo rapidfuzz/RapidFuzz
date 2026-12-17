@@ -1534,6 +1534,7 @@ def test_matcher_choices_and_keys(impl, processor):
     """
     choices and keys map the indices of topk back to the original choices, independent of the processor
     """
+    pytest.importorskip("numpy")
     matcher = impl.Matcher(["Apple", "Banana"], fuzz.ratio, processor=processor)
     assert matcher.choices == ("Apple", "Banana")
     assert matcher.keys is None
