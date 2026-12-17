@@ -529,6 +529,9 @@ static constexpr int64_t cdist_min_block_size = 32;
 /* strings without simd support are ordered by their length in multiples of this */
 static constexpr int64_t cdist_single_len_step = 64;
 
+/* largest number of columns for which cdist caches the choices instead of the queries (see cdist_impl) */
+static constexpr int64_t cdist_transpose_max_cols = 32;
+
 /* number of None elements in a block */
 static constexpr int64_t cdist_none_block_size = 32;
 /* minimum number of matrix elements in a task. Single threaded this is the amount of work between two
@@ -1015,11 +1018,13 @@ static void cdist_kernel(const RF_Kwargs* kwargs, RF_Scorer* scorer,
     run_threads(workers, work);
 }
 
-/* sink of cdist_kernel storing all scores in a matrix */
+/* sink of cdist_kernel storing all scores in a matrix. The element of kernel row r and kernel column c is
+ * stored at out[r * row_stride + c * col_stride], so a transposed matrix can be written directly */
 template <typename OutT, typename T>
 struct CdistMatrixSink {
     OutT* out;
-    int64_t cols;
+    int64_t row_stride;
+    int64_t col_stride;
     T score_cutoff;
     T score_multiplier;
     T worst; /* worst score already multiplied with score_multiplier */
@@ -1027,9 +1032,9 @@ struct CdistMatrixSink {
     void none_rows(const int64_t* rows, int64_t count, int64_t col_begin, int64_t col_end)
     {
         for (int64_t r = 0; r < count; ++r) {
-            OutT* row = out + rows[r] * cols;
+            OutT* row = out + rows[r] * row_stride;
             for (int64_t col = col_begin; col < col_end; ++col)
-                cdist_store(row + col, worst);
+                cdist_store(row + col * col_stride, worst);
         }
     }
 
@@ -1050,14 +1055,16 @@ struct CdistMatrixSink {
 
         void add(int64_t col, const T* scores, int64_t n)
         {
+            OutT* dst = sink->out + col * sink->col_stride;
             for (int64_t r = 0; r < n; ++r)
-                cdist_store(sink->out + rows[r] * sink->cols + col, scores[r] * sink->score_multiplier);
+                cdist_store(dst + rows[r] * sink->row_stride, scores[r] * sink->score_multiplier);
         }
 
         void none_col(int64_t col)
         {
+            OutT* dst = sink->out + col * sink->col_stride;
             for (int64_t r = 0; r < count; ++r)
-                cdist_store(sink->out + rows[r] * sink->cols + col, sink->worst);
+                cdist_store(dst + rows[r] * sink->row_stride, sink->worst);
         }
 
         void finish()
@@ -1083,12 +1090,22 @@ static Matrix cdist_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kw
     if (rows == 0 || cols == 0) return matrix;
 
     workers = resolve_workers(workers);
-    CdistBlocks blocks = cdist_build_blocks(queries, scorer_flags);
+
+    /* Scorers without simd support cache each query, which is wasted when it meets only a few choices.
+     * For narrow matrices cache the choices instead and write the (symmetric) result transposed. Wider
+     * matrices gain nothing, and the strided writes get slow e.g. for memory mapped files. */
+    bool transpose = choices && (scorer_flags->flags & RF_SCORER_FLAG_SYMMETRIC) &&
+                     !(scorer_flags->flags & RF_SCORER_FLAG_MULTI_STRING_INIT) && rows >= 2 * cols &&
+                     cols <= cdist_transpose_max_cols;
+    const std::vector<RF_StringWrapper>& kernel_rows = transpose ? *choices : queries;
+    const std::vector<RF_StringWrapper>* kernel_cols = transpose ? &queries : choices;
+
+    CdistBlocks blocks = cdist_build_blocks(kernel_rows, scorer_flags);
     visit_matrix_data(matrix, [&](auto* out) {
         using OutT = std::remove_pointer_t<decltype(out)>;
-        CdistMatrixSink<OutT, T> sink{out, cols, score_cutoff, score_multiplier,
-                                      worst_score * score_multiplier};
-        cdist_kernel<T>(kwargs, scorer, queries, choices, blocks, workers, score_hint, sink);
+        CdistMatrixSink<OutT, T> sink{out,          transpose ? 1 : cols, transpose ? cols : 1,
+                                      score_cutoff, score_multiplier,     worst_score * score_multiplier};
+        cdist_kernel<T>(kwargs, scorer, kernel_rows, kernel_cols, blocks, workers, score_hint, sink);
 
         /* the triangle only wrote each pair once */
         if (!choices) {
