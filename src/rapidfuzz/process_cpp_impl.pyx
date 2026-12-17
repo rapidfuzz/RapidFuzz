@@ -37,7 +37,7 @@ from cpython.buffer cimport (
 from cpython.object cimport PyObject
 from cpython.number cimport PyNumber_Index
 from libcpp.cmath cimport floor, isnan
-from libc.stdint cimport int32_t, int64_t, uint8_t, uint64_t
+from libc.stdint cimport int32_t, int64_t, uint8_t, uint64_t, SIZE_MAX
 from libcpp cimport bool
 from libcpp.memory cimport unique_ptr
 from libcpp.utility cimport move
@@ -1050,9 +1050,10 @@ class _CapsuleScorer:
         elif flags.flags & RF_SCORER_FLAG_RESULT_I64:
             optimal, worst = flags.optimal_score.i64, flags.worst_score.i64
         else:
-            # the scorers of rapidfuzz use 2**63 - 1 as largest size_t in the pure Python implementation
-            optimal = min(flags.optimal_score.sizet, 2**63 - 1)
-            worst = min(flags.worst_score.sizet, 2**63 - 1)
+            # the scorers of rapidfuzz use 2**63 - 1 as largest size_t in the pure Python implementation.
+            # SIZE_MAX is below that on 32 bit platforms, so it has to be mapped explicitly
+            optimal = 2**63 - 1 if flags.optimal_score.sizet == SIZE_MAX else min(flags.optimal_score.sizet, 2**63 - 1)
+            worst = 2**63 - 1 if flags.worst_score.sizet == SIZE_MAX else min(flags.worst_score.sizet, 2**63 - 1)
         return {"optimal_score": optimal, "worst_score": worst, "flags": flags.flags}
 
     def __call__(self, s1, s2, *, score_cutoff=None, score_hint=None, **scorer_kwargs):

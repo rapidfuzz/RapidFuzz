@@ -303,9 +303,12 @@ ctypedef fused floating_t:
 
 # keys of C integers are equal to hash_elem of the Python int
 cdef inline uint64_t uint64_key(uint64_t x) noexcept nogil:
-    # CPython: hash(int) == int mod (2**61 - 1), and 2**61 == 1 (mod 2**61 - 1)
-    cdef uint64_t M = (<uint64_t>1 << 61) - 1
-    x = (x & M) + (x >> 61)
+    # CPython: hash(int) == int mod (2**bits - 1), with bits = 61 (64 bit hashes) or 31 (32 bit hashes).
+    cdef int bits = 61 if sizeof(Py_hash_t) >= 8 else 31
+    cdef uint64_t M = (<uint64_t>1 << bits) - 1
+    x = (x & M) + (x >> bits)
+    if bits < 61:
+        x = (x & M) + (x >> bits)
     if x >= M:
         x -= M
     return x
