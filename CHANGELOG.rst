@@ -1,7 +1,7 @@
 Changelog
 ---------
-[4.0.0] -
-^^^^^^^^^^^^^^^^^^^^^
+[4.0.0] - 2026-12-17
+^^^^^^^^^^^^^^^^^^^^
 Breaking Changes
 ~~~~~~~~~~~~~~~~
 * ``score_cutoff`` and ``score_hint`` of scorers returning integers (e.g. ``Levenshtein.distance``) have to be
