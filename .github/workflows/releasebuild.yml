@@ -117,7 +117,7 @@ jobs:
           python-version: '3.11'
 
       - name: Build wheels
-        if: matrix.archs != 'ppc64le' && matrix.archs != 's390x'
+        if: matrix.archs != 'ppc64le' && matrix.archs != 's390x' && matrix.archs != 'riscv64'
         uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_PLATFORM: ${{ matrix.platform || 'auto' }}
@@ -134,6 +134,19 @@ jobs:
         run: |
           python -m pip install cibuildwheel==4.2.1
           python -m cibuildwheel --output-dir wheelhouse rapidfuzz.tar.gz
+
+      # the cibuildwheel action installs itself with hash checking, which fails with the old pip of the system
+      # Python on the riscv64 runner. So install it into a venv with a recent pip instead
+      - name: Build Wheel (riscv64)
+        if: matrix.archs == 'riscv64'
+        env:
+          CIBW_PLATFORM: linux
+          CIBW_ARCHS: riscv64
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cibw"
+          "$RUNNER_TEMP/cibw/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/cibw/bin/python" -m pip install cibuildwheel==4.4.0
+          "$RUNNER_TEMP/cibw/bin/cibuildwheel" --output-dir wheelhouse rapidfuzz.tar.gz
 
       - uses: actions/upload-artifact@v7
         with:
