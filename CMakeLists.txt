@@ -48,6 +48,22 @@ if(CMAKE_VERSION VERSION_LESS 3.18)
     Python
     COMPONENTS Interpreter Development
     REQUIRED)
+elseif(CMAKE_CROSSCOMPILING)
+  # Since CMake 4.1 (CMP0190) FindPython searches the target Python when
+  # Interpreter and Development are requested together, but cython has to run
+  # on the host. So find the host interpreter and the target development files
+  # separately.
+  find_package(
+    Python3
+    COMPONENTS Interpreter
+    REQUIRED)
+  add_executable(Python::Interpreter IMPORTED)
+  set_target_properties(Python::Interpreter PROPERTIES IMPORTED_LOCATION
+                                                       "${Python3_EXECUTABLE}")
+  find_package(
+    Python
+    COMPONENTS Development.Module
+    REQUIRED)
 else()
   set(Python_ARTIFACTS_INTERACTIVE TRUE)
   find_package(

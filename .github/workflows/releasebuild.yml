@@ -160,9 +160,6 @@ jobs:
         env:
           CIBW_PLATFORM: pyodide
           CIBW_ARCHS: auto
-          # temporary: show why FindPython rejects the pyodide interpreter
-          CIBW_BUILD_VERBOSITY: 3
-          CMAKE_ARGS: --debug-find-pkg=Python
         with:
           package-dir: rapidfuzz.tar.gz
           output-dir: wheelhouse
