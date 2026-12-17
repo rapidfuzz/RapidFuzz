@@ -18,6 +18,8 @@ SCORERS = [Levenshtein.distance, Levenshtein.similarity, Indel.normalized_simila
 
 
 def new_capsule(address, name=None):
+    if not hasattr(ctypes, "pythonapi"):
+        pytest.skip("ctypes.pythonapi is not available (e.g. on PyPy)")
     new = ctypes.pythonapi.PyCapsule_New
     new.restype = ctypes.py_object
     new.argtypes = (ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p)
