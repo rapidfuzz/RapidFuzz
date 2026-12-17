@@ -164,8 +164,14 @@ struct Matrix {
     size_t m_rows;
     size_t m_cols;
     void* m_matrix;
+    bool m_owned = true; /* false for the memory of a buffer provided by the user */
 
     Matrix() : m_dtype(MatrixType::FLOAT32), m_rows(0), m_cols(0), m_matrix(nullptr)
+    {}
+
+    /* matrix stored in the memory of the user, which has to hold rows * cols elements and is not freed */
+    Matrix(MatrixType dtype, size_t rows, size_t cols, void* data)
+        : m_dtype(dtype), m_rows(rows), m_cols(cols), m_matrix(data), m_owned(false)
     {}
 
     Matrix(MatrixType dtype, size_t rows, size_t cols) : m_dtype(dtype), m_rows(rows), m_cols(cols)
@@ -200,11 +206,12 @@ struct Matrix {
         swap(m_cols, rhs.m_cols);
         swap(m_dtype, rhs.m_dtype);
         swap(m_matrix, rhs.m_matrix);
+        swap(m_owned, rhs.m_owned);
     }
 
     ~Matrix()
     {
-        free(m_matrix);
+        if (m_owned) free(m_matrix);
     }
 
     int get_dtype_size()
@@ -1082,11 +1089,12 @@ template <typename T>
 static Matrix cdist_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kwargs, RF_Scorer* scorer,
                          const std::vector<RF_StringWrapper>& queries,
                          const std::vector<RF_StringWrapper>* choices, MatrixType dtype, int workers,
-                         T score_cutoff, T score_hint, T score_multiplier, T worst_score)
+                         T score_cutoff, T score_hint, T score_multiplier, T worst_score, void* out)
 {
     int64_t rows = static_cast<int64_t>(queries.size());
     int64_t cols = choices ? static_cast<int64_t>(choices->size()) : rows;
-    Matrix matrix(dtype, static_cast<size_t>(rows), static_cast<size_t>(cols));
+    Matrix matrix = out ? Matrix(dtype, static_cast<size_t>(rows), static_cast<size_t>(cols), out)
+                        : Matrix(dtype, static_cast<size_t>(rows), static_cast<size_t>(cols));
     if (rows == 0 || cols == 0) return matrix;
 
     workers = resolve_workers(workers);

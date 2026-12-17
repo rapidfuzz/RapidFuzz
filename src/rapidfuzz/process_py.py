@@ -594,7 +594,46 @@ def _preprocess_list(strings, processor):
     return [x if is_none(x) else processor(x) for x in strings]
 
 
-def _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs):
+def _prepare_out(out, dtype):
+    import numpy as np
+
+    if out is None:
+        return None, dtype
+
+    if isinstance(out, np.ndarray):
+        array = out
+    else:
+        try:
+            array = np.asarray(memoryview(out))
+        except (TypeError, ValueError) as e:
+            msg = f"out has to support the buffer protocol, got {type(out).__name__}"
+            raise TypeError(msg) from e
+
+    if not array.dtype.isnative:
+        msg = f"unsupported dtype: {array.dtype} (only the native byte order is supported)"
+        raise TypeError(msg)
+    if dtype is not None and np.dtype(dtype) != array.dtype:
+        msg = f"dtype ({np.dtype(dtype)}) does not match the dtype of out ({array.dtype})"
+        raise ValueError(msg)
+    if array.ndim != 2:
+        msg = f"out has to be a 2-dimensional matrix, got {array.ndim} dimension(s)"
+        raise ValueError(msg)
+    if not array.flags.writeable:
+        msg = "out has to be writable"
+        raise ValueError(msg)
+    if not array.flags.c_contiguous:
+        msg = "out has to be C-contiguous"
+        raise ValueError(msg)
+    return array, array.dtype
+
+
+def _check_out_shape(out, rows, cols):
+    if out.shape != (rows, cols):
+        msg = f"out has shape {out.shape}, but the result has shape ({rows}, {cols})"
+        raise ValueError(msg)
+
+
+def _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs, out=None):
     """
     compares the preprocessed queries with the preprocessed choices. When proc_choices is None
     the queries are compared with themselves, which requires a symmetric scorer
@@ -602,10 +641,12 @@ def _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multipli
     import numpy as np
 
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
+    if out is not None:
+        _check_out_shape(out, len(proc_queries), len(proc_queries if proc_choices is None else proc_choices))
     work_type, score_multiplier = _result_type_and_multiplier(score_multiplier, scorer, scorer_kwargs)
 
     if proc_choices is None:
-        results = np.zeros((len(proc_queries), len(proc_queries)), dtype=dtype)
+        results = out if out is not None else np.empty((len(proc_queries), len(proc_queries)), dtype=dtype)
         for i, proc_query in enumerate(proc_queries):
             score_func = partial(scorer, proc_query, score_cutoff=score_cutoff, **scorer_kwargs)
             row = _score_row(map(score_func, islice(proc_queries, i, None)), work_type, score_multiplier, dtype)
@@ -613,7 +654,7 @@ def _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multipli
             results[i:, i] = row
         return results
 
-    results = np.zeros((len(proc_queries), len(proc_choices)), dtype=dtype)
+    results = out if out is not None else np.empty((len(proc_queries), len(proc_choices)), dtype=dtype)
     for i, proc_query in enumerate(proc_queries):
         score_func = partial(scorer, proc_query, score_cutoff=score_cutoff, **scorer_kwargs)
         results[i] = _score_row(map(score_func, proc_choices), work_type, score_multiplier, dtype)
@@ -632,6 +673,7 @@ def cdist(
     dtype=None,
     workers=1,
     scorer_kwargs=None,
+    out=None,
 ):
     """
     Compute distance/similarity between each pair of the two collections of inputs.
@@ -679,26 +721,36 @@ def cdist(
     scorer_kwargs : dict[str, Any], optional
         keyword arguments passed to the scorer, e.g. ``{"weights": (1, 2, 1)}`` to pass
         weights to `Levenshtein.distance`
+    out : writable buffer, optional
+        Matrix the result is written to instead of allocating a new one, e.g. a ``numpy.memmap``
+        for results which do not fit into memory. It has to support the buffer protocol, be C-contiguous
+        and have the shape ``(len(queries), len(choices))``. The data-type of ``out`` is used for the
+        result, so ``dtype`` can be omitted. When both are given they have to match.
 
     Returns
     -------
     ndarray
         Returns a matrix of dtype with the distance/similarity between each pair
-        of the two collections of inputs.
+        of the two collections of inputs. When ``out`` is given this is a view of it, so nothing is copied.
     """
     operator.index(workers)
     _ = score_hint
     scorer_kwargs = scorer_kwargs or {}
     _check_scorer_kwargs(scorer, scorer_kwargs)
+    out_array, dtype = _prepare_out(out, dtype)
 
     setupPandas()
 
     proc_choices = _preprocess_list(choices, processor)
     if queries is choices and _is_symmetric(scorer, scorer_kwargs):
-        return _cdist_impl(proc_choices, None, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs)
+        return _cdist_impl(
+            proc_choices, None, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs, out_array
+        )
 
     proc_queries = _preprocess_list(queries, processor)
-    return _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs)
+    return _cdist_impl(
+        proc_queries, proc_choices, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs, out_array
+    )
 
 
 def cpdist(
@@ -782,7 +834,7 @@ def cpdist(
     _check_scorer_kwargs(scorer, scorer_kwargs)
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
     work_type, score_multiplier = _result_type_and_multiplier(score_multiplier, scorer, scorer_kwargs)
-    results = np.zeros((len_queries,), dtype=dtype)
+    results = np.empty((len_queries,), dtype=dtype)
 
     setupPandas()
 
@@ -981,7 +1033,9 @@ class Matcher:
         """tuple of the keys of the choices in the same order as :attr:`choices` for mappings, otherwise None"""
         return self._keys
 
-    def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1):
+    def all(
+        self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1, out=None
+    ):
         """
         Compute the distance/similarity between each query and each choice.
 
@@ -1015,15 +1069,22 @@ class Matcher:
             Supply -1 to use all available CPU cores. Larger values are capped to the number of CPU cores.
             This only has an effect for scorers using the RapidFuzz C-API, since they can run
             without the Python GIL. Other scorers ignore it and run on a single thread.
+        out : writable buffer, optional
+            Matrix the result is written to instead of allocating a new one, e.g. a ``numpy.memmap``
+            for results which do not fit into memory. It has to support the buffer protocol, be C-contiguous
+            and have the shape ``(len(queries), len(choices))``. The data-type of ``out`` is used for the
+            result, so ``dtype`` can be omitted. When both are given they have to match.
 
         Returns
         -------
         ndarray
             Returns a matrix of dtype with shape ``(len(queries), len(choices))``, which contains
-            the distance/similarity between each query and each choice.
+            the distance/similarity between each query and each choice. When ``out`` is given this is a view of it,
+            so nothing is copied.
         """
         operator.index(workers)
         _ = score_hint
+        out_array, dtype = _prepare_out(out, dtype)
         setupPandas()
 
         if queries is None:
@@ -1036,6 +1097,7 @@ class Matcher:
                 score_multiplier,
                 dtype,
                 self._scorer_kwargs,
+                out_array,
             )
 
         return _cdist_impl(
@@ -1046,6 +1108,7 @@ class Matcher:
             score_multiplier,
             dtype,
             self._scorer_kwargs,
+            out_array,
         )
 
     def topk(self, queries=None, k=1, *, score_cutoff=None, score_hint=None, exclude_self=False, workers=1):

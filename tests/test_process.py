@@ -2127,3 +2127,132 @@ def test_matrix_non_builtin_number_scores(func, make_score, dtype, multiplier, e
     score = make_score()
     result = func(["a"], ["a"], scorer=_constant_scorer(score), dtype=dtype, score_multiplier=multiplier)
     assert result.item() == expected
+
+
+def _call_cdist(module, queries, choices, **kwargs):
+    return module.cdist(queries, choices, **kwargs)
+
+
+def _call_matcher_all(module, queries, choices, **kwargs):
+    scorer = kwargs.pop("scorer", fuzz.ratio)
+    # Matcher.all compares the choices with themselves when no queries are given
+    return module.Matcher(choices, scorer=scorer).all(None if queries is choices else queries, **kwargs)
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize("func", [_call_cdist, _call_matcher_all])
+@pytest.mark.parametrize("scorer", [fuzz.ratio, fuzz.partial_ratio, Levenshtein.distance, _constant_scorer(50)])
+@pytest.mark.parametrize("shape", ["square", "self", "one_choice", "few_choices", "one_query"])
+def test_matrix_out(module, func, scorer, shape):
+    """out receives the same result as without it. Narrow shapes use a transposed computation in cpp"""
+    np = pytest.importorskip("numpy")
+    queries = ["", "a", "abc", "abcd", "xyz", "kitten", "sitting", "abcdefghijkl"] * 3
+    choices = {
+        "square": queries[::-1],
+        "self": queries,
+        "one_choice": queries[:1],
+        "few_choices": queries[:3],
+        "one_query": queries[:1],
+    }[shape]
+    if shape == "one_query":
+        queries, choices = choices, queries
+
+    expected = module.cdist(queries, choices, scorer=scorer)
+    out = np.full(expected.shape, 7, dtype=expected.dtype)
+    res = func(module, queries, choices, scorer=scorer, out=out, workers=2)
+    assert res is out
+    np.testing.assert_array_equal(out, expected)
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize("func", [_call_cdist, _call_matcher_all])
+def test_matrix_out_buffers(module, func, tmp_path):
+    """numpy.memmap and other buffers than numpy arrays work"""
+    np = pytest.importorskip("numpy")
+    queries = ["", "a", "abc", "abcd", "xyz", "kitten", "sitting", "abcdefghijkl"] * 3
+    expected = module.cdist(queries, queries[:5], dtype=np.float64)
+
+    path = tmp_path / "result.dat"
+    out = np.memmap(path, dtype=np.float64, mode="w+", shape=expected.shape)
+    assert func(module, queries, queries[:5], out=out) is out
+    out.flush()
+    np.testing.assert_array_equal(np.memmap(path, dtype=np.float64, mode="r", shape=expected.shape), expected)
+
+    buffer = bytearray(4)
+    res = func(module, ["a", "b"], ["a", "c"], out=memoryview(buffer).cast("B", (2, 2)))
+    assert list(buffer) == [100, 0, 0, 0]
+    # the returned array is a view of the buffer
+    assert np.shares_memory(res, np.frombuffer(buffer, dtype=np.uint8))
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize("func", [_call_cdist, _call_matcher_all])
+def test_matrix_out_byte_order(module, func):
+    """ctypes spells the native byte order in its format (e.g. "<f"), other byte orders are unsupported"""
+    np = pytest.importorskip("numpy")
+    ctypes = pytest.importorskip("ctypes")
+    expected = module.cdist(["a", "b", "c"], ["a", "c"])
+
+    out = ((ctypes.c_float * 2) * 3)()
+    func(module, ["a", "b", "c"], ["a", "c"], out=out)
+    np.testing.assert_array_equal(np.asarray(out), expected)
+
+    swapped = np.zeros((3, 2), dtype=np.dtype("f4").newbyteorder())
+    with pytest.raises(TypeError, match="unsupported dtype"):
+        func(module, ["a", "b", "c"], ["a", "c"], out=swapped)
+    assert not swapped.any()
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize("func", [_call_cdist, _call_matcher_all])
+@pytest.mark.parametrize("scorer", [fuzz.ratio, _constant_scorer(50)])
+def test_matrix_out_dtype(module, func, scorer):
+    """the dtype is taken from out, and has to match dtype when both are given"""
+    np = pytest.importorskip("numpy")
+    out = np.zeros((2, 2), dtype=np.uint8)
+    func(module, ["a", "b"], ["a", "c"], scorer=scorer, score_multiplier=2, out=out)
+    func(module, ["a", "b"], ["a", "c"], scorer=scorer, score_multiplier=2, dtype="uint8", out=out)
+
+    out[:] = 7
+    with pytest.raises(ValueError, match="does not match the dtype of out"):
+        func(module, ["a", "b"], ["a", "c"], scorer=scorer, dtype=np.float32, out=out)
+    assert (out == 7).all()
+
+
+def _readonly(array):
+    array.flags.writeable = False
+    return array
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize("func", [_call_cdist, _call_matcher_all])
+@pytest.mark.parametrize(
+    ("make_out", "error", "match"),
+    [
+        (lambda np: np.full((3, 3), 7, "f4"), ValueError, "out has shape"),
+        (lambda np: np.full((2, 3), 7, "f4"), ValueError, "out has shape"),
+        (lambda np: np.full(6, 7, "f4"), ValueError, "2-dimensional"),
+        (lambda np: _readonly(np.full((3, 2), 7, "f4")), ValueError, "writable"),
+        (lambda np: np.full((3, 4), 7, "f4")[:, ::2], ValueError, "C-contiguous"),
+        (lambda np: np.full((2, 3), 7, "f4").T, ValueError, "C-contiguous"),
+        (lambda np: np.full((3, 2), 7, "f2"), TypeError, "unsupported dtype"),
+        (lambda np: [[0.0, 0.0]] * 3, TypeError, "buffer protocol"),
+    ],
+)
+def test_matrix_out_invalid(module, func, make_out, error, match):
+    """an invalid out raises before anything is written"""
+    np = pytest.importorskip("numpy")
+    out = make_out(np)
+    with pytest.raises(error, match=match):
+        func(module, ["a", "b", "c"], ["a", "b"], out=out)
+    if isinstance(out, np.ndarray):
+        assert (out == 7).all()
+
+
+def test_matrix_out_unsupported_element_keeps_out():
+    """the cpp implementation preprocesses all strings first, so an unsupported element leaves out untouched"""
+    np = pytest.importorskip("numpy")
+    out = np.full((2, 1), 7, dtype=np.float32)
+    with pytest.raises((TypeError, ValueError)):
+        process_cpp.cdist(["a", 1], ["b"], out=out)
+    assert (out == 7).all()

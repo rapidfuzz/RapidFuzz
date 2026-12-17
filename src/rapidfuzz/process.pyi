@@ -447,6 +447,7 @@ try:
         dtype: npt.DTypeLike | None = None,
         workers: int = 1,
         scorer_kwargs: dict[str, Any] | None = None,
+        out: Any | None = None,
     ) -> npt.NDArray[Any]: ...
     @overload
     def cdist(
@@ -461,6 +462,7 @@ try:
         dtype: npt.DTypeLike | None = None,
         workers: int = 1,
         scorer_kwargs: dict[str, Any] | None = None,
+        out: Any | None = None,
     ) -> npt.NDArray[Any]: ...
     @overload
     def cdist(
@@ -475,6 +477,7 @@ try:
         dtype: npt.DTypeLike | None = None,
         workers: int = 1,
         scorer_kwargs: dict[str, Any] | None = None,
+        out: Any | None = None,
     ) -> npt.NDArray[Any]: ...
     @overload
     def cdist(
@@ -489,6 +492,7 @@ try:
         dtype: npt.DTypeLike | None = None,
         workers: int = 1,
         scorer_kwargs: dict[str, Any] | None = None,
+        out: Any | None = None,
     ) -> npt.NDArray[Any]: ...
     @overload
     def cpdist(
@@ -586,6 +590,7 @@ try:
             score_multiplier: float = 1,
             dtype: npt.DTypeLike | None = None,
             workers: int = 1,
+            out: Any | None = None,
         ) -> npt.NDArray[Any]: ...
         def topk(
             self,

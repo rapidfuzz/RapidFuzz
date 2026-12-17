@@ -23,7 +23,17 @@ from cpp_common cimport (
     is_none
 )
 from cpython cimport Py_buffer
-from cpython.buffer cimport PyBUF_F_CONTIGUOUS, PyBUF_FORMAT, PyBUF_ND, PyBUF_SIMPLE
+from cpython.buffer cimport (
+    PyBUF_F_CONTIGUOUS,
+    PyBUF_FORMAT,
+    PyBUF_ND,
+    PyBUF_SIMPLE,
+    PyBUF_STRIDES,
+    PyBUF_WRITABLE,
+    PyBuffer_IsContiguous,
+    PyBuffer_Release,
+    PyObject_GetBuffer,
+)
 from cpython.object cimport PyObject
 from cpython.number cimport PyNumber_Index
 from libcpp.cmath cimport floor, isnan
@@ -122,7 +132,7 @@ cdef extern from "process_cpp.hpp":
         bool vector_output
 
     RfMatrix cdist_impl[T](const RF_ScorerFlags* scorer_flags, const RF_Kwargs*, RF_Scorer*,
-        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]*, MatrixType, int, T, T, T, T) except +CppExn2PyErr
+        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]*, MatrixType, int, T, T, T, T, void*) except +CppExn2PyErr
     void topk_impl[T](const RF_ScorerFlags*, const RF_Kwargs*, RF_Scorer*,
         const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, int64_t, bool, int,
         T, T, T, T, RfMatrix&, RfMatrix&) except +CppExn2PyErr
@@ -802,7 +812,48 @@ cdef Matrix cpdist_cpp(
 
     return matrix
 
-cdef Matrix cdist_cpp(
+import sys
+cdef char NATIVE_BYTE_ORDER = b'<' if sys.byteorder == "little" else b'>'
+
+
+cdef MatrixType matrix_type_from_buffer(const Py_buffer* view) except MatrixType.UNDEFINED:
+    cdef const char* fmt = view.format
+    cdef Py_ssize_t size = view.itemsize
+    cdef char kind
+
+    # no format means unsigned bytes
+    if fmt == NULL:
+        fmt = "B"
+    if fmt[0] == b'@' or fmt[0] == b'=' or fmt[0] == NATIVE_BYTE_ORDER:
+        fmt += 1
+    kind = fmt[0]
+    if kind != 0 and fmt[1] == 0:
+        if kind == b'f' and size == 4:
+            return MatrixType.FLOAT32
+        if kind == b'd' and size == 8:
+            return MatrixType.FLOAT64
+        if kind == b'b' and size == 1:
+            return MatrixType.INT8
+        if kind == b'B' and size == 1:
+            return MatrixType.UINT8
+        if kind == b'h' and size == 2:
+            return MatrixType.INT16
+        if kind == b'H' and size == 2:
+            return MatrixType.UINT16
+        # the size of l, L, n and N depends on the prefix and the platform, so the itemsize decides
+        if size == 4 and (kind == b'i' or kind == b'l' or kind == b'n'):
+            return MatrixType.INT32
+        if size == 8 and (kind == b'q' or kind == b'l' or kind == b'n'):
+            return MatrixType.INT64
+        if size == 4 and (kind == b'I' or kind == b'L' or kind == b'N'):
+            return MatrixType.UINT32
+        if size == 8 and (kind == b'Q' or kind == b'L' or kind == b'N'):
+            return MatrixType.UINT64
+    format_name = view.format.decode() if view.format != NULL else "B"
+    raise TypeError(f"unsupported dtype: buffer format {format_name!r} with itemsize {size}")
+
+
+cdef object cdist_cpp(
     const vector[RF_StringWrapper]& proc_queries,
     const vector[RF_StringWrapper]* proc_choices,
     RF_Scorer* scorer,
@@ -812,7 +863,8 @@ cdef Matrix cdist_cpp(
     score_multiplier,
     dtype,
     int c_workers,
-    const RF_Kwargs* scorer_kwargs
+    const RF_Kwargs* scorer_kwargs,
+    out
 ):
     """
     compares the preprocessed queries with the preprocessed choices. When proc_choices is NULL
@@ -820,46 +872,84 @@ cdef Matrix cdist_cpp(
     """
     flags = scorer_flags.flags
     cdef Matrix matrix = Matrix()
+    cdef Py_buffer view
+    cdef bint has_buffer = False
+    cdef void* out_data = NULL
+    cdef MatrixType out_type = MatrixType.UNDEFINED
+    cdef Py_ssize_t rows = <Py_ssize_t>proc_queries.size()
+    cdef Py_ssize_t cols = <Py_ssize_t>(proc_choices.size() if proc_choices != NULL else proc_queries.size())
 
-    if flags & RF_SCORER_FLAG_RESULT_F64:
-        matrix.matrix = cdist_impl[double](
-            scorer_flags, scorer_kwargs, scorer, proc_queries, proc_choices,
-            dtype_to_type_num_f64(dtype),
-            c_workers,
-            get_score_cutoff_f64(score_cutoff, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
-            get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64, name="score_hint"),
-            <double>score_multiplier,
-            scorer_flags.worst_score.f64
-        )
-    elif flags & RF_SCORER_FLAG_RESULT_SIZE_T:
-        matrix.matrix = cdist_impl[size_t](
-            scorer_flags, scorer_kwargs, scorer, proc_queries, proc_choices,
-            dtype_to_type_num_size_t(dtype),
-            c_workers,
-            get_score_cutoff_size_t(score_cutoff, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
-            get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet, name="score_hint"),
-            <size_t>score_multiplier,
-            scorer_flags.worst_score.sizet
-        )
-    elif flags & RF_SCORER_FLAG_RESULT_I64:
-        matrix.matrix = cdist_impl[int64_t](
-            scorer_flags, scorer_kwargs, scorer, proc_queries, proc_choices,
-            dtype_to_type_num_i64(dtype),
-            c_workers,
-            get_score_cutoff_i64(score_cutoff, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
-            get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64, name="score_hint"),
-            <int64_t>score_multiplier,
-            scorer_flags.worst_score.i64
-        )
-    else:
-        raise ValueError("scorer does not properly use the C-API")
+    if out is not None:
+        try:
+            PyObject_GetBuffer(out, &view, PyBUF_WRITABLE | PyBUF_STRIDES | PyBUF_FORMAT)
+        except TypeError:
+            raise TypeError(f"out has to support the buffer protocol, got {type(out).__name__}") from None
+        except (BufferError, ValueError):
+            # exporters report read-only buffers as BufferError, numpy as ValueError
+            raise ValueError("out has to be writable") from None
+        has_buffer = True
 
+    try:
+        if has_buffer:
+            if view.ndim != 2:
+                raise ValueError(f"out has to be a 2-dimensional matrix, got {view.ndim} dimension(s)")
+            if not PyBuffer_IsContiguous(&view, b'C'):
+                raise ValueError("out has to be C-contiguous")
+            out_type = matrix_type_from_buffer(&view)
+            if dtype is not None and <MatrixType>dtype != out_type:
+                raise ValueError("dtype does not match the dtype of out")
+            if view.shape[0] != rows or view.shape[1] != cols:
+                raise ValueError(
+                    f"out has shape ({view.shape[0]}, {view.shape[1]}), but the result has shape ({rows}, {cols})")
+            out_data = view.buf
+
+        if flags & RF_SCORER_FLAG_RESULT_F64:
+            matrix.matrix = cdist_impl[double](
+                scorer_flags, scorer_kwargs, scorer, proc_queries, proc_choices,
+                out_type if has_buffer else dtype_to_type_num_f64(dtype),
+                c_workers,
+                get_score_cutoff_f64(score_cutoff, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
+                get_score_cutoff_f64(score_hint, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64, name="score_hint"),
+                <double>score_multiplier,
+                scorer_flags.worst_score.f64,
+                out_data
+            )
+        elif flags & RF_SCORER_FLAG_RESULT_SIZE_T:
+            matrix.matrix = cdist_impl[size_t](
+                scorer_flags, scorer_kwargs, scorer, proc_queries, proc_choices,
+                out_type if has_buffer else dtype_to_type_num_size_t(dtype),
+                c_workers,
+                get_score_cutoff_size_t(score_cutoff, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
+                get_score_cutoff_size_t(score_hint, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet, name="score_hint"),
+                <size_t>score_multiplier,
+                scorer_flags.worst_score.sizet,
+                out_data
+            )
+        elif flags & RF_SCORER_FLAG_RESULT_I64:
+            matrix.matrix = cdist_impl[int64_t](
+                scorer_flags, scorer_kwargs, scorer, proc_queries, proc_choices,
+                out_type if has_buffer else dtype_to_type_num_i64(dtype),
+                c_workers,
+                get_score_cutoff_i64(score_cutoff, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),
+                get_score_cutoff_i64(score_hint, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64, name="score_hint"),
+                <int64_t>score_multiplier,
+                scorer_flags.worst_score.i64,
+                out_data
+            )
+        else:
+            raise ValueError("scorer does not properly use the C-API")
+    finally:
+        if has_buffer:
+            PyBuffer_Release(&view)
+
+    if has_buffer:
+        return out
     return matrix
 
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
-def cdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1, scorer_kwargs=None):
+def cdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1, scorer_kwargs=None, out=None):
     cdef RF_Scorer* scorer_context = get_capi_scorer(scorer)
     cdef RF_ScorerFlags scorer_flags
     cdef vector[RF_StringWrapper] proc_queries
@@ -892,7 +982,7 @@ def cdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None, 
     return cdist_cpp(
         proc_queries, proc_choices_ptr, scorer_context, &scorer_flags,
         score_cutoff, score_hint, score_multiplier,
-        dtype, workers, &kwargs_context.kwargs)
+        dtype, workers, &kwargs_context.kwargs, out)
 
 SetFuncAttrs(cdist, process_py.cdist)
 
@@ -1085,7 +1175,7 @@ cdef class Matcher:
     def __len__(self):
         return self._proc_choices.size()
 
-    def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1):
+    def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1, out=None):
         cdef vector[RF_StringWrapper] proc_queries
         cdef const vector[RF_StringWrapper]* proc_choices = &self._proc_choices
         cdef int c_workers = PyNumber_Index(workers)
@@ -1099,13 +1189,13 @@ cdef class Matcher:
             return cdist_cpp(
                 self._proc_choices, proc_choices, self._scorer_context, &self._scorer_flags,
                 score_cutoff, score_hint, score_multiplier,
-                dtype, c_workers, &self._kwargs_context.kwargs)
+                dtype, c_workers, &self._kwargs_context.kwargs, out)
 
         proc_queries = preprocess(&self._scorer_flags, queries, self._processor, c_workers)
         return cdist_cpp(
             proc_queries, proc_choices, self._scorer_context, &self._scorer_flags,
             score_cutoff, score_hint, score_multiplier,
-            dtype, c_workers, &self._kwargs_context.kwargs)
+            dtype, c_workers, &self._kwargs_context.kwargs, out)
 
     def topk(self, queries=None, k=1, *, score_cutoff=None, score_hint=None, bint exclude_self=False, workers=1):
         cdef vector[RF_StringWrapper] proc_queries

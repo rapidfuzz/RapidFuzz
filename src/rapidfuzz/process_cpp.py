@@ -74,6 +74,7 @@ def cdist(
     dtype=None,
     workers=1,
     scorer_kwargs=None,
+    out=None,
 ):
     import numpy as np
 
@@ -89,23 +90,24 @@ def cdist(
             dtype=dtype,
             workers=workers,
             scorer_kwargs=scorer_kwargs,
+            out=out,
         )
 
-    dtype = _dtype_to_type_num(dtype)
-    return np.asarray(
-        _cdist(
-            queries,
-            choices,
-            scorer=scorer,
-            processor=processor,
-            score_cutoff=score_cutoff,
-            score_hint=score_hint,
-            score_multiplier=score_multiplier,
-            dtype=dtype,
-            workers=workers,
-            scorer_kwargs=scorer_kwargs,
-        )
+    result = _cdist(
+        queries,
+        choices,
+        scorer=scorer,
+        processor=processor,
+        score_cutoff=score_cutoff,
+        score_hint=score_hint,
+        score_multiplier=score_multiplier,
+        dtype=_dtype_to_type_num(dtype),
+        workers=workers,
+        scorer_kwargs=scorer_kwargs,
+        out=out,
     )
+
+    return result if isinstance(result, np.ndarray) else np.asarray(result)
 
 
 cdist.__doc__ = _cdist.__doc__
@@ -193,7 +195,9 @@ class Matcher:
     def keys(self):
         return self._impl.keys
 
-    def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1):
+    def all(
+        self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1, out=None
+    ):
         import numpy as np
 
         if not self._uses_capi:
@@ -204,18 +208,21 @@ class Matcher:
                 score_multiplier=score_multiplier,
                 dtype=dtype,
                 workers=workers,
+                out=out,
             )
 
-        return np.asarray(
-            self._impl.all(
-                queries,
-                score_cutoff=score_cutoff,
-                score_hint=score_hint,
-                score_multiplier=score_multiplier,
-                dtype=_dtype_to_type_num(dtype),
-                workers=workers,
-            )
+        result = self._impl.all(
+            queries,
+            score_cutoff=score_cutoff,
+            score_hint=score_hint,
+            score_multiplier=score_multiplier,
+            dtype=_dtype_to_type_num(dtype),
+            workers=workers,
+            out=out,
         )
+
+        return result if isinstance(result, np.ndarray) else np.asarray(result)
+
 
     def topk(self, queries=None, k=1, *, score_cutoff=None, score_hint=None, exclude_self=False, workers=1):
         import numpy as np
