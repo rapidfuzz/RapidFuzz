@@ -3,7 +3,7 @@ requires = [
   "scikit-build-core>=0.11",
   "pybind11>=2.13",
   # in your own projects depend on rapidfuzz here so the rapidfuzz.h header is available at build time
-  # "rapidfuzz>=4.0.0",
+  # "rapidfuzz>=4.0.1",
 ]
 build-backend = "scikit_build_core.build"
 

@@ -1,5 +1,12 @@
 Changelog
 ---------
+[4.0.1] - 2026-12-17
+^^^^^^^^^^^^^^^^^^^^
+Performance
+~~~~~~~~~~~
+* fix performance regression for small cutoffs caused by the new simd implemenations for long strings.
+  They should mostly be faster now
+
 [4.0.0] - 2026-12-17
 ^^^^^^^^^^^^^^^^^^^^
 Breaking Changes
