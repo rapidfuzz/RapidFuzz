@@ -124,12 +124,15 @@ def run() -> dict[str, list[float]]:
             if reference is None:
                 reference = result
             elif not np.array_equal(result, reference):
-                raise RuntimeError(f"{label!r} computed different distances for length {length}")
+                msg = f"{label!r} computed different distances for length {length}"
+                raise RuntimeError(msg)
             results.setdefault(label, []).append(measure(func, n_queries * n_choices))
             # release the engine and its threads before the next one is measured
             del func
             gc.collect()
-        print(f"length {length:>4}: " + ", ".join(f"{k.replace(chr(10), ' ')}={v[-1]:.1f}ns" for k, v in results.items()))
+        print(
+            f"length {length:>4}: " + ", ".join(f"{k.replace(chr(10), ' ')}={v[-1]:.1f}ns" for k, v in results.items())
+        )
     return results
 
 

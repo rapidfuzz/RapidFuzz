@@ -223,7 +223,6 @@ class Matcher:
 
         return result if isinstance(result, np.ndarray) else np.asarray(result)
 
-
     def topk(self, queries=None, k=1, *, score_cutoff=None, score_hint=None, exclude_self=False, workers=1):
         import numpy as np
 

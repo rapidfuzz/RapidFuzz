@@ -92,4 +92,3 @@ spend it where it matters:
 
 * **Keep changes focused.** One fix or feature per pull request, with tests
   where it makes sense.
-

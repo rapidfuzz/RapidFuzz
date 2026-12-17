@@ -160,8 +160,8 @@ typedef struct _RF_ScorerFunc {
      * @param[in] score_cutoff argument for a score threshold
      * @param[in] score_hint argument for an expected score to improve the performance
      * @param[out] result array for the results of the calculation. It has to hold `str_count` elements,
-     * rounded up to a multiple of RF_MultiStringInfo::short_batch (or long_batch) when the scorer was created with
-     * multiple strings, since multi string scorers may write results for whole simd vectors
+     * rounded up to a multiple of RF_MultiStringInfo::short_batch (or long_batch) when the scorer was created
+     * with multiple strings, since multi string scorers may write results for whole simd vectors
      *
      * @param[out] error only filled on failure
      *

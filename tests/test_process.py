@@ -2236,7 +2236,7 @@ def _readonly(array):
         (lambda np: np.full((3, 4), 7, "f4")[:, ::2], ValueError, "C-contiguous"),
         (lambda np: np.full((2, 3), 7, "f4").T, ValueError, "C-contiguous"),
         (lambda np: np.full((3, 2), 7, "f2"), TypeError, "unsupported dtype"),
-        (lambda np: [[0.0, 0.0]] * 3, TypeError, "buffer protocol"),
+        (lambda _: [[0.0, 0.0]] * 3, TypeError, "buffer protocol"),
     ],
 )
 def test_matrix_out_invalid(module, func, make_out, error, match):

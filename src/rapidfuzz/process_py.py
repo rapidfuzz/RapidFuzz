@@ -743,9 +743,7 @@ def cdist(
 
     proc_choices = _preprocess_list(choices, processor)
     if queries is choices and _is_symmetric(scorer, scorer_kwargs):
-        return _cdist_impl(
-            proc_choices, None, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs, out_array
-        )
+        return _cdist_impl(proc_choices, None, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs, out_array)
 
     proc_queries = _preprocess_list(queries, processor)
     return _cdist_impl(
