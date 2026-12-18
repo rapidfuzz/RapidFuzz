@@ -15,6 +15,9 @@
 #include <thread>
 #include <type_traits>
 #include <vector>
+#ifdef __linux__
+#include <sys/mman.h>
+#endif
 using namespace std::chrono_literals;
 
 struct RF_ScorerWrapper {
@@ -159,6 +162,21 @@ enum class MatrixType {
     UINT64,
 };
 
+static inline void* matrix_alloc(size_t bytes)
+{
+    bytes = std::max<size_t>(bytes, 1);
+    void* ptr = malloc(bytes);
+#if defined(__linux__) && defined(MADV_HUGEPAGE)
+    constexpr size_t min_huge_bytes = size_t(1) << 22;
+    constexpr uintptr_t page_size = 4096;
+    if (ptr != nullptr && bytes >= min_huge_bytes) {
+        uintptr_t offset = (page_size - reinterpret_cast<uintptr_t>(ptr) % page_size) % page_size;
+        madvise(static_cast<char*>(ptr) + offset, bytes - offset, MADV_HUGEPAGE);
+    }
+#endif
+    return ptr;
+}
+
 struct Matrix {
     MatrixType m_dtype;
     size_t m_rows;
@@ -176,13 +194,13 @@ struct Matrix {
 
     Matrix(MatrixType dtype, size_t rows, size_t cols) : m_dtype(dtype), m_rows(rows), m_cols(cols)
     {
-        m_matrix = malloc(std::max<size_t>(get_dtype_size() * m_rows * m_cols, 1));
+        m_matrix = matrix_alloc(get_dtype_size() * m_rows * m_cols);
         if (m_matrix == nullptr) throw std::bad_alloc();
     }
 
     Matrix(const Matrix& other) : m_dtype(other.m_dtype), m_rows(other.m_rows), m_cols(other.m_cols)
     {
-        m_matrix = malloc(std::max<size_t>(get_dtype_size() * m_rows * m_cols, 1));
+        m_matrix = matrix_alloc(get_dtype_size() * m_rows * m_cols);
         if (m_matrix == nullptr) throw std::bad_alloc();
 
         memcpy(m_matrix, other.m_matrix, get_dtype_size() * m_rows * m_cols);
