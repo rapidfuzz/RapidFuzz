@@ -1053,6 +1053,11 @@ struct CdistMatrixSink {
     T score_cutoff;
     T score_multiplier;
     T worst; /* worst score already multiplied with score_multiplier */
+    /* Write consecutive columns row by row to reduce cache misses.
+     * Requires col_stride == 1 and ascending columns. */
+    bool buffered;
+
+    static constexpr int64_t buffer_columns = 64;
 
     void none_rows(const int64_t* rows, int64_t count, int64_t col_begin, int64_t col_end)
     {
@@ -1067,6 +1072,15 @@ struct CdistMatrixSink {
         const CdistMatrixSink* sink;
         const int64_t* rows;
         int64_t count;
+        std::vector<OutT> buffer; /* [row][column - first_col] */
+        int64_t first_col = 0;
+        int64_t filled = 0;
+
+        Tile(const CdistMatrixSink* sink_, const int64_t* rows_, int64_t count_)
+            : sink(sink_), rows(rows_), count(count_)
+        {
+            if (sink->buffered) buffer.resize(static_cast<size_t>(count * buffer_columns));
+        }
 
         T cutoff() const
         {
@@ -1080,9 +1094,20 @@ struct CdistMatrixSink {
 
         void add(int64_t col, const T* scores, int64_t n)
         {
-            OutT* dst = sink->out + col * sink->col_stride;
+            if (!sink->buffered) {
+                OutT* dst = sink->out + col * sink->col_stride;
+                for (int64_t r = 0; r < n; ++r)
+                    cdist_store(dst + rows[r] * sink->row_stride, scores[r] * sink->score_multiplier);
+                return;
+            }
+
+            if (filled == buffer_columns || (filled != 0 && col != first_col + filled)) flush();
+            if (filled == 0) first_col = col;
+
+            OutT* slot = buffer.data() + filled;
             for (int64_t r = 0; r < n; ++r)
-                cdist_store(dst + rows[r] * sink->row_stride, scores[r] * sink->score_multiplier);
+                cdist_store(slot + r * buffer_columns, scores[r] * sink->score_multiplier);
+            ++filled;
         }
 
         void none_col(int64_t col)
@@ -1093,12 +1118,24 @@ struct CdistMatrixSink {
         }
 
         void finish()
-        {}
+        {
+            flush();
+        }
+
+    private:
+        void flush()
+        {
+            if (filled == 0) return;
+            for (int64_t r = 0; r < count; ++r)
+                std::copy_n(buffer.data() + r * buffer_columns, filled,
+                            sink->out + rows[r] * sink->row_stride + first_col);
+            filled = 0;
+        }
     };
 
     Tile tile(const int64_t* rows, int64_t count, int64_t) const
     {
-        return {this, rows, count};
+        return Tile(this, rows, count);
     }
 };
 
@@ -1129,8 +1166,13 @@ static Matrix cdist_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kw
     CdistBlocks blocks = cdist_build_blocks(kernel_rows, scorer_flags);
     visit_matrix_data(matrix, [&](auto* out) {
         using OutT = std::remove_pointer_t<decltype(out)>;
-        CdistMatrixSink<OutT, T> sink{out,          transpose ? 1 : cols, transpose ? cols : 1,
-                                      score_cutoff, score_multiplier,     worst_score * score_multiplier};
+        CdistMatrixSink<OutT, T> sink{out,
+                                      transpose ? 1 : cols,
+                                      transpose ? cols : 1,
+                                      score_cutoff,
+                                      score_multiplier,
+                                      worst_score * score_multiplier,
+                                      !transpose && choices != nullptr};
         cdist_kernel<T>(kwargs, scorer, kernel_rows, kernel_cols, blocks, workers, score_hint, sink);
 
         /* the triangle only wrote each pair once */
