@@ -506,7 +506,7 @@ cdef bool GetScorerFlagsDamerauLevenshteinDistance(const RF_Kwargs* self, RF_Sco
     if DamerauLevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
         if DamerauLevenshteinMultiStringLongSupport(self):
-            SetMultiStringLongFlags(scorer_flags, 2)
+            SetMultiStringLongFlags(scorer_flags)
 
     scorer_flags.optimal_score.sizet = 0
     scorer_flags.worst_score.sizet = SIZE_MAX
@@ -517,7 +517,7 @@ cdef bool GetScorerFlagsDamerauLevenshteinNormalizedDistance(const RF_Kwargs* se
     if DamerauLevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
         if DamerauLevenshteinMultiStringLongSupport(self):
-            SetMultiStringLongFlags(scorer_flags, 2)
+            SetMultiStringLongFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 0.0
     scorer_flags.worst_score.f64 = 1
@@ -528,7 +528,7 @@ cdef bool GetScorerFlagsDamerauLevenshteinSimilarity(const RF_Kwargs* self, RF_S
     if DamerauLevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
         if DamerauLevenshteinMultiStringLongSupport(self):
-            SetMultiStringLongFlags(scorer_flags, 2)
+            SetMultiStringLongFlags(scorer_flags)
 
     scorer_flags.optimal_score.sizet = SIZE_MAX
     scorer_flags.worst_score.sizet = 0
@@ -539,7 +539,7 @@ cdef bool GetScorerFlagsDamerauLevenshteinNormalizedSimilarity(const RF_Kwargs* 
     if DamerauLevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
         if DamerauLevenshteinMultiStringLongSupport(self):
-            SetMultiStringLongFlags(scorer_flags, 2)
+            SetMultiStringLongFlags(scorer_flags)
 
     scorer_flags.optimal_score.f64 = 1.0
     scorer_flags.worst_score.f64 = 0
