@@ -101,6 +101,7 @@ cdef extern from "metrics.hpp":
     size_t damerau_levenshtein_similarity_func(          const RF_String&, const RF_String&, size_t) except + nogil
 
     bool DamerauLevenshteinMultiStringSupport(const RF_Kwargs*) nogil
+    bool DamerauLevenshteinMultiStringLongSupport(const RF_Kwargs*) nogil
     bool DamerauLevenshteinDistanceInit(            RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     bool DamerauLevenshteinNormalizedDistanceInit(  RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
     bool DamerauLevenshteinSimilarityInit(          RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
@@ -502,6 +503,8 @@ cdef bool GetScorerFlagsDamerauLevenshteinDistance(const RF_Kwargs* self, RF_Sco
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
     if DamerauLevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if DamerauLevenshteinMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.sizet = 0
     scorer_flags.worst_score.sizet = SIZE_MAX
@@ -511,6 +514,8 @@ cdef bool GetScorerFlagsDamerauLevenshteinNormalizedDistance(const RF_Kwargs* se
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if DamerauLevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if DamerauLevenshteinMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.f64 = 0.0
     scorer_flags.worst_score.f64 = 1
@@ -520,6 +525,8 @@ cdef bool GetScorerFlagsDamerauLevenshteinSimilarity(const RF_Kwargs* self, RF_S
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_SIZE_T | RF_SCORER_FLAG_SYMMETRIC
     if DamerauLevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if DamerauLevenshteinMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.sizet = SIZE_MAX
     scorer_flags.worst_score.sizet = 0
@@ -529,6 +536,8 @@ cdef bool GetScorerFlagsDamerauLevenshteinNormalizedSimilarity(const RF_Kwargs* 
     scorer_flags.flags = RF_SCORER_FLAG_RESULT_F64 | RF_SCORER_FLAG_SYMMETRIC | RF_SCORER_NONE_IS_WORST_SCORE
     if DamerauLevenshteinMultiStringSupport(self):
         SetMultiStringFlags(scorer_flags)
+        if DamerauLevenshteinMultiStringLongSupport(self):
+            SetMultiStringLongFlags(scorer_flags, 2)
 
     scorer_flags.optimal_score.f64 = 1.0
     scorer_flags.worst_score.f64 = 0
