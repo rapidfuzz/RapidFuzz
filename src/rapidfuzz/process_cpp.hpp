@@ -659,8 +659,10 @@ static inline CdistBlocks cdist_build_blocks(const std::vector<RF_StringWrapper>
         if (key[i] < 0) res.none_count++;
     }
     std::stable_sort(res.order.begin(), res.order.end(), [&](int64_t a, int64_t b) {
-        return key[static_cast<size_t>(a)] < 0 ? key[static_cast<size_t>(b)] >= 0
-                                               : key[static_cast<size_t>(a)] > key[static_cast<size_t>(b)];
+        int64_t key_a = key[static_cast<size_t>(a)];
+        int64_t key_b = key[static_cast<size_t>(b)];
+        if (key_a < 0 || key_b < 0) return key_a < 0 && key_b >= 0;
+        return key_a > key_b;
     });
 
     for (int64_t b = 0; b < res.none_count; b += cdist_none_block_size)
