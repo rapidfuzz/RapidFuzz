@@ -94,6 +94,9 @@ cdef extern from "metrics.hpp":
     bool LevenshteinMultiStringSupport(const RF_Kwargs*) nogil
     bool LevenshteinMultiStringLongSupport(const RF_Kwargs*) nogil
     void LevenshteinSetBandFlags(const RF_Kwargs*, RF_ScorerFlags*) nogil
+    void LevenshteinSetBandFlagsSimilarity(const RF_Kwargs*, RF_ScorerFlags*) nogil
+    void LevenshteinSetBandFlagsNormalizedDistance(const RF_Kwargs*, RF_ScorerFlags*) nogil
+    void LevenshteinSetBandFlagsNormalizedSimilarity(const RF_Kwargs*, RF_ScorerFlags*) nogil
 
     # Damerau Levenshtein
     double damerau_levenshtein_normalized_distance_func(  const RF_String&, const RF_String&, double) except + nogil
@@ -400,6 +403,7 @@ cdef bool GetScorerFlagsLevenshteinSimilarity(const RF_Kwargs* self, RF_ScorerFl
         SetMultiStringFlags(scorer_flags)
         if LevenshteinMultiStringLongSupport(self):
             SetMultiStringLongFlags(scorer_flags)
+            LevenshteinSetBandFlagsSimilarity(self, scorer_flags)
 
     scorer_flags.optimal_score.sizet = SIZE_MAX
     scorer_flags.worst_score.sizet = 0
@@ -414,6 +418,7 @@ cdef bool GetScorerFlagsLevenshteinNormalizedDistance(const RF_Kwargs* self, RF_
         SetMultiStringFlags(scorer_flags)
         if LevenshteinMultiStringLongSupport(self):
             SetMultiStringLongFlags(scorer_flags)
+            LevenshteinSetBandFlagsNormalizedDistance(self, scorer_flags)
 
     scorer_flags.optimal_score.f64 = 0
     scorer_flags.worst_score.f64 = 1.0
@@ -428,6 +433,7 @@ cdef bool GetScorerFlagsLevenshteinNormalizedSimilarity(const RF_Kwargs* self, R
         SetMultiStringFlags(scorer_flags)
         if LevenshteinMultiStringLongSupport(self):
             SetMultiStringLongFlags(scorer_flags)
+            LevenshteinSetBandFlagsNormalizedSimilarity(self, scorer_flags)
 
     scorer_flags.optimal_score.f64 = 1.0
     scorer_flags.worst_score.f64 = 0

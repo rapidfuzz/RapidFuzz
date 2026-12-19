@@ -1,5 +1,7 @@
 #pragma once
 #include "cpp_common.hpp"
+#include <algorithm>
+#include <cmath>
 
 /* Levenshtein */
 static inline size_t levenshtein_distance_func(const RF_String& str1, const RF_String& str2, size_t insertion,
@@ -41,23 +43,123 @@ static inline int levenshtein_band_tier(const rf::LevenshteinWeightTable& weight
     return -1;
 }
 
-static inline int64_t LevenshteinDistanceMultiCount(const RF_Kwargs* kwargs, int64_t count,
-                                                    int64_t longest_len, const RF_InitHints* hints)
+enum LevenshteinScoreKind {
+    LEVENSHTEIN_DISTANCE,
+    LEVENSHTEIN_SIMILARITY,
+    LEVENSHTEIN_NORMALIZED_DISTANCE,
+    LEVENSHTEIN_NORMALIZED_SIMILARITY
+};
+
+static inline size_t levenshtein_normalized_distance_bound(double score_cutoff, size_t maximum)
+{
+    if (score_cutoff < 0.0) return 0;
+    if (score_cutoff >= 1.0) return maximum;
+    return std::min(maximum, static_cast<size_t>(score_cutoff * static_cast<double>(maximum)) + 1);
+}
+
+static inline size_t levenshtein_normalized_similarity_bound(double score_cutoff, size_t maximum)
+{
+    if (score_cutoff <= 0.0) return maximum;
+    if (score_cutoff > 1.0) return 0;
+    return std::min(maximum, static_cast<size_t>((1.0 - score_cutoff) * static_cast<double>(maximum)) + 1);
+}
+
+template <int Kind>
+static inline size_t levenshtein_hint_dist_cutoff(const rf::LevenshteinWeightTable& weights,
+                                                  int64_t longest_len, const RF_InitHints* hints)
+{
+    if constexpr (Kind == LEVENSHTEIN_DISTANCE) {
+        return hints->score_cutoff.sizet;
+    }
+    else {
+        if (hints->longest_other < 0 || longest_len < 0) return SIZE_MAX;
+        /* the small band implementations only support uniform weights, which is checked by the tier */
+        size_t maximum =
+            std::max(static_cast<size_t>(longest_len), static_cast<size_t>(hints->longest_other)) *
+            weights.insert_cost;
+        if constexpr (Kind == LEVENSHTEIN_SIMILARITY) {
+            size_t cutoff = hints->score_cutoff.sizet;
+            return (maximum > cutoff) ? maximum - cutoff : 0;
+        }
+        else {
+            double cutoff = hints->score_cutoff.f64;
+            if (std::isnan(cutoff)) return SIZE_MAX;
+            if constexpr (Kind == LEVENSHTEIN_NORMALIZED_DISTANCE)
+                return levenshtein_normalized_distance_bound(cutoff, maximum);
+            else
+                return levenshtein_normalized_similarity_bound(cutoff, maximum);
+        }
+    }
+}
+
+template <int Kind>
+static inline int64_t LevenshteinMultiCount(const RF_Kwargs* kwargs, int64_t count, int64_t longest_len,
+                                            const RF_InitHints* hints)
 {
     const rf::LevenshteinWeightTable& weights = *static_cast<rf::LevenshteinWeightTable*>(kwargs->context);
-    int tier = levenshtein_band_tier(weights, hints->score_cutoff.sizet);
+    int tier = levenshtein_band_tier(weights, levenshtein_hint_dist_cutoff<Kind>(weights, longest_len, hints));
     if (tier >= 0 && longest_len > levenshtein_band_min_len[tier])
         return multi_count_full_groups(count, levenshtein_band_min_len[tier]);
 
     return multi_count_long(kwargs, count, longest_len, hints);
 }
 
-static inline void LevenshteinSetBandFlags(const RF_Kwargs*, RF_ScorerFlags* scorer_flags)
+template <int Kind>
+static inline void LevenshteinSetBandFlagsKind(const RF_Kwargs*, RF_ScorerFlags* scorer_flags)
 {
-    scorer_flags->multi_string.multi_count = LevenshteinDistanceMultiCount;
+    scorer_flags->multi_string.multi_count = LevenshteinMultiCount<Kind>;
+}
+
+template <int Kind>
+static inline int levenshtein_init_tier(const rf::LevenshteinWeightTable& weights, int64_t str_count,
+                                        const RF_String* str, const RF_InitHints* hints)
+{
+    int64_t longest_len = multi_string_longest_len(str_count, str);
+    int tier = levenshtein_band_tier(weights, levenshtein_hint_dist_cutoff<Kind>(weights, longest_len, hints));
+    if (tier < 0) return -1;
+
+    int64_t shortest_len = std::min_element(str, str + str_count, [](const RF_String& a, const RF_String& b) {
+                               return a.length < b.length;
+                           })->length;
+    return (shortest_len > levenshtein_band_min_len[tier]) ? tier : -1;
+}
+
+template <typename F>
+static inline bool levenshtein_band_dispatch(int tier, F&& f)
+{
+    switch (tier) {
+    case 0: return f(std::integral_constant<int, 3>{});
+    case 1: return f(std::integral_constant<int, 7>{});
+    default: return f(std::integral_constant<int, 15>{});
+    }
+}
+
+static inline void LevenshteinSetBandFlags(const RF_Kwargs* kwargs, RF_ScorerFlags* scorer_flags)
+{
+    LevenshteinSetBandFlagsKind<LEVENSHTEIN_DISTANCE>(kwargs, scorer_flags);
+}
+static inline void LevenshteinSetBandFlagsSimilarity(const RF_Kwargs* kwargs, RF_ScorerFlags* scorer_flags)
+{
+    LevenshteinSetBandFlagsKind<LEVENSHTEIN_SIMILARITY>(kwargs, scorer_flags);
+}
+static inline void LevenshteinSetBandFlagsNormalizedDistance(const RF_Kwargs* kwargs,
+                                                             RF_ScorerFlags* scorer_flags)
+{
+    LevenshteinSetBandFlagsKind<LEVENSHTEIN_NORMALIZED_DISTANCE>(kwargs, scorer_flags);
+}
+static inline void LevenshteinSetBandFlagsNormalizedSimilarity(const RF_Kwargs* kwargs,
+                                                               RF_ScorerFlags* scorer_flags)
+{
+    LevenshteinSetBandFlagsKind<LEVENSHTEIN_NORMALIZED_SIMILARITY>(kwargs, scorer_flags);
 }
 #else
 static inline void LevenshteinSetBandFlags(const RF_Kwargs*, RF_ScorerFlags*)
+{}
+static inline void LevenshteinSetBandFlagsSimilarity(const RF_Kwargs*, RF_ScorerFlags*)
+{}
+static inline void LevenshteinSetBandFlagsNormalizedDistance(const RF_Kwargs*, RF_ScorerFlags*)
+{}
+static inline void LevenshteinSetBandFlagsNormalizedSimilarity(const RF_Kwargs*, RF_ScorerFlags*)
 {}
 #endif
 
@@ -70,24 +172,13 @@ static inline bool LevenshteinDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*
 #ifdef RAPIDFUZZ_MULTI_SCORERS
     if (LevenshteinMultiWeightSupport(weights)) {
         if (str_count != 1) {
-            int tier = levenshtein_band_tier(weights, hints->score_cutoff.sizet);
-            int64_t shortest_len =
-                std::min_element(str, str + str_count, [](const RF_String& a, const RF_String& b) {
-                    return a.length < b.length;
-                })->length;
-            if (tier >= 0 && shortest_len > levenshtein_band_min_len[tier]) {
-                switch (tier) {
-                case 0:
-                    return multi_long_distance_init<rf::experimental::MultiLevenshteinSmallBand<3>, size_t>(
+            int tier = levenshtein_init_tier<LEVENSHTEIN_DISTANCE>(weights, str_count, str, hints);
+            if (tier >= 0)
+                return levenshtein_band_dispatch(tier, [&](auto band) {
+                    return multi_long_distance_init<
+                        rf::experimental::MultiLevenshteinSmallBand<decltype(band)::value>, size_t>(
                         self, error, str_count, str, weights);
-                case 1:
-                    return multi_long_distance_init<rf::experimental::MultiLevenshteinSmallBand<7>, size_t>(
-                        self, error, str_count, str, weights);
-                default:
-                    return multi_long_distance_init<rf::experimental::MultiLevenshteinSmallBand<15>, size_t>(
-                        self, error, str_count, str, weights);
-                }
-            }
+                });
 
             if (LevenshteinMultiLongWeightSupport(weights) &&
                 multi_string_longest_len(str_count, str) > multi_string_max_len)
@@ -149,13 +240,21 @@ static inline double levenshtein_normalized_distance_func(const RF_String& str1,
 }
 static inline bool LevenshteinNormalizedDistanceInit(RF_ScorerFunc* self, const RF_Kwargs* kwargs,
                                                      int64_t str_count, const RF_String* str,
-                                                     const RF_InitHints*, RF_Error* error)
+                                                     [[maybe_unused]] const RF_InitHints* hints, RF_Error* error)
 {
     rf::LevenshteinWeightTable weights = *static_cast<rf::LevenshteinWeightTable*>(kwargs->context);
 
 #ifdef RAPIDFUZZ_MULTI_SCORERS
     if (LevenshteinMultiWeightSupport(weights)) {
         if (str_count != 1) {
+            int tier = levenshtein_init_tier<LEVENSHTEIN_NORMALIZED_DISTANCE>(weights, str_count, str, hints);
+            if (tier >= 0)
+                return levenshtein_band_dispatch(tier, [&](auto band) {
+                    return multi_long_normalized_distance_init<
+                        rf::experimental::MultiLevenshteinSmallBand<decltype(band)::value>, double>(
+                        self, error, str_count, str, weights);
+                });
+
             if (LevenshteinMultiLongWeightSupport(weights) &&
                 multi_string_longest_len(str_count, str) > multi_string_max_len)
                 return multi_long_normalized_distance_init<rf::experimental::MultiLevenshteinLong, double>(
@@ -195,13 +294,21 @@ static inline size_t levenshtein_similarity_func(const RF_String& str1, const RF
 }
 
 static inline bool LevenshteinSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs* kwargs, int64_t str_count,
-                                             const RF_String* str, const RF_InitHints*, RF_Error* error)
+                                             const RF_String* str, [[maybe_unused]] const RF_InitHints* hints, RF_Error* error)
 {
     rf::LevenshteinWeightTable weights = *static_cast<rf::LevenshteinWeightTable*>(kwargs->context);
 
 #ifdef RAPIDFUZZ_MULTI_SCORERS
     if (LevenshteinMultiWeightSupport(weights)) {
         if (str_count != 1) {
+            int tier = levenshtein_init_tier<LEVENSHTEIN_SIMILARITY>(weights, str_count, str, hints);
+            if (tier >= 0)
+                return levenshtein_band_dispatch(tier, [&](auto band) {
+                    return multi_long_similarity_init<
+                        rf::experimental::MultiLevenshteinSmallBand<decltype(band)::value>, size_t>(
+                        self, error, str_count, str, weights);
+                });
+
             if (LevenshteinMultiLongWeightSupport(weights) &&
                 multi_string_longest_len(str_count, str) > multi_string_max_len)
                 return multi_long_similarity_init<rf::experimental::MultiLevenshteinLong, size_t>(
@@ -242,13 +349,21 @@ static inline double levenshtein_normalized_similarity_func(const RF_String& str
 }
 static inline bool LevenshteinNormalizedSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs* kwargs,
                                                        int64_t str_count, const RF_String* str,
-                                                       const RF_InitHints*, RF_Error* error)
+                                                       [[maybe_unused]] const RF_InitHints* hints, RF_Error* error)
 {
     rf::LevenshteinWeightTable weights = *static_cast<rf::LevenshteinWeightTable*>(kwargs->context);
 
 #ifdef RAPIDFUZZ_MULTI_SCORERS
     if (LevenshteinMultiWeightSupport(weights)) {
         if (str_count != 1) {
+            int tier = levenshtein_init_tier<LEVENSHTEIN_NORMALIZED_SIMILARITY>(weights, str_count, str, hints);
+            if (tier >= 0)
+                return levenshtein_band_dispatch(tier, [&](auto band) {
+                    return multi_long_normalized_similarity_init<
+                        rf::experimental::MultiLevenshteinSmallBand<decltype(band)::value>, double>(
+                        self, error, str_count, str, weights);
+                });
+
             if (LevenshteinMultiLongWeightSupport(weights) &&
                 multi_string_longest_len(str_count, str) > multi_string_max_len)
                 return multi_long_normalized_similarity_init<rf::experimental::MultiLevenshteinLong, double>(
