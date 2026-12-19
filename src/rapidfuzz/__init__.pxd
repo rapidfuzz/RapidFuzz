@@ -13,7 +13,6 @@ cdef extern from "rapidfuzz.h":
         RF_UINT64
 
     uint32_t RF_SCORER_FLAG_MULTI_STRING_INIT
-    uint32_t RF_SCORER_FLAG_MULTI_STRING_CALL
     uint32_t RF_SCORER_FLAG_RESULT_F64
     uint32_t RF_SCORER_FLAG_RESULT_I64
     uint32_t RF_SCORER_FLAG_RESULT_SIZE_T
@@ -68,7 +67,16 @@ cdef extern from "rapidfuzz.h":
         bool (*i64) (const RF_String*, const RF_String*, const RF_Kwargs*, int64_t, int64_t, int64_t*, RF_Error*) noexcept nogil
         bool (*sizet) (const RF_String*, const RF_String*, const RF_Kwargs*, size_t, size_t, size_t*, RF_Error*) noexcept nogil
 
-    ctypedef bool (*RF_ScorerFuncInit) (RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, RF_Error*) noexcept nogil
+    ctypedef union RF_ScoreBound:
+        double  f64
+        int64_t i64
+        size_t sizet
+
+    ctypedef struct RF_InitHints:
+        RF_ScoreBound score_cutoff
+        int64_t longest_other
+
+    ctypedef bool (*RF_ScorerFuncInit) (RF_ScorerFunc*, const RF_Kwargs*, int64_t, const RF_String*, const RF_InitHints*, RF_Error*) noexcept nogil
 
     ctypedef union _RF_RF_ScorerFlags_OptimalScore_union:
         double  f64
@@ -81,10 +89,7 @@ cdef extern from "rapidfuzz.h":
         size_t sizet
 
     ctypedef struct RF_MultiStringInfo:
-        int64_t short_max_len
-        int64_t short_batch
-        int64_t long_batch
-        int64_t long_min_count
+        int64_t max_batch
 
     ctypedef struct RF_ScorerFlags:
         uint32_t flags

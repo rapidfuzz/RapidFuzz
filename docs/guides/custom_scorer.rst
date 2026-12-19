@@ -76,7 +76,10 @@ A scorer is an ``RF_Scorer`` struct. The example only fills in three members, si
    Creates a scorer for one query, which is then compared with many choices, e.g. by ``extract`` and ``cdist``. It is
    optional: without it, RapidFuzz keeps a copy of the query and calls ``uncached_scorer_func`` for every choice.
    Provide it to precompute data for the query, e.g. to speed up the comparisons. The ``RF_String`` passed in is only
-   valid during the call, so a copy has to be made.
+   valid during the call, so a copy has to be made. The ``RF_InitHints`` are promises about the later calls: they never
+   pass a ``score_cutoff`` that is looser than ``hints->score_cutoff``, and never compare with a string longer than
+   ``hints->longest_other`` (unless it is -1). A scorer can use them to choose a faster implementation, and can ignore
+   them.
 
 Strings are passed as ``RF_String``: a view on memory with a character type (8 to 64 bit) and a length.
 Scores below ``score_cutoff`` should be reported as the worst score. A scorer that can stop early once it knows

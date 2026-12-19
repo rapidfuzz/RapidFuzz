@@ -97,7 +97,7 @@ cdef extern from "process_cpp.hpp":
     cdef bool is_lowest_score_worst[T](const RF_ScorerFlags* scorer_flags)
 
     cdef cppclass ExtractTopK[T]:
-        ExtractTopK(const RF_ScorerFlags*, RF_StringWrapper, int64_t, bool, T, T, T) except +CppExn2PyErr
+        ExtractTopK(const RF_ScorerFlags*, const RF_Kwargs*, RF_StringWrapper, int64_t, bool, T, T, T) except +CppExn2PyErr
         void add(const RF_Kwargs*, RF_Scorer*, const vector[RF_StringWrapper]&, int, T) except +CppExn2PyErr
         bool done()
         void finish() except +CppExn2PyErr
@@ -279,7 +279,7 @@ cdef list extract_topk(
         return []
 
     topk.reset(new ExtractTopK[ExtractScore](
-        scorer_flags, move(RF_StringWrapper(conv_sequence(query))), k, k == choices_len,
+        scorer_flags, scorer_kwargs, move(RF_StringWrapper(conv_sequence(query))), k, k == choices_len,
         score_cutoff, optimal_score, worst_score))
     while offset < choices_len:
         end = min(offset + chunk_size, choices_len)

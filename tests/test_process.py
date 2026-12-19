@@ -809,6 +809,43 @@ def test_cdist_levenshtein_long_strings(scorer, alphabet, workers):
         process.cdist(queries[10 : 10 + count], choices, scorer=scorer, workers=workers, dtype="float64")
 
 
+@pytest.mark.parametrize("score_cutoff", [0, 1, 3, 4, 7, 8, 15, 16, 40])
+@pytest.mark.parametrize("weights", [(1, 1, 1), (2, 2, 2)])
+@pytest.mark.parametrize("alphabet", ["ACGT", "abcdefghijklmnopqrstuvwxyz"])
+@pytest.mark.parametrize("workers", [1, 4])
+def test_cdist_levenshtein_small_cutoff(score_cutoff, weights, alphabet, workers):
+    """
+    small cutoffs use simd implementations, which only depend on the cutoff. They are used for strings
+    longer than 8 / 16 / 32 characters, so mix lengths around these limits and the limit of the short simd scorers
+    """
+    pytest.importorskip("numpy")
+
+    rng = random.Random(2)
+    base = "".join(rng.choices(alphabet, k=300))
+
+    def mutate(length):
+        chars = list(base[:length])
+        for _ in range(rng.randint(0, 8)):
+            if chars:
+                chars[rng.randrange(len(chars))] = rng.choice(alphabet)
+        return "".join(chars)
+
+    lengths = [0, 5, 8, 9, 16, 17, 32, 33, 64, 65, 100, 250]
+    queries = [mutate(rng.choice(lengths) + rng.randint(0, 2)) for _ in range(70)]
+    choices = [mutate(rng.choice(lengths) + rng.randint(0, 2)) for _ in range(40)]
+    kwargs = {
+        "scorer_kwargs": {"weights": weights},
+        "score_cutoff": score_cutoff * weights[0],
+        "workers": workers,
+    }
+
+    # the process.cdist test wrapper also checks the result against process_py.cdist
+    process.cdist(queries, choices, scorer=Levenshtein.distance, **kwargs)
+    process.cdist(queries, queries, scorer=Levenshtein.distance, **kwargs)
+    for count in (1, 3, 31, 33):
+        process.cdist(queries[:count], choices, scorer=Levenshtein.distance, **kwargs)
+
+
 @pytest.mark.parametrize(
     ("scorer", "dtype"),
     [(fuzz.ratio, None), (fuzz.ratio, "uint8"), (Levenshtein.distance, None), (fuzz.WRatio, None)],

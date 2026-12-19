@@ -42,22 +42,38 @@ static inline int64_t multi_string_batch_size()
 #endif
 }
 
+static inline int64_t multi_count_full_groups(int64_t count, int64_t longest_len)
+{
+    int64_t lane_bytes = longest_len <= 8 ? 1 : longest_len <= 16 ? 2 : longest_len <= 32 ? 4 : 8;
+    int64_t remainder = count % std::max<int64_t>(multi_string_batch_size() / lane_bytes, 1);
+    return remainder < 2 ? count - remainder : count;
+}
+
+static inline int64_t multi_count_short(const RF_Kwargs*, int64_t count, int64_t longest_len,
+                                        const RF_InitHints*)
+{
+    return longest_len <= multi_string_max_len ? multi_count_full_groups(count, longest_len) : 0;
+}
+
+static inline int64_t multi_count_long(const RF_Kwargs*, int64_t count, int64_t longest_len,
+                                       const RF_InitHints*)
+{
+    return multi_count_full_groups(count, longest_len);
+}
+
 /* marks a scorer supporting RF_ScorerFuncInit with multiple strings */
 static inline void SetMultiStringFlags(RF_ScorerFlags* scorer_flags)
 {
     scorer_flags->flags |= RF_SCORER_FLAG_MULTI_STRING_INIT;
-    scorer_flags->multi_string = {multi_string_max_len, multi_string_batch_size(), 0, 0};
+    scorer_flags->multi_string = {multi_string_batch_size(), multi_count_short};
 }
 
-static inline void SetMultiStringLongFlags(RF_ScorerFlags* scorer_flags, int64_t min_count)
+static inline void SetMultiStringLongFlags(RF_ScorerFlags* scorer_flags)
 {
 #ifdef RAPIDFUZZ_MULTI_SCORERS
-    /* a vector holds eight times fewer 64 bit than 8 bit lanes */
-    scorer_flags->multi_string.long_batch = multi_string_batch_size() / 8;
-    scorer_flags->multi_string.long_min_count = min_count;
+    scorer_flags->multi_string.multi_count = multi_count_long;
 #else
     (void)scorer_flags;
-    (void)min_count;
 #endif
 }
 
@@ -272,9 +288,11 @@ struct UncachedScorerContext {
  */
 template <typename T>
 static inline bool InitScorerFuncTyped(const RF_Scorer* scorer, RF_ScorerFunc* self, const RF_Kwargs* kwargs,
-                                       int64_t str_count, const RF_String* strings, RF_Error* error)
+                                       int64_t str_count, const RF_String* strings, const RF_InitHints* hints,
+                                       RF_Error* error)
 {
-    if (scorer->scorer_func_init) return scorer->scorer_func_init(self, kwargs, str_count, strings, error);
+    if (scorer->scorer_func_init)
+        return scorer->scorer_func_init(self, kwargs, str_count, strings, hints, error);
 
     return PyExceptionHandler(error, [&] {
         if (str_count != 1)
@@ -284,16 +302,48 @@ static inline bool InitScorerFuncTyped(const RF_Scorer* scorer, RF_ScorerFunc* s
     });
 }
 
-/* same, selecting the result type from the scorer flags */
+static inline RF_InitHints default_init_hints(const RF_ScorerFlags* flags)
+{
+    RF_InitHints hints;
+    if (flags->flags & RF_SCORER_FLAG_RESULT_F64)
+        hints.score_cutoff.f64 = flags->worst_score.f64;
+    else if (flags->flags & RF_SCORER_FLAG_RESULT_I64)
+        hints.score_cutoff.i64 = flags->worst_score.i64;
+    else
+        hints.score_cutoff.sizet = flags->worst_score.sizet;
+    hints.longest_other = -1;
+    return hints;
+}
+
+template <typename T>
+static inline RF_InitHints make_init_hints(T score_cutoff, int64_t longest_other = -1)
+{
+    RF_InitHints hints;
+    if constexpr (std::is_floating_point_v<T>)
+        hints.score_cutoff.f64 = score_cutoff;
+    else if constexpr (std::is_same_v<T, int64_t>)
+        hints.score_cutoff.i64 = score_cutoff;
+    else
+        hints.score_cutoff.sizet = score_cutoff;
+    hints.longest_other = longest_other;
+    return hints;
+}
+
 static inline bool InitScorerFunc(const RF_Scorer* scorer, const RF_ScorerFlags* flags, RF_ScorerFunc* self,
                                   const RF_Kwargs* kwargs, int64_t str_count, const RF_String* strings,
-                                  RF_Error* error)
+                                  const RF_InitHints* hints, RF_Error* error)
 {
+    RF_InitHints default_hints;
+    if (!hints) {
+        default_hints = default_init_hints(flags);
+        hints = &default_hints;
+    }
+
     if (flags->flags & RF_SCORER_FLAG_RESULT_F64)
-        return InitScorerFuncTyped<double>(scorer, self, kwargs, str_count, strings, error);
+        return InitScorerFuncTyped<double>(scorer, self, kwargs, str_count, strings, hints, error);
     if (flags->flags & RF_SCORER_FLAG_RESULT_I64)
-        return InitScorerFuncTyped<int64_t>(scorer, self, kwargs, str_count, strings, error);
-    return InitScorerFuncTyped<size_t>(scorer, self, kwargs, str_count, strings, error);
+        return InitScorerFuncTyped<int64_t>(scorer, self, kwargs, str_count, strings, hints, error);
+    return InitScorerFuncTyped<size_t>(scorer, self, kwargs, str_count, strings, hints, error);
 }
 
 #define LIST_OF_CASES()                                                                                      \

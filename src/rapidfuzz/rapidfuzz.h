@@ -159,9 +159,8 @@ typedef struct _RF_ScorerFunc {
      * @param[in] str string to calculate distance with `strings` passed into `ctor`
      * @param[in] score_cutoff argument for a score threshold
      * @param[in] score_hint argument for an expected score to improve the performance
-     * @param[out] result array for the results of the calculation. It has to hold `str_count` elements,
-     * rounded up to a multiple of RF_MultiStringInfo::short_batch (or long_batch) when the scorer was created
-     * with multiple strings, since multi string scorers may write results for whole simd vectors
+     * @param[out] result array for the results. Holds `str_count` elements, rounded up to a multiple of
+     * RF_MultiStringInfo::max_batch for multi string scorers (they write whole simd vectors)
      *
      * @param[out] error only filled on failure
      *
@@ -198,6 +197,24 @@ typedef union _RF_UncachedScorerFunc {
                   size_t score_hint, size_t* result, RF_Error* error);
 } RF_UncachedScorerFunc;
 
+/** score bound, the member used is given by RF_SCORER_FLAG_RESULT_* */
+typedef union _RF_ScoreBound {
+    double f64;
+    int64_t i64;
+    size_t sizet;
+} RF_ScoreBound;
+
+/**
+ * @brief promises about the later calls of a scorer, which let it pick a faster implementation.
+ * The scorer may return wrong results when they are violated.
+ */
+typedef struct _RF_InitHints {
+    /** no later call uses a looser score_cutoff. The worst score of the scorer means no bound */
+    RF_ScoreBound score_cutoff;
+    /** length of the longest string the scorer is called with, -1 when unknown */
+    int64_t longest_other;
+} RF_InitHints;
+
 /**
  * @brief construct RF_ScorerFunc.
  *
@@ -206,29 +223,18 @@ typedef union _RF_UncachedScorerFunc {
  * @param[in] str_count size of the strings array can only be != 1 if
  *                      RF_SCORER_FLAG_MULTI_STRING is set
  * @param[in] strings array of strings to compare in distance function
+ * @param[in] hints promises about the later calls. Never NULL
  * @param[out] error only filled on failure
  *
  * @return true on success and false on failure with error filled. No Python exception is set. Can be
  * called without holding the GIL and from threads that are not known to Python.
  */
 typedef bool (*RF_ScorerFuncInit)(RF_ScorerFunc* self, const RF_Kwargs* kwargs, int64_t str_count,
-                                  const RF_String* strings, RF_Error* error);
+                                  const RF_String* strings, const RF_InitHints* hints, RF_Error* error);
 
-/* EXPERIMENTAL: the multi string support (this flag, RF_SCORER_FLAG_MULTI_STRING_CALL and
- * RF_MultiStringInfo) is subject to change or removal in any release, including minor and patch releases.
- * Do not rely on it outside of RapidFuzz itself until it is declared stable.
- *
- * RF_ScorerFuncInit supports str_count != 1.
- * This is useful for scorers which have SIMD support
- */
+/* EXPERIMENTAL (may change in any release): RF_ScorerFuncInit supports str_count != 1.
+ * Useful for scorers with SIMD support */
 #define RF_SCORER_FLAG_MULTI_STRING_INIT ((uint32_t)1 << 0)
-
-/* EXPERIMENTAL: see RF_SCORER_FLAG_MULTI_STRING_INIT
- *
- * RF_ScorerFunc::call can be called with str_count != 1
- * This is useful for scorers which have SIMD support
- */
-#define RF_SCORER_FLAG_MULTI_STRING_CALL ((uint32_t)1 << 1)
 
 /* scorer returns result as double */
 #define RF_SCORER_FLAG_RESULT_F64 ((uint32_t)1 << 5)
@@ -251,26 +257,20 @@ typedef bool (*RF_ScorerFuncInit)(RF_ScorerFunc* self, const RF_Kwargs* kwargs, 
 #define RF_SCORER_NONE_IS_WORST_SCORE ((uint32_t)1 << 13)
 
 /**
- * @brief EXPERIMENTAL: describes how a scorer can be called with multiple strings at once. Only used with
- * RF_SCORER_FLAG_MULTI_STRING_INIT.
- *
- * This struct, its fields and their meaning are subject to change or removal in any release, including
- * minor and patch releases. More experience is required before external code can depend on it.
- *
- * A scorer accepts strings of any length in RF_ScorerFuncInit, and picks its implementation from the
- * strings it receives. The values below tell the caller, which strings are worth passing as a batch, since
- * a scorer which has to fall back to the scalar implementation can not be spread over threads as well.
- * Results are always written for multiples of the batch size that applies to the strings.
+ * @brief EXPERIMENTAL (may change in any release): how a scorer is called with multiple strings.
+ * Only used with RF_SCORER_FLAG_MULTI_STRING_INIT. The scorer picks its implementation from the strings,
+ * hints and kwargs it receives.
  */
 typedef struct {
-    /** strings up to this length use the short (8/16/32-bit lane) implementation */
-    int64_t short_max_len;
-    /** batch size of the short implementation. Results are written for multiples of it */
-    int64_t short_batch;
-    /** batch size (64-bit lanes) for strings longer than short_max_len. 0: no long implementation */
-    int64_t long_batch;
-    /** batches of the long implementation with fewer strings than this are faster using scalar code */
-    int64_t long_min_count;
+    /** upper bound of the batch sizes (strings per simd vector) of the scorer's implementations */
+    int64_t max_batch;
+    /**
+     * How many of the first `count` strings of a block (sorted by length, longest is `longest_len`) the
+     * scorer wants in one RF_ScorerFuncInit call. The rest are passed one at a time. 0 or 1: all one at a
+     * time.
+     */
+    int64_t (*multi_count)(const RF_Kwargs* kwargs, int64_t count, int64_t longest_len,
+                           const RF_InitHints* hints);
 } RF_MultiStringInfo;
 
 /**
@@ -330,7 +330,7 @@ typedef bool (*RF_GetScorerFlags)(const RF_Kwargs* kwargs, RF_ScorerFlags* score
  * RF_Kwargs outlive the RF_ScorerFunc.
  */
 typedef struct {
-#define SCORER_STRUCT_VERSION ((uint32_t)4)
+#define SCORER_STRUCT_VERSION ((uint32_t)5)
     uint32_t version;                   /**< version number of the structure. Set to SCORER_STRUCT_VERSION */
     RF_KwargsInit kwargs_init;          /**< keyword argument constructor (optional) */
     RF_GetScorerFlags get_scorer_flags; /**< function to retrieve the flags of the scorer (optional) */

@@ -2,6 +2,12 @@ Changelog
 ---------
 [Unreleased]
 ^^^^^^^^^^^^
+Breaking Changes
+~~~~~~~~~~~~~~~~
+* ``SCORER_STRUCT_VERSION`` is now 5, scorers using older versions are called through Python.
+  ``RF_ScorerFuncInit`` receives ``RF_InitHints``: a bound for the ``score_cutoff`` of later calls and the length of the
+  longest string they compare with.
+
 Performance
 ~~~~~~~~~~~
 * ``DamerauLevenshtein`` uses a bit-parallel implementation, which is significantly faster.
@@ -9,6 +15,8 @@ Performance
 * the pure Python fallback of ``DamerauLevenshtein`` uses the bit-parallel algorithm, which is significantly faster
 * ``DamerauLevenshtein`` scorers compare multiple strings in parallel using SIMD
   in ``process.cdist`` / ``process.extract`` and friends.
+* ``process.cdist``, ``process.cpdist`` and the other matrix functions are faster for ``Levenshtein.distance`` with small
+  ``score_cutoff`` (<= 15), by using a SIMD implementation depending on the cutoff instead of the string length
 
 [4.0.1] - 2026-12-17
 ^^^^^^^^^^^^^^^^^^^^
