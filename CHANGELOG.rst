@@ -1,5 +1,15 @@
 Changelog
 ---------
+[Unreleased]
+^^^^^^^^^^^^
+Performance
+~~~~~~~~~~~
+* ``DamerauLevenshtein`` uses a bit-parallel implementation, which is significantly faster.
+  Strings with a ``score_cutoff`` that is small compared to their length still use
+  the banded algorithm
+* ``DamerauLevenshtein`` scorers compare multiple strings of up to 64 characters in parallel using SIMD
+  in ``process.cdist`` / ``process.extract`` and friends.
+
 [4.0.1] - 2026-12-17
 ^^^^^^^^^^^^^^^^^^^^
 Performance

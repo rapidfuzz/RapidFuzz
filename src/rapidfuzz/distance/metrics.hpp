@@ -247,7 +247,21 @@ static inline RF_UncachedScorerFunc UncachedDamerauLevenshteinDistanceFuncInit()
 static inline bool DamerauLevenshteinDistanceInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                   const RF_String* str, RF_Error* error)
 {
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    if (str_count != 1)
+        return multi_distance_init<rf::experimental::MultiDamerauLevenshtein, size_t>(self, error, str_count, str);
+#endif
+
     return distance_init<rf::CachedDamerauLevenshtein, size_t>(self, error, str_count, str);
+}
+
+static inline bool DamerauLevenshteinMultiStringSupport(const RF_Kwargs*)
+{
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    return true;
+#else
+    return false;
+#endif
 }
 
 static inline double damerau_levenshtein_normalized_distance_func(const RF_String& str1,
@@ -261,6 +275,11 @@ static inline bool DamerauLevenshteinNormalizedDistanceInit(RF_ScorerFunc* self,
                                                             int64_t str_count, const RF_String* str,
                                                             RF_Error* error)
 {
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    if (str_count != 1)
+        return multi_normalized_distance_init<rf::experimental::MultiDamerauLevenshtein, double>(self, error, str_count, str);
+#endif
+
     return normalized_distance_init<rf::CachedDamerauLevenshtein, double>(self, error, str_count, str);
 }
 static inline RF_UncachedScorerFunc UncachedDamerauLevenshteinNormalizedDistanceFuncInit()
@@ -286,6 +305,11 @@ static inline size_t damerau_levenshtein_similarity_func(const RF_String& str1, 
 static inline bool DamerauLevenshteinSimilarityInit(RF_ScorerFunc* self, const RF_Kwargs*, int64_t str_count,
                                                     const RF_String* str, RF_Error* error)
 {
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    if (str_count != 1)
+        return multi_similarity_init<rf::experimental::MultiDamerauLevenshtein, size_t>(self, error, str_count, str);
+#endif
+
     return similarity_init<rf::CachedDamerauLevenshtein, size_t>(self, error, str_count, str);
 }
 
@@ -313,6 +337,11 @@ static inline bool DamerauLevenshteinNormalizedSimilarityInit(RF_ScorerFunc* sel
                                                               int64_t str_count, const RF_String* str,
                                                               RF_Error* error)
 {
+#ifdef RAPIDFUZZ_MULTI_SCORERS
+    if (str_count != 1)
+        return multi_normalized_similarity_init<rf::experimental::MultiDamerauLevenshtein, double>(self, error, str_count, str);
+#endif
+
     return normalized_similarity_init<rf::CachedDamerauLevenshtein, double>(self, error, str_count, str);
 }
 
