@@ -14,50 +14,61 @@ from rapidfuzz._utils import is_none, setupPandas
 from rapidfuzz.distance._initialize_py import Editop, Editops
 
 
-def _damerau_levenshtein_distance_zhao(s1, s2):
-    maxVal = max(len(s1), len(s2)) + 1
-    last_row_id = {}
-    last_row_id_get = last_row_id.get
-    size = len(s2) + 2
-    FR = [maxVal] * size
-    R1 = [maxVal] * size
-    R = list(range(size))
-    R[-1] = maxVal
+def _damerau_levenshtein_distance_bitparallel(s1, s2):
+    """
+    Bit-parallel unrestricted Damerau-Levenshtein distance, based on
+    "An O(N) bit-parallel algorithm for the unrestricted Damerau-Levenshtein distance"
+    from Heikki Vesalainen (2026, https://doi.org/10.5281/zenodo.19255200).
+    The whole of s1 is stored in a single Python integer, so no blocks are required.
+    """
+    prefix_len, suffix_len = common_affix(s1, s2)
+    s1 = s1[prefix_len : len(s1) - suffix_len]
+    s2 = s2[prefix_len : len(s2) - suffix_len]
 
-    for i in range(1, len(s1) + 1):
-        R, R1 = R1, R
-        last_col_id = -1
-        last_i2l1 = R[0]
-        R[0] = i
-        T = maxVal
+    # the bit vectors are as long as s1, so s1 is the longer string and s2 is iterated
+    if len(s1) < len(s2):
+        s1, s2 = s2, s1
+    if not s2:
+        return len(s1)
 
-        for j in range(1, len(s2) + 1):
-            diag = R1[j - 1] + (s1[i - 1] != s2[j - 1])
-            left = R[j - 1] + 1
-            up = R1[j] + 1
-            temp = min(diag, left, up)
+    PM = {}
+    for i, ch in enumerate(s1):
+        PM[ch] = PM.get(ch, 0) | (1 << i)
 
-            if s1[i - 1] == s2[j - 1]:
-                last_col_id = j  # last occurrence of s1_i
-                FR[j] = R1[j - 2]  # save H_k-1,j-2
-                T = last_i2l1  # save H_i-2,l-1
-            else:
-                k = last_row_id_get(s2[j - 1], -1)
-                l = last_col_id  # noqa:  E741
+    len1 = len(s1)
+    mask = (1 << len1) - 1
+    last = 1 << (len1 - 1)
+    VP = mask
+    VN = 0
+    PM_old = 0
+    TX = 0
+    TXI = 0
+    dist = len1
 
-                if (j - l) == 1:
-                    transpose = FR[j] + (i - k)
-                    temp = min(temp, transpose)
-                elif (i - k) == 1:
-                    transpose = T + (j - l)
-                    temp = min(temp, transpose)
+    for ch in s2:
+        PM_j = PM.get(ch, 0)
 
-            last_i2l1 = R[j]
-            R[j] = temp
+        # transposition with deletions in between (carry through VP) / insertions in between
+        TXD = PM_old & (((PM_j & ~TX) << 1) + (VP & ~(PM_old | PM_j)))
+        TX = (TXD | ((TXI & PM_j) << 1)) & mask
 
-        last_row_id[s1[i - 1]] = i
+        D0 = ((((PM_j & VP) + VP) ^ VP) | PM_j | VN | TX) & mask
+        HP = (VN | ~(D0 | VP)) & mask
+        HN = VP & D0
+        TXI = ((PM_j >> 1) & ~TX) | (TXI & HP)
 
-    return R[len(s2)]
+        if HP & last:
+            dist += 1
+        elif HN & last:
+            dist -= 1
+
+        HP = (HP << 1) | 1
+        HN <<= 1
+        VP = (HN | ~(D0 | HP)) & mask
+        VN = HP & D0 & mask
+        PM_old = PM_j
+
+    return dist
 
 
 def distance(
@@ -108,7 +119,7 @@ def distance(
 
 
 def _distance(s1, s2, *, score_cutoff=None):
-    dist = _damerau_levenshtein_distance_zhao(s1, s2)
+    dist = _damerau_levenshtein_distance_bitparallel(s1, s2)
     return dist if (score_cutoff is None or dist <= score_cutoff) else score_cutoff + 1
 
 

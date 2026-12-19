@@ -6,6 +6,7 @@ Performance
 ~~~~~~~~~~~
 * ``DamerauLevenshtein`` uses a bit-parallel implementation, which is significantly faster.
   With a ``score_cutoff`` only the blocks inside of the Ukkonen band are calculated
+* the pure Python fallback of ``DamerauLevenshtein`` uses the bit-parallel algorithm, which is significantly faster
 * ``DamerauLevenshtein`` scorers compare multiple strings in parallel using SIMD
   in ``process.cdist`` / ``process.extract`` and friends.
 
