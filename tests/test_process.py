@@ -2076,6 +2076,48 @@ def test_cdist_length_skip_at_cutoff(scorer, scorer_kwargs):
 
 
 @pytest.mark.parametrize("impl", [process_cpp, process_py])
+@pytest.mark.parametrize("processor", [None, default_process, str.lower])
+@pytest.mark.parametrize("missing", [None, float("nan")])
+def test_matcher_none_integer_scorers(impl, processor, missing):
+    """
+    None is never matched by scorers returning integers either, which have no worst score for it
+    """
+    np = pytest.importorskip("numpy")
+    worst = np.iinfo(np.uint64).max
+    choices = ["apple", missing, "apply"]
+    queries = ["apple", missing]
+
+    matcher = impl.Matcher(choices, Levenshtein.distance, processor=processor)
+    res = matcher.topk(queries, k=3)
+    assert res.indices.tolist() == [[0, 2, -1], [-1, -1, -1]]
+    assert res.scores.tolist() == [[0, 1, worst], [worst, worst, worst]]
+    assert matcher.topk(exclude_self=True).indices.tolist() == [[2], [-1], [0]]
+
+    res = matcher.within(queries, score_cutoff=10)
+    assert res.indptr.tolist() == [0, 2, 2]
+    assert res.indices.tolist() == [0, 2]
+    assert res.scores.tolist() == [0, 1]
+    assert matcher.within(score_cutoff=10, exclude_self=True).indptr.tolist() == [0, 1, 1, 2]
+
+    res = matcher.best(queries)
+    assert res.indptr.tolist() == [0, 1, 1]
+    assert res.indices.tolist() == [0]
+    assert matcher.best(exclude_self=True).indices.tolist() == [2, 0]
+
+    res = impl.Matcher(choices, Levenshtein.similarity, processor=processor).topk(queries, k=3)
+    assert res.indices.tolist() == [[0, 2, -1], [-1, -1, -1]]
+    assert res.scores.tolist() == [[5, 4, 0], [0, 0, 0]]
+
+    # a matrix has no place for a missing score
+    with pytest.raises((TypeError, ValueError)):
+        matcher.all(["apple"])
+    with pytest.raises((TypeError, ValueError)):
+        matcher.all()
+    with pytest.raises((TypeError, ValueError)):
+        impl.Matcher(["apple"], Levenshtein.distance, processor=processor).all([missing])
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
 def test_matcher_best_edge_cases(impl):
     np = pytest.importorskip("numpy")
     res = impl.Matcher([], fuzz.ratio).best(["a", None])

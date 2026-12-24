@@ -1171,10 +1171,20 @@ cdef class Matcher:
         self._scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
         InitKwargs(self._scorer_context, &self._kwargs_context.kwargs, self._scorer_kwargs)
         GetScorerFlags(self._scorer_context, &self._kwargs_context.kwargs, &self._scorer_flags)
-        self._proc_choices = preprocess(&self._scorer_flags, self.choices, processor, 1)
+        # topk, within and best never match None, so only all has to reject it
+        self._proc_choices = preprocess(&self._scorer_flags, self.choices, processor, 1, skip_none=True)
 
     def __len__(self):
         return self._proc_choices.size()
+
+    cdef int _reject_none_choices(self) except -1:
+        """None choices have no score in a matrix, unless the scorer has a worst score for them"""
+        cdef size_t i
+        if not self._scorer_flags.flags & RF_SCORER_NONE_IS_WORST_SCORE:
+            for i in range(self._proc_choices.size()):
+                if self._proc_choices[i].is_none():
+                    raise ValueError(f"passed unsupported element {self.choices[i]}")
+        return 0
 
     def all(self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1, out=None):
         cdef vector[RF_StringWrapper] proc_queries
@@ -1182,6 +1192,7 @@ cdef class Matcher:
         cdef int c_workers = PyNumber_Index(workers)
 
         setupPandas()
+        self._reject_none_choices()
 
         if queries is None:
             # scorer(choices[i], choices[j]) == scorer(choices[j], choices[i]), so only half of the matrix is computed
@@ -1215,7 +1226,7 @@ cdef class Matcher:
         if queries is not None:
             if exclude_self:
                 raise ValueError("exclude_self is only supported when comparing the choices with themselves")
-            proc_queries = preprocess(flags, queries, self._processor, c_workers)
+            proc_queries = preprocess(flags, queries, self._processor, c_workers, skip_none=True)
             queries_ptr = &proc_queries
 
         if flags.flags & RF_SCORER_FLAG_RESULT_F64:
@@ -1263,7 +1274,7 @@ cdef class Matcher:
         else:
             if exclude_self:
                 raise ValueError("exclude_self is only supported when comparing the choices with themselves")
-            proc_queries = preprocess(flags, queries, self._processor, c_workers)
+            proc_queries = preprocess(flags, queries, self._processor, c_workers, skip_none=True)
             queries_ptr = &proc_queries
 
         if flags.flags & RF_SCORER_FLAG_RESULT_F64:
@@ -1306,7 +1317,7 @@ cdef class Matcher:
         if queries is not None:
             if exclude_self:
                 raise ValueError("exclude_self is only supported when comparing the choices with themselves")
-            proc_queries = preprocess(flags, queries, self._processor, c_workers)
+            proc_queries = preprocess(flags, queries, self._processor, c_workers, skip_none=True)
             queries_ptr = &proc_queries
 
         if flags.flags & RF_SCORER_FLAG_RESULT_F64:

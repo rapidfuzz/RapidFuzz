@@ -8,6 +8,11 @@ Breaking Changes
   ``RF_ScorerFuncInit`` receives ``RF_InitHints``: a bound for the ``score_cutoff`` of later calls and the length of the
   longest string they compare with.
 
+Fixed
+~~~~~
+* ``process.Matcher`` ignores ``None`` choices and queries in ``topk``, ``within`` and ``best`` for scorers returning
+  integers, e.g. ``Levenshtein.distance``. Previously they raised a ``ValueError``
+
 Performance
 ~~~~~~~~~~~
 * ``DamerauLevenshtein`` uses a bit-parallel implementation, which is significantly faster.
