@@ -245,6 +245,7 @@ cdef extern from "cpp_common.hpp":
         RF_StringWrapper()
         RF_StringWrapper(RF_String)
         RF_StringWrapper(RF_String, object)
+        bool is_none() const
 
     cdef cppclass RF_KwargsWrapper:
         RF_Kwargs kwargs
