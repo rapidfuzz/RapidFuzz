@@ -162,6 +162,29 @@ def test_alignment_ties(s1, s2, weights, res):
     assert smith_waterman_alignment(s1, s2, weights=weights) == ScoreAlignment(*res)
 
 
+@pytest.mark.parametrize(
+    ("s1", "s2", "weights", "expected"),
+    [
+        ("cat", "cat and cat", (1, -1, -1), (3, 0, 3, 0, 3)),
+        ("cat and cat", "cat", (1, -1, -1), (3, 0, 3, 0, 3)),
+        ("cat", "dog; cat; cat", (2, -1, -1), (6, 0, 3, 5, 8)),
+        # A zero gap penalty permits a maximum-scoring noncontiguous alignment,
+        # even when the shorter string is not a substring of the longer one.
+        ("ab", "aXb and ab", (2, -1, 0), (4, 0, 2, 0, 3)),
+        ("aXb and ab", "ab", (2, -1, 0), (4, 0, 3, 0, 2)),
+        ("猫", "猫和猫", (1, -1, -1), (1, 0, 1, 0, 1)),
+        ("", "cat", (2, -1, -1), (0, 0, 0, 0, 0)),
+    ],
+)
+def test_maximum_score_alignment(s1, s2, weights, expected):
+    score = expected[0]
+    assert SmithWaterman.similarity(s1, s2, weights=weights, score_cutoff=score) == score
+    assert SmithWaterman.similarity(s1, s2, weights=weights, score_cutoff=score + 1) == 0
+    assert smith_waterman_alignment(s1, s2, weights=weights, score_cutoff=score) == ScoreAlignment(*expected)
+    assert smith_waterman_alignment(s1, s2, weights=weights, score_cutoff=score + 1) is None
+    assert SmithWaterman.distance(s1, s2, weights=weights, score_cutoff=0) == 0
+
+
 @pytest.mark.parametrize("seed", range(5))
 def test_alignment_random(seed):
     rng = random.Random(seed)
