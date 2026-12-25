@@ -171,6 +171,11 @@ def similarity(
 
 def _similarity(s1, s2, *, weights=(1, -1, -1), score_cutoff=None):
     match, mismatch, gap = _check_weights(weights)
+    # No alignment can score more than one match per character of the shorter string.
+    maximum = _smith_waterman_maximum(len(s1), len(s2), match)
+    if maximum == 0 or (score_cutoff is not None and score_cutoff > maximum):
+        return 0
+
     # best score of an alignment that ends at the current character of s2 and each character of s1
     cache = [0] * len(s1)
     sim = 0
@@ -180,7 +185,10 @@ def _similarity(s1, s2, *, weights=(1, -1, -1), score_cutoff=None):
         for i, ch1 in enumerate(s1):
             up = cache[i]
             score = max(diag + (match if ch1 == ch2 else mismatch), up + gap, left + gap, 0)
-            sim = max(sim, score)
+            if score > sim:
+                if score == maximum:
+                    return score
+                sim = score
             cache[i] = score
             diag = up
             left = score
@@ -386,6 +394,12 @@ def alignment(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    maximum = _smith_waterman_maximum(len(s1), len(s2), match)
+    if score_cutoff is not None and score_cutoff > maximum:
+        return None
+    if maximum == 0:
+        return ScoreAlignment(0, 0, 0, 0, 0)
+
     # best alignment that ends at the current character of s2 and each position in s1:
     # its score and where it starts in s1 and s2
     scores = [0] * (len(s1) + 1)
@@ -416,6 +430,9 @@ def alignment(
 
             if score > res.score:
                 res = ScoreAlignment(score, s1_start, s1_pos + 1, s2_start, s2_pos + 1)
+                # The traversal order already selects the first alignment at a given score.
+                if score == maximum:
+                    return res
 
     if score_cutoff is None or res.score >= score_cutoff:
         return res
