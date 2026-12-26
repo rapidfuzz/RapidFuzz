@@ -260,6 +260,7 @@ def extractOne(
 
     None
         When no choice has a `similarity >= score_cutoff`/`distance <= score_cutoff` None is returned
+        This includes calls without a score_cutoff when there is nothing to compare, e.g. because choices is empty
 
     Examples
     --------
