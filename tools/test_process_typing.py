@@ -193,6 +193,13 @@ def test_cdist():
     _a = process.cdist([""], [list("")], scorer=valid_scorer_str1)  # type: ignore [arg-type]
     _a = process.cdist([list("")], [""], scorer=valid_scorer_seq1)
     _a = process.cdist([""], [list("")], scorer=valid_scorer_seq1)
+    # the length has to be known in advance, so iterators are not supported
+    _a = process.cdist(iter([""]), [""])  # type: ignore [call-overload]
+    _a = process.cdist([""], iter([""]))  # type: ignore [call-overload]
+    _a = process.cdist(iter([""]), [""], processor=string_preprocessor)  # type: ignore [call-overload]
+    _a = process.cdist(iter([""]), [""], scorer=Levenshtein.distance)  # type: ignore [call-overload]
+    _a = process.cdist({""}, {"": 1}.keys())
+    _a = process.cdist(np.array([""]), ("",))
 
 
 def test_cpdist():
@@ -221,3 +228,10 @@ def test_cpdist():
     _a = process.cpdist([""], [list("")], scorer=valid_scorer_str1)  # type: ignore [arg-type]
     _a = process.cpdist([list("")], [""], scorer=valid_scorer_seq1)
     _a = process.cpdist([""], [list("")], scorer=valid_scorer_seq1)
+    # the length has to be known in advance, so iterators are not supported
+    _a = process.cpdist(iter([""]), [""])  # type: ignore [call-overload]
+    _a = process.cpdist([""], iter([""]))  # type: ignore [call-overload]
+    _a = process.cpdist(iter([""]), [""], processor=string_preprocessor)  # type: ignore [call-overload]
+    _a = process.cpdist(iter([""]), [""], scorer=Levenshtein.distance)  # type: ignore [call-overload]
+    _a = process.cpdist({""}, {"": 1}.keys())
+    _a = process.cpdist(np.array([""]), ("",))

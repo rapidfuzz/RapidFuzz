@@ -14,6 +14,8 @@ Fixed
   integers, e.g. ``Levenshtein.distance``. Previously they raised a ``ValueError``
 * the type hints of ``process.extractOne`` include ``None`` again when no ``score_cutoff`` is provided, since it is
   returned e.g. for empty choices
+* the type hints of ``process.cdist`` and ``process.cpdist`` require a ``Collection`` like the documentation, instead of
+  accepting iterators, which raise a ``TypeError``
 
 Added
 ~~~~~

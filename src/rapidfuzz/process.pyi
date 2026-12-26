@@ -340,8 +340,8 @@ try:
 
     @overload
     def cdist(
-        queries: Iterable[Sequence[Hashable] | None],
-        choices: Iterable[Sequence[Hashable] | None],
+        queries: Collection[Sequence[Hashable] | None],
+        choices: Collection[Sequence[Hashable] | None],
         *,
         scorer: _Scorer[Sequence[Hashable], Sequence[Hashable], float, float] = ratio,
         processor: None = None,
@@ -355,8 +355,8 @@ try:
     ) -> npt.NDArray[Any]: ...
     @overload
     def cdist(
-        queries: Iterable[_UnprocessedType1 | None],
-        choices: Iterable[_UnprocessedType2 | None],
+        queries: Collection[_UnprocessedType1 | None],
+        choices: Collection[_UnprocessedType2 | None],
         *,
         scorer: _Scorer[Sequence[Hashable], Sequence[Hashable], float, float] = ratio,
         processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
@@ -370,8 +370,8 @@ try:
     ) -> npt.NDArray[Any]: ...
     @overload
     def cdist(
-        queries: Iterable[_StringType1 | None],
-        choices: Iterable[_StringType2 | None],
+        queries: Collection[_StringType1 | None],
+        choices: Collection[_StringType2 | None],
         *,
         scorer: _Scorer[_StringType1, _StringType2, _ResultType, _ResultType],
         processor: None = None,
@@ -385,8 +385,8 @@ try:
     ) -> npt.NDArray[Any]: ...
     @overload
     def cdist(
-        queries: Iterable[_UnprocessedType1 | None],
-        choices: Iterable[_UnprocessedType2 | None],
+        queries: Collection[_UnprocessedType1 | None],
+        choices: Collection[_UnprocessedType2 | None],
         *,
         scorer: _Scorer[_StringType1, _StringType1, _ResultType, _ResultType],
         processor: Callable[[_UnprocessedType1 | _UnprocessedType2], _StringType1],
@@ -400,8 +400,8 @@ try:
     ) -> npt.NDArray[Any]: ...
     @overload
     def cpdist(
-        queries: Iterable[Sequence[Hashable] | None],
-        choices: Iterable[Sequence[Hashable] | None],
+        queries: Collection[Sequence[Hashable] | None],
+        choices: Collection[Sequence[Hashable] | None],
         *,
         scorer: _Scorer[Sequence[Hashable], Sequence[Hashable], float, float] = ratio,
         processor: None = None,
@@ -414,8 +414,8 @@ try:
     ) -> npt.NDArray[Any]: ...
     @overload
     def cpdist(
-        queries: Iterable[_UnprocessedType1 | None],
-        choices: Iterable[_UnprocessedType2 | None],
+        queries: Collection[_UnprocessedType1 | None],
+        choices: Collection[_UnprocessedType2 | None],
         *,
         scorer: _Scorer[Sequence[Hashable], Sequence[Hashable], float, float] = ratio,
         processor: Callable[[_UnprocessedType1 | _UnprocessedType2], Sequence[Hashable]],
@@ -428,8 +428,8 @@ try:
     ) -> npt.NDArray[Any]: ...
     @overload
     def cpdist(
-        queries: Iterable[_StringType1 | None],
-        choices: Iterable[_StringType2 | None],
+        queries: Collection[_StringType1 | None],
+        choices: Collection[_StringType2 | None],
         *,
         scorer: _Scorer[_StringType1, _StringType2, _ResultType, _ResultType],
         processor: None = None,
@@ -442,8 +442,8 @@ try:
     ) -> npt.NDArray[Any]: ...
     @overload
     def cpdist(
-        queries: Iterable[_UnprocessedType1 | None],
-        choices: Iterable[_UnprocessedType2 | None],
+        queries: Collection[_UnprocessedType1 | None],
+        choices: Collection[_UnprocessedType2 | None],
         *,
         scorer: _Scorer[_StringType1, _StringType1, _ResultType, _ResultType],
         processor: Callable[[_UnprocessedType1 | _UnprocessedType2], _StringType1],
