@@ -13,6 +13,10 @@ Fixed
 * the type hints of ``process.extractOne`` include ``None`` again when no ``score_cutoff`` is provided, since it is
   returned e.g. for empty choices
 
+Added
+~~~~~
+* added android and ios wheels
+
 Performance
 ~~~~~~~~~~~
 * ``DamerauLevenshtein`` uses a bit-parallel implementation, which is significantly faster.

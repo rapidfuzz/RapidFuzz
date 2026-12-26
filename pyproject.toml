@@ -217,3 +217,12 @@ enable = ["pypy"]
 # wheels for all target platforms
 test-requires = ["pytest", "hypothesis==6.155.7"]
 test-command = "pytest {package}/tests"
+
+[tool.cibuildwheel.android]
+test-sources = ["pyproject.toml", "tests"]
+test-command = "python -m pytest tests"
+
+[tool.cibuildwheel.ios]
+xbuild-tools = ["cmake", "ninja"]
+test-sources = ["pyproject.toml", "tests"]
+test-command = "python -m pytest tests"
