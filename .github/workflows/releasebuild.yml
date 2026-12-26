@@ -84,15 +84,15 @@ jobs:
           - os: macos-arm
             # macos-14+ (including latest) are ARM64 runners
             runs-on: macos-latest
-          #- os: android-intel
-          #  runs-on: ubuntu-latest
-          #  platform: android
-          #- os: android-arm
-          #  # GitHub Actions doesn't currently support the Android emulator on any ARM
-          #  # runner. So we build on a non-ARM runner, which will skip the tests.
-          #  runs-on: ubuntu-latest
-          #  platform: android
-          #  archs: arm64_v8a
+          - os: android-intel
+            runs-on: ubuntu-latest
+            platform: android
+          - os: android-arm
+            # GitHub Actions doesn't currently support the Android emulator on any ARM
+            # runner. So we build on a non-ARM runner, which will skip the tests.
+            runs-on: ubuntu-latest
+            platform: android
+            archs: arm64_v8a
           #- os: ios
           #  runs-on: macos-latest
           #  platform: ios
