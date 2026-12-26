@@ -217,3 +217,8 @@ enable = ["pypy"]
 # wheels for all target platforms
 test-requires = ["pytest", "hypothesis==6.155.7"]
 test-command = "pytest {package}/tests"
+
+[tool.cibuildwheel.android]
+# the source directory is not visible on the emulator, so copy the tests over
+test-sources = ["pyproject.toml", "tests"]
+test-command = "python -m pytest tests"
