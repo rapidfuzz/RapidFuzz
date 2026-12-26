@@ -8,6 +8,11 @@ Breaking Changes
   ``RF_ScorerFuncInit`` receives ``RF_InitHints``: a bound for the ``score_cutoff`` of later calls and the length of the
   longest string they compare with.
 
+Fixed
+~~~~~
+* the type hints of ``process.extractOne`` include ``None`` again when no ``score_cutoff`` is provided, since it is
+  returned e.g. for empty choices
+
 Performance
 ~~~~~~~~~~~
 * ``DamerauLevenshtein`` uses a bit-parallel implementation, which is significantly faster.
