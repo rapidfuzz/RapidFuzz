@@ -47,7 +47,7 @@ jobs:
 
       - name: Test with pytest
         run: |
-          pytest -n auto tests
+          pytest -n auto --dist worksteal tests
 
   system_install:
     name: "Test installation using system supplied libs"
@@ -89,7 +89,7 @@ jobs:
 
       - name: Test with pytest
         run: |
-          pytest -n auto tests
+          pytest -n auto --dist worksteal tests
 
   tests:
     name: "Python ${{ matrix.python-version }}"
@@ -129,12 +129,12 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt update && sudo apt install systemd-coredump
-          tools/seg_wrapper.sh pytest -n auto tests
+          tools/seg_wrapper.sh pytest -n auto --dist worksteal tests
 
       - name: Test with pytest
         if: runner.os != 'Linux'
         run: |
-          pytest -n auto tests
+          pytest -n auto --dist worksteal tests
 
       - name: test pyinstaller packaging
         run: |
@@ -212,4 +212,4 @@ jobs:
           pip install pytest pytest-xdist hypothesis pandas scipy mypy
 
       - name: Test on nehalem which does not support x86-64-v3
-        run: ./sde/sde64 -nhm -- pytest -n auto tests
+        run: ./sde/sde64 -nhm -- pytest -n auto --dist worksteal tests

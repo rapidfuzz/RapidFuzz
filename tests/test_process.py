@@ -1629,17 +1629,12 @@ def _cdist_in_child(expected):
     sys.exit(0 if int(np.asarray(res).sum()) == expected else 2)
 
 
-@pytest.mark.skipif(not hasattr(os, "fork"), reason="requires fork")
-def test_shared_pool_after_fork():
-    """
-    a forked child inherits the shared thread pool without its threads and has to create a new one
-    instead of hanging
-    """
+def _fork_with_shared_pool():
     import multiprocessing
     import threading
     import warnings
 
-    np = pytest.importorskip("numpy")
+    import numpy as np
     queries = ["abc", "abd", "xyz"] * 300
     choices = ["abc", "xyz"] * 300
     # create the pool in the parent
@@ -1658,6 +1653,29 @@ def test_shared_pool_after_fork():
         child.kill()
         pytest.fail("cdist hangs in a forked child")
     assert child.exitcode == 0
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="requires fork")
+def test_shared_pool_after_fork():
+    """
+    a forked child inherits the shared thread pool without its threads and has to create a new one
+    instead of hanging
+    """
+    import multiprocessing
+
+    pytest.importorskip("numpy")
+    if "PYTEST_XDIST_WORKER" not in os.environ:
+        _fork_with_shared_pool()
+        return
+
+    # pytest-xdist workers have threads of their own, which cause the multi-threaded warning on fork
+    process = multiprocessing.get_context("spawn").Process(target=_fork_with_shared_pool)
+    process.start()
+    process.join(timeout=120)
+    if process.is_alive():
+        process.kill()
+        pytest.fail("forking with the shared pool hangs")
+    assert process.exitcode == 0
 
 
 def test_shared_pool_concurrent_calls():

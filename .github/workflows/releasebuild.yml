@@ -46,7 +46,7 @@ jobs:
 
       - name: Test with pytest and backtrace in case of SegFault
         run: |
-          tools/seg_wrapper.sh pytest -n auto tests
+          tools/seg_wrapper.sh pytest -n auto --dist worksteal tests
 
       - uses: actions/upload-artifact@v7
         with:
