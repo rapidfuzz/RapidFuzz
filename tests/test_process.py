@@ -2346,3 +2346,46 @@ def test_matrix_out_unsupported_element_keeps_out():
     with pytest.raises((TypeError, ValueError)):
         process_cpp.cdist(["a", 1], ["b"], out=out)
     assert (out == 7).all()
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize("processor", [None, default_process, str.lower])
+def test_iterators(module, processor):
+    pytest.importorskip("numpy")
+    queries = ["new york", "boston"] * 1000
+    choices = ["new york mets", "boston red sox"] * 1000
+    kwargs = {"processor": processor, "workers": 2}
+
+    def gen(values):
+        return (value for value in values)
+
+    expected = module.cpdist(queries, choices, **kwargs)
+    assert (module.cpdist(gen(queries), gen(choices), **kwargs) == expected).all()
+
+    expected = module.cdist(queries[:4], choices[:4], **kwargs)
+    assert (module.cdist(gen(queries[:4]), gen(choices[:4]), **kwargs) == expected).all()
+
+    matcher = module.Matcher(choices[:4], fuzz.ratio, processor=processor)
+    assert (matcher.all(gen(queries)) == matcher.all(queries)).all()
+    for result, expected in zip(matcher.topk(gen(queries), 2), matcher.topk(queries, 2), strict=True):
+        assert (result == expected).all()
+    assert (matcher.best(gen(queries)).indices == matcher.best(queries).indices).all()
+    result = matcher.within(gen(queries), score_cutoff=50)
+    assert (result.indices == matcher.within(queries, score_cutoff=50).indices).all()
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize("scorer", [fuzz.ratio, fuzz.partial_token_ratio, lambda s1, s2, **_: len(s1) * 10 + len(s2)])
+def test_same_iterator_as_queries_and_choices(module, scorer):
+    pytest.importorskip("numpy")
+    strings = ["a", "bb", "abc"]
+
+    values = iter(strings)
+    assert (
+        module.cdist(values, values, scorer=scorer).tolist() == module.cdist(strings, strings, scorer=scorer).tolist()
+    )
+
+    values = iter(strings)
+    assert (
+        module.cpdist(values, values, scorer=scorer).tolist() == module.cpdist(strings, strings, scorer=scorer).tolist()
+    )

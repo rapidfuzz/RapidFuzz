@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import (
     Callable,
-    Collection,
     Generator,
     Hashable,
     Iterable,
@@ -206,7 +205,7 @@ def extract(
 @overload
 def extract(
     query: _StringType1 | None,
-    choices: Collection[_StringType2 | None],
+    choices: Iterable[_StringType2 | None],
     *,
     scorer: _Scorer[_StringType1, _StringType2, _ResultType, _ResultType],
     processor: None = None,
@@ -232,7 +231,7 @@ def extract(
 @overload
 def extract(
     query: _UnprocessedType1 | None,
-    choices: Collection[_UnprocessedType2 | None],
+    choices: Iterable[_UnprocessedType2 | None],
     *,
     scorer: _Scorer[_StringType1, _StringType1, _ResultType, _ResultType],
     processor: Callable[[_UnprocessedType1 | _UnprocessedType2], _StringType1],
@@ -478,7 +477,7 @@ try:
         def keys(self) -> tuple[Any, ...] | None: ...
         def __init__(
             self,
-            choices: Collection[Any | None] | Mapping[Any, Any | None],
+            choices: Iterable[Any | None] | Mapping[Any, Any | None],
             scorer: Callable[..., float],
             *,
             processor: Callable[[Any], Sequence[Hashable]] | None = None,
@@ -487,7 +486,7 @@ try:
         def __len__(self) -> int: ...
         def all(
             self,
-            queries: Collection[Any | None] | None = None,
+            queries: Iterable[Any | None] | None = None,
             *,
             score_cutoff: float | None = None,
             score_hint: float | None = None,
@@ -498,7 +497,7 @@ try:
         ) -> npt.NDArray[Any]: ...
         def topk(
             self,
-            queries: Collection[Any | None] | None = None,
+            queries: Iterable[Any | None] | None = None,
             k: int = 1,
             *,
             score_cutoff: float | None = None,
@@ -508,7 +507,7 @@ try:
         ) -> TopKResult: ...
         def best(
             self,
-            queries: Collection[Any | None] | None = None,
+            queries: Iterable[Any | None] | None = None,
             *,
             score_cutoff: float | None = None,
             score_hint: float | None = None,
@@ -517,7 +516,7 @@ try:
         ) -> WithinResult: ...
         def within(
             self,
-            queries: Collection[Any | None] | None = None,
+            queries: Iterable[Any | None] | None = None,
             *,
             score_cutoff: float | None,
             score_hint: float | None = None,

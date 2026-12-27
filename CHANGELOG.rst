@@ -15,6 +15,11 @@ Fixed
 * the type hints of ``process.extractOne`` include ``None`` again when no ``score_cutoff`` is provided, since it is
   returned e.g. for empty choices
 
+Changed
+~~~~~
+* ``process.cdist``, ``process.cpdist`` and the ``queries`` of ``process.Matcher`` methods accept any iterable,
+  including iterators like generators. Previously most of them raised a ``TypeError``
+
 Added
 ~~~~~
 * added android and ios wheels

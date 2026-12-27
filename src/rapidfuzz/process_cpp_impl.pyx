@@ -34,10 +34,10 @@ from cpython.buffer cimport (
     PyBuffer_Release,
     PyObject_GetBuffer,
 )
-from cpython.object cimport PyObject
+from cpython.object cimport PyObject, PyObject_LengthHint
 from cpython.number cimport PyNumber_Index
 from libcpp.cmath cimport floor, isnan
-from libc.stdint cimport int32_t, int64_t, uint8_t, uint64_t, SIZE_MAX
+from libc.stdint cimport int32_t, int64_t, uint8_t, uint64_t, SIZE_MAX, INT64_MAX
 from libcpp cimport bool
 from libcpp.memory cimport unique_ptr
 from libcpp.utility cimport move
@@ -143,7 +143,7 @@ cdef extern from "process_cpp.hpp":
         const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, bool, int,
         T, T, T, T, RfMatrix&, RfMatrix&, RfMatrix&) except +CppExn2PyErr
     RfMatrix cpdist_cpp_impl[T](const RF_Kwargs*, RF_Scorer*,
-        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]&, MatrixType, int, T, T, T, T) except +CppExn2PyErr
+        const vector[RF_StringWrapper]&, const vector[RF_StringWrapper]*, MatrixType, int, T, T, T, T) except +CppExn2PyErr
 
     int preprocess_worker_count(int, int64_t)
     void preprocess_raw_parallel(RF_PreprocessRaw, vector[RF_StringWrapper]&, const vector[int64_t]&, int) except +CppExn2PyErr
@@ -158,7 +158,7 @@ cdef inline vector[RF_StringWrapper] preprocess(
     """
     cdef vector[RF_StringWrapper] proc_queries
     cdef vector[int64_t] pending
-    cdef int64_t queries_len = <int64_t>len(queries)
+    cdef int64_t queries_len = <int64_t>PyObject_LengthHint(queries, 0)
     cdef RF_String proc_str
     cdef RF_String view
     cdef RF_Preprocessor* processor_context = NULL
@@ -184,7 +184,8 @@ cdef inline vector[RF_StringWrapper] preprocess(
         # use RapidFuzz C-Api
         if processor_context != NULL:
             preprocess_raw = get_processor_raw(processor_context)
-            raw_workers = preprocess_worker_count(workers, queries_len)
+            # INT64_MAX defers preprocessing until the number of strings is known
+            raw_workers = preprocess_worker_count(workers, queries_len if queries_len > 0 else INT64_MAX)
             for query in queries:
                 # checked first, since a str is never None and is_none is comparably expensive
                 if preprocess_raw != NULL and isinstance(query, str):
@@ -204,6 +205,7 @@ cdef inline vector[RF_StringWrapper] preprocess(
                     processor_context.preprocess(query, &proc_str)
                     proc_queries.emplace_back(proc_str, <PyObject*>query)
 
+            raw_workers = preprocess_worker_count(workers, <int64_t>pending.size())
             preprocess_raw_parallel(preprocess_raw, proc_queries, pending, raw_workers)
 
         # Call Processor through Python
@@ -770,16 +772,20 @@ cdef Matrix cpdist_cpp(
     int c_workers,
     const RF_Kwargs* scorer_kwargs
 ):
-    proc_queries = preprocess(scorer_flags, queries, processor, c_workers)
-    proc_choices = preprocess(scorer_flags, choices, processor, c_workers)
-    if proc_queries.size() != proc_choices.size():
+    cdef vector[RF_StringWrapper] proc_queries = preprocess(scorer_flags, queries, processor, c_workers)
+    cdef vector[RF_StringWrapper] proc_choices
+    cdef const vector[RF_StringWrapper]* proc_choices_ptr = &proc_queries
+    if queries is not choices:
+        proc_choices = preprocess(scorer_flags, choices, processor, c_workers)
+        proc_choices_ptr = &proc_choices
+    if proc_queries.size() != proc_choices_ptr.size():
         raise ValueError("Length of queries and choices must be the same!")
     flags = scorer_flags.flags
     cdef Matrix matrix = Matrix(vector_output=True)
 
     if flags & RF_SCORER_FLAG_RESULT_F64:
         matrix.matrix = cpdist_cpp_impl[double](
-            scorer_kwargs, scorer, proc_queries, proc_choices,
+            scorer_kwargs, scorer, proc_queries, proc_choices_ptr,
             dtype_to_type_num_f64(dtype),
             c_workers,
             get_score_cutoff_f64(score_cutoff, scorer_flags.worst_score.f64, scorer_flags.optimal_score.f64),
@@ -789,7 +795,7 @@ cdef Matrix cpdist_cpp(
         )
     elif flags & RF_SCORER_FLAG_RESULT_SIZE_T:
         matrix.matrix = cpdist_cpp_impl[size_t](
-            scorer_kwargs, scorer, proc_queries, proc_choices,
+            scorer_kwargs, scorer, proc_queries, proc_choices_ptr,
             dtype_to_type_num_size_t(dtype),
             c_workers,
             get_score_cutoff_size_t(score_cutoff, scorer_flags.worst_score.sizet, scorer_flags.optimal_score.sizet),
@@ -799,7 +805,7 @@ cdef Matrix cpdist_cpp(
         )
     elif flags & RF_SCORER_FLAG_RESULT_I64:
         matrix.matrix = cpdist_cpp_impl[int64_t](
-            scorer_kwargs, scorer, proc_queries, proc_choices,
+            scorer_kwargs, scorer, proc_queries, proc_choices_ptr,
             dtype_to_type_num_i64(dtype),
             c_workers,
             get_score_cutoff_i64(score_cutoff, scorer_flags.worst_score.i64, scorer_flags.optimal_score.i64),

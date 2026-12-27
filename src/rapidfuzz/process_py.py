@@ -390,7 +390,7 @@ def extract(
     ----------
     query : Sequence[Hashable]
         string we want to find
-    choices : Collection[Sequence[Hashable]] | Mapping[Sequence[Hashable]]
+    choices : Iterable[Sequence[Hashable]] | Mapping[Sequence[Hashable]]
         list of all strings the query should be compared with or dict with a mapping
         {<result>: <string to compare>}
     scorer : Callable, optional
@@ -681,9 +681,9 @@ def cdist(
 
     Parameters
     ----------
-    queries : Collection[Sequence[Hashable]]
+    queries : Iterable[Sequence[Hashable]]
         list of all strings the queries
-    choices : Collection[Sequence[Hashable]]
+    choices : Iterable[Sequence[Hashable]]
         list of all strings the query should be compared
     scorer : Callable, optional
         Optional callable that is used to calculate the matching score between
@@ -746,7 +746,7 @@ def cdist(
     if queries is choices and _is_symmetric(scorer, scorer_kwargs):
         return _cdist_impl(proc_choices, None, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs, out_array)
 
-    proc_queries = _preprocess_list(queries, processor)
+    proc_queries = proc_choices if queries is choices else _preprocess_list(queries, processor)
     return _cdist_impl(
         proc_queries, proc_choices, scorer, score_cutoff, score_multiplier, dtype, scorer_kwargs, out_array
     )
@@ -770,9 +770,9 @@ def cpdist(
 
     Parameters
     ----------
-    queries : Collection[Sequence[Hashable]]
+    queries : Iterable[Sequence[Hashable]]
         list of strings used to compute the distance/similarity.
-    choices : Collection[Sequence[Hashable]]
+    choices : Iterable[Sequence[Hashable]]
         list of strings the queries should be compared with. Must be the same length as the queries.
     scorer : Callable, optional
         Optional callable that is used to calculate the matching score between
@@ -820,10 +820,13 @@ def cpdist(
     """
     import numpy as np
 
-    len_queries = len(queries)
-    len_choices = len(choices)
+    setupPandas()
 
-    if len_queries != len_choices:
+    proc_queries = _preprocess_list(queries, processor)
+    proc_choices = proc_queries if queries is choices else _preprocess_list(choices, processor)
+    len_queries = len(proc_queries)
+
+    if len_queries != len(proc_choices):
         error_message = "Length of queries and choices must be the same!"
         raise ValueError(error_message)
 
@@ -835,10 +838,8 @@ def cpdist(
     work_type, score_multiplier = _result_type_and_multiplier(score_multiplier, scorer, scorer_kwargs)
     results = np.empty((len_queries,), dtype=dtype)
 
-    setupPandas()
-
     score_func = partial(scorer, score_cutoff=score_cutoff, **scorer_kwargs)
-    scores = map(score_func, _preprocess_list(queries, processor), _preprocess_list(choices, processor))
+    scores = map(score_func, proc_queries, proc_choices)
     results[:] = _score_row(scores, work_type, score_multiplier, dtype)
     return results
 
@@ -973,7 +974,7 @@ class Matcher:
 
     Parameters
     ----------
-    choices : Collection[Sequence[Hashable]] | Mapping[Any, Sequence[Hashable]]
+    choices : Iterable[Sequence[Hashable]] | Mapping[Any, Sequence[Hashable]]
         strings the queries are compared with. For mappings (e.g. dict or pandas.Series)
         the values are compared in the order of ``choices.items()``.
     scorer : Callable
@@ -1040,7 +1041,7 @@ class Matcher:
 
         Parameters
         ----------
-        queries : Collection[Sequence[Hashable]], optional
+        queries : Iterable[Sequence[Hashable]], optional
             strings to compare with the choices. When not given, the choices are compared
             with themselves.
         score_cutoff : Any, optional
@@ -1119,7 +1120,7 @@ class Matcher:
 
         Parameters
         ----------
-        queries : Collection[Sequence[Hashable]], optional
+        queries : Iterable[Sequence[Hashable]], optional
             strings to find the best matches for. When not given, the choices are compared
             with themselves.
         k : int, optional
@@ -1216,7 +1217,7 @@ class Matcher:
 
         Parameters
         ----------
-        queries : Collection[Sequence[Hashable]], optional
+        queries : Iterable[Sequence[Hashable]], optional
             strings to find the best matches for. When not given, the choices are compared
             with themselves.
         score_cutoff : Any, optional
@@ -1296,7 +1297,7 @@ class Matcher:
 
         Parameters
         ----------
-        queries : Collection[Sequence[Hashable]], optional
+        queries : Iterable[Sequence[Hashable]], optional
             strings to find the matches for. When not given, the choices are compared
             with themselves.
         score_cutoff : Any
