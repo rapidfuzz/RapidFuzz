@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator, Hashable, Sequence
+from typing import assert_type
 
 import numpy as np
 import numpy.typing as npt
@@ -80,6 +81,32 @@ def test_extractOne():
     _c = process.extractOne("", [list("")], scorer=valid_scorer_str1)  # type: ignore [arg-type]
     _a = process.extractOne(list(""), [""], scorer=valid_scorer_seq1)
     _c = process.extractOne("", [list("")], scorer=valid_scorer_seq1)
+
+
+def test_extractOne_none():
+    """
+    extractOne returns None without a score_cutoff as well, e.g. when choices is empty
+    """
+    str_choices: list[str] = []
+    str_mapping: dict[str, str] = {}
+    obj_choices: list[MyClass] = []
+    obj_mapping: dict[str, MyClass] = {}
+
+    assert_type(process.extractOne("", str_choices), tuple[str, float, int] | None)
+    assert_type(process.extractOne("", str_mapping), tuple[str, float, str] | None)
+    assert_type(process.extractOne("", str_choices, processor=string_preprocessor), tuple[str, float, int] | None)
+    assert_type(process.extractOne("", str_mapping, processor=string_preprocessor), tuple[str, float, str] | None)
+    assert_type(process.extractOne("", str_choices, scorer=Levenshtein.distance), tuple[str, int, int] | None)
+    assert_type(process.extractOne("", str_mapping, scorer=Levenshtein.distance), tuple[str, int, str] | None)
+    assert_type(
+        process.extractOne(MyClass(), obj_choices, scorer=Levenshtein.distance, processor=lambda x: x.a),
+        tuple[MyClass, int, int] | None,
+    )
+    assert_type(
+        process.extractOne(MyClass(), obj_mapping, scorer=Levenshtein.distance, processor=lambda x: x.a),
+        tuple[MyClass, int, str] | None,
+    )
+    assert_type(process.extractOne("", str_choices, score_cutoff=50), tuple[str, float, int] | None)
 
 
 def test_extract():

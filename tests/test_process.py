@@ -586,6 +586,16 @@ def test_empty_strings():
     assert best[0] == choices[1]
 
 
+@pytest.mark.parametrize("process_impl", [process_cpp, process_py])
+@pytest.mark.parametrize("choices", [[], {}, [None], [float("nan")], {"key": None}])
+def test_extractOne_nothing_to_compare(process_impl, choices):
+    """
+    without a choice to compare there is no best match, even when no score_cutoff is used
+    """
+    assert process_impl.extractOne("test", choices) is None
+    assert process_impl.extractOne("test", choices, scorer=Levenshtein.distance) is None
+
+
 def test_none_strings():
     choices = [
         None,

@@ -260,6 +260,7 @@ def extractOne(
 
     None
         When no choice has a `similarity >= score_cutoff`/`distance <= score_cutoff` None is returned
+        This includes calls without a score_cutoff when there is nothing to compare, e.g. because choices is empty
 
     Examples
     --------
@@ -935,7 +936,7 @@ class WithinResult:
         import numpy as np
 
         query_count = len(self.indptr) - 1
-        return np.repeat(np.arange(query_count, dtype=np.int64), np.diff(self.indptr))
+        return np.repeat(np.arange(query_count, dtype=np.int64), np.diff(self.indptr).astype(np.intp))
 
 
 def _match_score_dtype(scorer, scorer_kwargs):

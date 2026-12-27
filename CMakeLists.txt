@@ -9,6 +9,14 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 project(rapidfuzz LANGUAGES C CXX)
 
+# CMake adds -fuse-ld=gold to LTO links if it believes the NDK is older than r22.
+# cibuildwheel's toolchain file does not set CMAKE_ANDROID_NDK_VERSION, so this
+# happens even with newer NDKs, which no longer ship gold.
+if(ANDROID)
+  set(CMAKE_C_LINK_OPTIONS_IPO "")
+  set(CMAKE_CXX_LINK_OPTIONS_IPO "")
+endif()
+
 include(CMakePrintHelpers)
 cmake_print_variables(CMAKE_AR CMAKE_C_COMPILER_AR CMAKE_CXX_COMPILER_AR)
 cmake_print_variables(CMAKE_RANLIB CMAKE_C_COMPILER_RANLIB
