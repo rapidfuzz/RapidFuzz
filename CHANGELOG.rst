@@ -10,6 +10,8 @@ Breaking Changes
 
 Fixed
 ~~~~~
+* ``process.Matcher`` ignores ``None`` choices and queries in ``topk``, ``within`` and ``best`` for scorers returning
+  integers, e.g. ``Levenshtein.distance``. Previously they raised a ``ValueError``
 * the type hints of ``process.extractOne`` include ``None`` again when no ``score_cutoff`` is provided, since it is
   returned e.g. for empty choices
 
