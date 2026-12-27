@@ -5,6 +5,7 @@ Guides
    :maxdepth: 2
 
    matcher
+   match_details
    sequences
    preprocessing
    python_fallback
