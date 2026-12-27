@@ -65,6 +65,8 @@ jobs:
             runs-on: ubuntu-latest
           - os: linux-arm
             runs-on: ubuntu-24.04-arm
+            # auto does not include 32 bit archs
+            archs: aarch64 armv7l
           - os: linux-riscv64
             runs-on: ubuntu-24.04-riscv
             archs: riscv64

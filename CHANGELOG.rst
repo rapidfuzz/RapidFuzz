@@ -23,6 +23,7 @@ Changed
 Added
 ~~~~~
 * added android and ios wheels
+* added back armv7l linux wheels
 
 Performance
 ~~~~~~~~~~~
