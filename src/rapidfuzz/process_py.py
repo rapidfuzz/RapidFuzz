@@ -209,19 +209,18 @@ def extract_iter(
         list of all strings the query should be compared with or dict with a mapping
         {<result>: <string to compare>}
     scorer : Callable, optional
-        Optional callable that is used to calculate the matching score between
-        the query and each choice. This can be any of the scorers included in RapidFuzz
-        (both scorers that calculate the edit distance or the normalized edit distance), or
-        a custom function, which returns a normalized edit distance.
-        fuzz.WRatio is used by default.
+        Optional callable that calculates a distance or similarity score between
+        the query and each choice. This can be any of the scorers included in RapidFuzz,
+        or a custom similarity scorer. fuzz.WRatio is used by default.
     processor : Callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
     score_cutoff : Any, optional
-        Optional argument for a score threshold. When an edit distance is used this represents the maximum
-        edit distance and matches with a `distance > score_cutoff` are ignored. When a
-        normalized edit distance is used this represents the minimal similarity
-        and matches with a `similarity < score_cutoff` are ignored. Default is None, which deactivates this behaviour.
+        Optional threshold in the units of the scorer. For a distance (including a normalized
+        distance) it is the maximum accepted distance. For a similarity it is the minimum
+        accepted similarity. For example, ``fuzz.ratio`` uses scores from 0 to 100, whereas
+        ``Levenshtein.normalized_similarity`` uses scores from 0 to 1.
+        Default is None, which deactivates this behaviour.
     score_hint : Any, optional
         Optional argument for an expected score to be passed to the scorer.
         This is used to select a faster implementation. Default is None,
@@ -238,16 +237,18 @@ def extract_iter(
 
         * The first element is always the current `choice`, which is the value that's compared to the query.
 
-        * The second value represents the similarity calculated by the scorer. This can be:
+        * The second value is the score calculated by the scorer. This can be:
 
-          * An edit distance (distance is 0 for a perfect match and > 0 for non perfect matches).
-            In this case only choices which have a `distance <= score_cutoff` are yielded.
-            An example of a scorer with this behavior is `Levenshtein.distance`.
-          * A normalized edit distance (similarity is a score between 0 and 100, with 100 being a perfect match).
-            In this case only choices which have a `similarity >= score_cutoff` are yielded.
-            An example of a scorer with this behavior is `Levenshtein.normalized_similarity`.
+          * A distance (lower is better), such as ``Levenshtein.distance`` or
+            ``Levenshtein.normalized_distance``. Only choices with
+            ``distance <= score_cutoff`` are yielded.
+          * A similarity (higher is better), such as ``fuzz.ratio`` (0 to 100) or
+            ``Levenshtein.normalized_similarity`` (0 to 1). Only choices with
+            ``similarity >= score_cutoff`` are yielded.
 
-          Note, that for all scorers, which are not provided by RapidFuzz, only normalized edit distances are supported.
+          Custom Python scorers without RapidFuzz scorer metadata are treated as
+          similarity scorers with scores from 0 to 100. See :doc:`the custom scorer guide
+          <../guides/custom_scorer>` for Python callables and scorers registered through the C-API.
 
         * The third parameter depends on the type of the `choices` argument it is:
 
@@ -317,19 +318,18 @@ def extractOne(
         list of all strings the query should be compared with or dict with a mapping
         {<result>: <string to compare>}
     scorer : Callable, optional
-        Optional callable that is used to calculate the matching score between
-        the query and each choice. This can be any of the scorers included in RapidFuzz
-        (both scorers that calculate the edit distance or the normalized edit distance), or
-        a custom function, which returns a normalized edit distance.
-        fuzz.WRatio is used by default.
+        Optional callable that calculates a distance or similarity score between
+        the query and each choice. This can be any of the scorers included in RapidFuzz,
+        or a custom similarity scorer. fuzz.WRatio is used by default.
     processor : Callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
     score_cutoff : Any, optional
-        Optional argument for a score threshold. When an edit distance is used this represents the maximum
-        edit distance and matches with a `distance > score_cutoff` are ignored. When a
-        normalized edit distance is used this represents the minimal similarity
-        and matches with a `similarity < score_cutoff` are ignored. Default is None, which deactivates this behaviour.
+        Optional threshold in the units of the scorer. For a distance (including a normalized
+        distance) it is the maximum accepted distance. For a similarity it is the minimum
+        accepted similarity. For example, ``fuzz.ratio`` uses scores from 0 to 100, whereas
+        ``Levenshtein.normalized_similarity`` uses scores from 0 to 1.
+        Default is None, which deactivates this behaviour.
     score_hint : Any, optional
         Optional argument for an expected score to be passed to the scorer.
         This is used to select a faster implementation. Default is None,
@@ -351,16 +351,18 @@ def extractOne(
 
         * The first element is always the `choice`, which is the value that's compared to the query.
 
-        * The second value represents the similarity calculated by the scorer. This can be:
+        * The second value is the score calculated by the scorer. This can be:
 
-          * An edit distance (distance is 0 for a perfect match and > 0 for non perfect matches).
-            In this case only choices which have a `distance <= score_cutoff` are returned.
-            An example of a scorer with this behavior is `Levenshtein.distance`.
-          * A normalized edit distance (similarity is a score between 0 and 100, with 100 being a perfect match).
-            In this case only choices which have a `similarity >= score_cutoff` are returned.
-            An example of a scorer with this behavior is `Levenshtein.normalized_similarity`.
+          * A distance (lower is better), such as ``Levenshtein.distance`` or
+            ``Levenshtein.normalized_distance``. Only choices with
+            ``distance <= score_cutoff`` are returned.
+          * A similarity (higher is better), such as ``fuzz.ratio`` (0 to 100) or
+            ``Levenshtein.normalized_similarity`` (0 to 1). Only choices with
+            ``similarity >= score_cutoff`` are returned.
 
-          Note, that for all scorers, which are not provided by RapidFuzz, only normalized edit distances are supported.
+          Custom Python scorers without RapidFuzz scorer metadata are treated as
+          similarity scorers with scores from 0 to 100. See :doc:`the custom scorer guide
+          <../guides/custom_scorer>` for Python callables and scorers registered through the C-API.
 
         * The third parameter depends on the type of the `choices` argument it is:
 
@@ -379,14 +381,14 @@ def extractOne(
     >>> from rapidfuzz.fuzz import ratio
     >>> from rapidfuzz import utils
 
-    extractOne can be used with normalized edit distances.
+    extractOne can be used with similarity scorers; their score ranges depend on the scorer.
 
     >>> extractOne("abcd", ["abce"], scorer=ratio)
     ('abce', 75.0, 0)
     >>> extractOne("abcd", ["abce"], scorer=Levenshtein.normalized_similarity)
     ('abce', 0.75, 0)
 
-    extractOne can be used with edit distances as well.
+    extractOne can also be used with distance scorers.
 
     >>> extractOne("abcd", ["abce"], scorer=Levenshtein.distance)
     ('abce', 1, 0)
@@ -413,14 +415,24 @@ def extractOne(
     When only results with a similarity above a certain threshold are relevant, the parameter score_cutoff can be
     used to filter out results with a lower similarity. This threshold is used by some of the scorers to exit early,
     when they are sure, that the similarity is below the threshold.
-    For normalized edit distances all results with a similarity below score_cutoff are filtered out
+    Similarities below score_cutoff are filtered out. Use the threshold in the scorer's own
+    range: use 75 for a 75 percent cutoff with ``ratio``, or 0.75 with ``Levenshtein.normalized_similarity``.
 
-    >>> extractOne("abcd", ["abce"], scorer=ratio)
+    >>> extractOne("abcd", ["abce"], scorer=ratio, score_cutoff=75)
     ('abce', 75.0, 0)
     >>> print(extractOne("abcd", ["abce"], scorer=ratio, score_cutoff=80))
     None
+    >>> extractOne("abcd", ["abce"], scorer=Levenshtein.normalized_similarity, score_cutoff=0.75)
+    ('abce', 0.75, 0)
+    >>> print(extractOne("abcd", ["abce"], scorer=Levenshtein.normalized_similarity, score_cutoff=0.8))
+    None
 
-    For edit distances all results with an edit distance above the score_cutoff are filtered out
+    For distances (including normalized distances), results above score_cutoff are filtered out.
+
+    >>> extractOne("abcd", ["abce"], scorer=Levenshtein.normalized_distance, score_cutoff=0.25)
+    ('abce', 0.25, 0)
+    >>> print(extractOne("abcd", ["abce"], scorer=Levenshtein.normalized_distance, score_cutoff=0.2))
+    None
 
     >>> extractOne("abcd", ["abce"], scorer=Levenshtein.distance, scorer_kwargs={"weights":(1,1,2)})
     ('abce', 2, 0)
@@ -492,8 +504,8 @@ def extract(
     scorer_kwargs=None,
 ):
     """
-    Find the best matches in a list of choices. The list is sorted by the similarity.
-    When multiple choices have the same similarity, they are sorted by their index
+    Find the best matches in a list of choices. The list is sorted from best score to worst score.
+    When multiple choices have the same score, they are sorted by their index
 
     Parameters
     ----------
@@ -503,11 +515,9 @@ def extract(
         list of all strings the query should be compared with or dict with a mapping
         {<result>: <string to compare>}
     scorer : Callable, optional
-        Optional callable that is used to calculate the matching score between
-        the query and each choice. This can be any of the scorers included in RapidFuzz
-        (both scorers that calculate the edit distance or the normalized edit distance), or
-        a custom function, which returns a normalized edit distance.
-        fuzz.WRatio is used by default.
+        Optional callable that calculates a distance or similarity score between
+        the query and each choice. This can be any of the scorers included in RapidFuzz,
+        or a custom similarity scorer. fuzz.WRatio is used by default.
     processor : Callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
@@ -515,10 +525,11 @@ def extract(
         maximum amount of results to return. None can be passed to disable this behavior.
         Negative values raise a ValueError. Default is 5.
     score_cutoff : Any, optional
-        Optional argument for a score threshold. When an edit distance is used this represents the maximum
-        edit distance and matches with a `distance > score_cutoff` are ignored. When a
-        normalized edit distance is used this represents the minimal similarity
-        and matches with a `similarity < score_cutoff` are ignored. Default is None, which deactivates this behaviour.
+        Optional threshold in the units of the scorer. For a distance (including a normalized
+        distance) it is the maximum accepted distance. For a similarity it is the minimum
+        accepted similarity. For example, ``fuzz.ratio`` uses scores from 0 to 100, whereas
+        ``Levenshtein.normalized_similarity`` uses scores from 0 to 1.
+        Default is None, which deactivates this behaviour.
     score_hint : Any, optional
         Optional argument for an expected score to be passed to the scorer.
         This is used to select a faster implementation. Default is None,
@@ -540,16 +551,18 @@ def extract(
 
         * The first element is always the `choice`, which is the value that's compared to the query.
 
-        * The second value represents the similarity calculated by the scorer. This can be:
+        * The second value is the score calculated by the scorer. This can be:
 
-          * An edit distance (distance is 0 for a perfect match and > 0 for non perfect matches).
-            In this case only choices which have a `distance <= score_cutoff` are returned.
-            An example of a scorer with this behavior is `Levenshtein.distance`.
-          * A normalized edit distance (similarity is a score between 0 and 100, with 100 being a perfect match).
-            In this case only choices which have a `similarity >= score_cutoff` are returned.
-            An example of a scorer with this behavior is `Levenshtein.normalized_similarity`.
+          * A distance (lower is better), such as ``Levenshtein.distance`` or
+            ``Levenshtein.normalized_distance``. Only choices with
+            ``distance <= score_cutoff`` are returned.
+          * A similarity (higher is better), such as ``fuzz.ratio`` (0 to 100) or
+            ``Levenshtein.normalized_similarity`` (0 to 1). Only choices with
+            ``similarity >= score_cutoff`` are returned.
 
-          Note, that for all scorers, which are not provided by RapidFuzz, only normalized edit distances are supported.
+          Custom Python scorers without RapidFuzz scorer metadata are treated as
+          similarity scorers with scores from 0 to 100. See :doc:`the custom scorer guide
+          <../guides/custom_scorer>` for Python callables and scorers registered through the C-API.
 
         * The third parameter depends on the type of the `choices` argument it is:
 
