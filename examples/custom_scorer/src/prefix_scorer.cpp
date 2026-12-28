@@ -89,7 +89,7 @@ static RF_Scorer scorer = [] {
 PYBIND11_MODULE(prefix_scorer, m)
 {
     using namespace pybind11::literals;
-    m.attr("prefix_similarity") = py::module_::import("rapidfuzz.process").attr("make_scorer")(
+    m.attr("prefix_similarity") = py::module_::import("rapidfuzz.process").attr("make_native_scorer")(
         py::capsule(&scorer),
         "name"_a = "prefix_similarity",
         "doc"_a = "prefix_similarity(s1, s2, *, score_cutoff=None, ignore_case=False)\n\n"

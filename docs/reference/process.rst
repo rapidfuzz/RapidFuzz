@@ -29,6 +29,10 @@ make_scorer
 -----------
 .. autofunction:: rapidfuzz.process.make_scorer
 
+make_native_scorer
+------------------
+.. autofunction:: rapidfuzz.process.make_native_scorer
+
 Matcher
 -------
 .. autoclass:: rapidfuzz.process.Matcher

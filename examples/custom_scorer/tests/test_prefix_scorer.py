@@ -59,7 +59,7 @@ def test_invalid_type():
 
 
 # the C++ implementation of rapidfuzz calls the scorer through the C-API, the Python implementation calls
-# the Python function. Both have to agree.
+# it using ctypes. Both have to agree.
 @pytest.mark.parametrize("process", [process_cpp, process_py], ids=["cpp", "py"])
 class TestProcess:
     def test_extract_one(self, process):

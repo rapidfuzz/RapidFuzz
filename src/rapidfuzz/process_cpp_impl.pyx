@@ -1026,7 +1026,7 @@ cdef bool raise_scorer_error(RF_Error* error) except False:
 
 
 class _CapsuleScorer:
-    """scorer calling the RapidFuzz C-API behind a capsule, see make_scorer"""
+    """scorer calling the RapidFuzz C-API behind a capsule, see make_native_scorer"""
 
     def __init__(self, capsule, name, doc):
         self._RF_Scorer = capsule
@@ -1113,7 +1113,7 @@ class _CapsuleScorer:
         raise ValueError("scorer does not properly use the C-API")
 
 
-def make_scorer(capsule, *, name=None, doc=None):
+def make_native_scorer(capsule, *, name=None, doc=None):
     cdef RF_Scorer* scorer_context = NULL
 
     if not PyCapsule_IsValid(capsule, NULL):
@@ -1130,7 +1130,19 @@ def make_scorer(capsule, *, name=None, doc=None):
 
     return _CapsuleScorer(capsule, "scorer" if name is None else name, doc)
 
-SetFuncAttrs(make_scorer, process_py.make_scorer)
+SetFuncAttrs(make_native_scorer, process_py.make_native_scorer)
+
+
+def _capi_layout():
+    """version and struct sizes of rapidfuzz.h, to test the ctypes definitions in _native_scorer"""
+    return {
+        "SCORER_STRUCT_VERSION": SCORER_STRUCT_VERSION,
+        "RF_String": sizeof(RF_String),
+        "RF_Kwargs": sizeof(RF_Kwargs),
+        "RF_Error": sizeof(RF_Error),
+        "RF_ScorerFlags": sizeof(RF_ScorerFlags),
+        "RF_Scorer": sizeof(RF_Scorer),
+    }
 
 
 def _supports_capi(scorer):

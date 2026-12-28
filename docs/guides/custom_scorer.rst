@@ -14,6 +14,29 @@ The C-API is a plain C interface, so a scorer does not have to be written in C++
 can build a Python extension and reproduce the layout of the structs in ``rapidfuzz.h`` works, e.g. C (the header is
 valid C99), Cython (see below) or Rust.
 
+Scorers written in Python
+-------------------------
+
+A Python function does not need the C-API, but :mod:`rapidfuzz.process` has to know what its scores mean. Without
+a description it is treated as a similarity between 0 and 100, so a distance would return the worst matches.
+:func:`rapidfuzz.process.make_scorer` adds this description:
+
+.. code-block:: pycon
+
+   >>> from rapidfuzz import process
+   >>> def length_difference(s1, s2, *, score_cutoff=None):
+   ...     return abs(len(s1) - len(s2))
+   >>> scorer = process.make_scorer(
+   ...     length_difference, optimal_score=0, worst_score=2**63 - 1, result_type=int, symmetric=True
+   ... )
+   >>> process.extractOne("a", ["aaaa", "a", "aa"], scorer=scorer)
+   ('a', 0, 1)
+
+Compiled scorers
+----------------
+
+The rest of this guide describes scorers using the C-API.
+
 .. code-block:: pycon
 
    >>> from rapidfuzz import process
@@ -35,7 +58,7 @@ The C-API is the header ``rapidfuzz.h``, installed next to the :mod:`rapidfuzz` 
 The extension does not link against RapidFuzz, so nothing of RapidFuzz has to be compiled.
 It works with every RapidFuzz release that uses the same ``SCORER_STRUCT_VERSION`` (defined in the header and stored
 in the struct, see below). The version only changes when the C-API changes in an incompatible way. A scorer built
-for another version is rejected by :func:`~rapidfuzz.process.make_scorer`, so the extension fails to import with a
+for another version is rejected by :func:`~rapidfuzz.process.make_native_scorer`, so the extension fails to import with a
 clear error until it is rebuilt against a newer header.
 
 The example's ``CMakeLists.txt`` finds the header with :func:`rapidfuzz.get_include`, or through
@@ -98,17 +121,17 @@ from ``PyMem_*``, but from ``malloc`` or ``new``.
 Making it callable from Python
 ------------------------------
 
-:func:`rapidfuzz.process.make_scorer` turns the capsule of an ``RF_Scorer`` into a callable, which the module only has
+:func:`rapidfuzz.process.make_native_scorer` turns the capsule of an ``RF_Scorer`` into a callable, which the module only has
 to export:
 
 .. literalinclude:: ../../examples/custom_scorer/src/prefix_scorer.cpp
    :language: cpp
    :start-at: PYBIND11_MODULE
 
-The capsule has to have no name, and does not own the struct, which has to stay valid. The module imports
-``rapidfuzz.process`` when it is initialized, so it needs the C++ implementation of RapidFuzz: without it
-``make_scorer`` raises an ``ImportError``. The returned scorer needs nothing else to work with
-:mod:`rapidfuzz.process`.
+The capsule has to have no name, and does not own the struct, which has to stay valid. Nothing else has to be
+registered, since the struct describes the scorer. The returned scorer works with all functions of
+:mod:`rapidfuzz.process`. When the C++ implementation of RapidFuzz is not available, it is called using
+:mod:`ctypes`, which is slower and requires CPython.
 
 It can be called directly, e.g. ``prefix_similarity("appl", "apple", score_cutoff=50, ignore_case=True)``.
 Besides ``score_cutoff`` and ``score_hint`` its keyword arguments are passed to ``kwargs_init``, like the
@@ -143,7 +166,7 @@ The scorer of the example looks like this:
    from libc.stdlib cimport calloc, free
    from libcpp cimport bool
    from rapidfuzz cimport RF_Kwargs, RF_Scorer, SCORER_STRUCT_VERSION
-   from rapidfuzz.process import make_scorer
+   from rapidfuzz.process import make_native_scorer
    from cpython.pycapsule cimport PyCapsule_New
 
    cdef bool kwargs_init(RF_Kwargs* self, dict kwargs) except False:
@@ -163,4 +186,4 @@ The scorer of the example looks like this:
    scorer.kwargs_init = kwargs_init
    scorer.uncached_scorer_func.f64 = uncached_scorer  # a noexcept nogil function
    # ... scorer.scorer_flags as in the C++ example
-   prefix_similarity = make_scorer(PyCapsule_New(&scorer, NULL, NULL), name="prefix_similarity")
+   prefix_similarity = make_native_scorer(PyCapsule_New(&scorer, NULL, NULL), name="prefix_similarity")

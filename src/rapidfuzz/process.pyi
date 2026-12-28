@@ -16,6 +16,8 @@ from typing import (
     overload,
 )
 
+from typing_extensions import CapsuleType
+
 from rapidfuzz.fuzz import WRatio, ratio
 
 _StringType = Sequence[Hashable]
@@ -23,6 +25,7 @@ _StringType1 = TypeVar("_StringType1", bound=Sequence[Hashable])
 _StringType2 = TypeVar("_StringType2", bound=Sequence[Hashable])
 _UnprocessedType1 = TypeVar("_UnprocessedType1")
 _UnprocessedType2 = TypeVar("_UnprocessedType2")
+_CallableType = TypeVar("_CallableType", bound=Callable[..., Any])
 _KeyType = TypeVar("_KeyType")
 _ResultType = TypeVar("_ResultType", int, float)
 
@@ -332,7 +335,17 @@ def extract_iter(
     score_hint: _ResultType | None = None,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> Generator[tuple[_UnprocessedType2, _ResultType, int]]: ...
-def make_scorer(capsule: Any, *, name: str | None = None, doc: str | None = None) -> Callable[..., Any]: ...
+def make_scorer(
+    scorer: _CallableType,
+    *,
+    optimal_score: float,
+    worst_score: float,
+    result_type: type[int] | type[float] = float,
+    symmetric: bool = False,
+) -> _CallableType: ...
+def make_native_scorer(
+    capsule: CapsuleType, *, name: str | None = None, doc: str | None = None
+) -> Callable[..., Any]: ...
 
 try:
     import numpy.typing as npt

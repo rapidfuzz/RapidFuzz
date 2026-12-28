@@ -135,6 +135,7 @@ generate(
         "cdist",
         "cpdist",
         "make_scorer",
+        "make_native_scorer",
     ],
     v3=False,
 )

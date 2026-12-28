@@ -17,6 +17,7 @@ __all__ = [
     "extract",
     "extractOne",
     "extract_iter",
+    "make_native_scorer",
     "make_scorer",
 ]
 
@@ -29,6 +30,7 @@ if _impl == "cpp":  # pragma: no cover
         extract,
         extract_iter,
         extractOne,
+        make_native_scorer,
         make_scorer,
     )
 elif _impl == "python":  # pragma: no cover
@@ -39,6 +41,7 @@ elif _impl == "python":  # pragma: no cover
         extract,
         extract_iter,
         extractOne,
+        make_native_scorer,
         make_scorer,
     )
 else:
@@ -51,6 +54,7 @@ else:
             extract,
             extract_iter,
             extractOne,
+            make_native_scorer,
             make_scorer,
         )
 
@@ -64,5 +68,6 @@ else:
             extract,
             extract_iter,
             extractOne,
+            make_native_scorer,
             make_scorer,
         )

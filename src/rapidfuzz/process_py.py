@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import heapq
 import operator
+import warnings
 from functools import partial
 from itertools import islice
 from operator import itemgetter
@@ -18,7 +19,7 @@ from rapidfuzz._utils import (
 )
 from rapidfuzz.fuzz import WRatio, ratio
 
-__all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter", "make_scorer"]
+__all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter", "make_native_scorer", "make_scorer"]
 
 
 def _get_scorer_flags_py(scorer, scorer_kwargs):
@@ -42,12 +43,119 @@ def _check_scorer_kwargs(scorer, scorer_kwargs):
         raise TypeError(msg, ", ".join(map(str, unexpected)))
 
 
-def make_scorer(capsule, *, name=None, doc=None):  # noqa: ARG001
+def make_scorer(
+    scorer,
+    *,
+    optimal_score=None,
+    worst_score=None,
+    result_type=float,
+    symmetric=False,
+    name=None,
+    doc=None,
+):
+    """
+    Describe a scorer implemented in Python to the functions in :mod:`rapidfuzz.process`
+
+    Without this description the process functions treat a custom scorer as a similarity returning floats
+    between 0 and 100. This can be used as a decorator in combination with :func:`functools.partial`.
+
+    Parameters
+    ----------
+    scorer : Callable
+        called as ``scorer(s1, s2, *, score_cutoff=None, **scorer_kwargs)``
+    optimal_score : float | int
+        score of a perfect match. A higher score is better when it is larger than ``worst_score``
+    worst_score : float | int
+        worst possible score. For a distance without upper bound use ``float("inf")`` or ``2**63 - 1``
+    result_type : type, optional
+        type of the scores, either ``float`` (default) or ``int``
+    symmetric : bool, optional
+        whether ``scorer(s1, s2) == scorer(s2, s1)``. ``cdist`` then only computes half of the matrix when
+        ``queries`` is ``choices``. Default is False
+    name, doc : str, optional
+        deprecated, only used together with a capsule
+
+    Returns
+    -------
+    scorer : Callable
+        the function passed in, which is annotated with the description
+
+    Raises
+    ------
+    TypeError
+        when the scorer can not be annotated, or is already described
+
+    Notes
+    -----
+    Passing the capsule of a compiled scorer is deprecated, use :func:`make_native_scorer`.
+    """
+    description = (optimal_score, worst_score)
+
+    if type(scorer).__name__ == "PyCapsule":
+        if description != (None, None) or result_type is not float or symmetric:
+            msg = "a capsule already describes its scorer, only name and doc can be passed with it"
+            raise TypeError(msg)
+        msg = "passing a capsule to make_scorer is deprecated, use make_native_scorer"
+        warnings.warn(msg, DeprecationWarning, stacklevel=2)
+        # the public module provides the implementation which is available
+        from rapidfuzz.process import make_native_scorer as _make_native_scorer
+
+        return _make_native_scorer(scorer, name=name, doc=doc)
+
+    if not callable(scorer):
+        msg = "scorer has to be callable"
+        raise TypeError(msg)
+    if name is not None or doc is not None:
+        msg = "name and doc are only supported for capsules"
+        raise TypeError(msg)
+    if None in description:
+        msg = "optimal_score and worst_score are required"
+        raise TypeError(msg)
+
+    if result_type is int:
+        optimal_score, worst_score = operator.index(optimal_score), operator.index(worst_score)
+        if not all(-(2**63) <= x < 2**63 for x in (optimal_score, worst_score)):
+            msg = "optimal_score and worst_score have to fit into int64"
+            raise OverflowError(msg)
+        flags = ScorerFlag.RESULT_I64
+    elif result_type is float:
+        optimal_score, worst_score = float(optimal_score), float(worst_score)
+        flags = ScorerFlag.RESULT_F64
+    else:
+        msg = "result_type has to be float or int"
+        raise TypeError(msg)
+
+    # this is False for NaN as well
+    if not (optimal_score > worst_score or optimal_score < worst_score):
+        msg = "optimal_score and worst_score have to be different numbers"
+        raise ValueError(msg)
+    if symmetric:
+        flags |= ScorerFlag.SYMMETRIC
+
+    if getattr(scorer, "_RF_OriginalScorer", None) is scorer:
+        msg = "scorer is already described"
+        raise TypeError(msg)
+    # functools.wraps copies the capsule of the wrapped scorer onto the wrapper so drop it
+    getattr(scorer, "__dict__", {}).pop("_RF_Scorer", None)
+
+    try:
+        scorer._RF_ScorerPy = {
+            "scorer_flags": {"optimal_score": optimal_score, "worst_score": worst_score, "flags": flags}
+        }
+        scorer._RF_OriginalScorer = scorer
+    except AttributeError as e:
+        msg = f"can not set attributes on {scorer!r}, wrap it in a function"
+        raise TypeError(msg) from e
+    return scorer
+
+
+def make_native_scorer(capsule, *, name=None, doc=None):
     """
     Create a scorer from the RapidFuzz C-API of a scorer implemented in a compiled extension
 
-    The scorer is used by the functions in :mod:`rapidfuzz.process` through the C-API, and can be called directly
-    as ``scorer(s1, s2, *, score_cutoff=None, score_hint=None, **scorer_kwargs)``, where ``scorer_kwargs`` are
+    The C++ implementation of :mod:`rapidfuzz.process` calls the scorer through the C-API. Without it the
+    functions are called using :mod:`ctypes`, which requires CPython. The scorer can be called directly as
+    ``scorer(s1, s2, *, score_cutoff=None, score_hint=None, **scorer_kwargs)``, where ``scorer_kwargs`` are
     passed to the scorer like the ``scorer_kwargs`` of the process functions. See :doc:`the guide
     <../guides/custom_scorer>` for how to write one.
 
@@ -73,10 +181,11 @@ def make_scorer(capsule, *, name=None, doc=None):  # noqa: ARG001
     ValueError
         when the scorer was built for an incompatible version of the C-API
     ImportError
-        when the C++ implementation of RapidFuzz is not available, since only that can call the C-API
+        when neither the C++ implementation of RapidFuzz nor :data:`ctypes.pythonapi` is available
     """
-    msg = "make_scorer requires the C++ implementation of RapidFuzz, which is not available"
-    raise ImportError(msg)
+    from rapidfuzz._native_scorer import NativeScorer
+
+    return NativeScorer(capsule, "scorer" if name is None else name, doc)
 
 
 def extract_iter(

@@ -22,9 +22,16 @@ Changed
 
 Added
 ~~~~~
+* ``process.make_native_scorer`` creates a scorer from the capsule of a compiled scorer. It works without the C++
+  implementation as well, by calling the scorer using ``ctypes``
+* ``process.make_scorer`` describes a scorer implemented in Python, e.g. whether it is a distance
 * added android and ios wheels
 * added pyodide wheels
 * added back armv7l linux wheels
+
+Deprecated
+~~~~~~~~~~
+* passing a capsule to ``process.make_scorer`` is deprecated, use ``process.make_native_scorer``
 
 Performance
 ~~~~~~~~~~~
