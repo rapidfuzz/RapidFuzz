@@ -138,7 +138,8 @@ def extract_iter(
             ``similarity >= score_cutoff`` are yielded.
 
           Custom Python scorers without RapidFuzz scorer metadata are treated as
-          similarity scorers with scores from 0 to 100.
+          similarity scorers with scores from 0 to 100. See :doc:`the custom scorer guide
+          <../guides/custom_scorer>` for Python callables and scorers registered through the C-API.
 
         * The third parameter depends on the type of the `choices` argument it is:
 
@@ -251,7 +252,8 @@ def extractOne(
             ``similarity >= score_cutoff`` are returned.
 
           Custom Python scorers without RapidFuzz scorer metadata are treated as
-          similarity scorers with scores from 0 to 100.
+          similarity scorers with scores from 0 to 100. See :doc:`the custom scorer guide
+          <../guides/custom_scorer>` for Python callables and scorers registered through the C-API.
 
         * The third parameter depends on the type of the `choices` argument it is:
 
@@ -450,7 +452,8 @@ def extract(
             ``similarity >= score_cutoff`` are returned.
 
           Custom Python scorers without RapidFuzz scorer metadata are treated as
-          similarity scorers with scores from 0 to 100.
+          similarity scorers with scores from 0 to 100. See :doc:`the custom scorer guide
+          <../guides/custom_scorer>` for Python callables and scorers registered through the C-API.
 
         * The third parameter depends on the type of the `choices` argument it is:
 
