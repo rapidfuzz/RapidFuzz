@@ -21,9 +21,10 @@ from rapidfuzz.distance import Indel, Levenshtein
 
 process_cpp = pytest.importorskip("rapidfuzz.process_cpp", reason="requires the C++ implementation")
 IMPLEMENTATIONS = [process_cpp, process_py]
+requires_pythonapi = pytest.mark.skipif(not hasattr(ctypes, "pythonapi"), reason="requires ctypes.pythonapi")
 
 
-@pytest.fixture(params=IMPLEMENTATIONS, ids=["cpp", "py"])
+@pytest.fixture(params=[process_cpp, pytest.param(process_py, marks=requires_pythonapi)], ids=["cpp", "py"])
 def make_native_scorer(request):
     return request.param.make_native_scorer
 
@@ -146,6 +147,7 @@ def outcome(scorer, s1, s2, **kwargs):
         return type(e)
 
 
+@requires_pythonapi
 @pytest.mark.parametrize(
     ("scorer", "kwargs"),
     [(Levenshtein.distance, {"weights": (1, 2, 3)}), (Levenshtein.distance, {"unknown": 1}), (fuzz.ratio, {})],
@@ -162,6 +164,7 @@ def test_native_implementations_agree(scorer, kwargs):
                 assert call(py) == call(cpp)
 
 
+@requires_pythonapi
 def test_native_kwargs_do_not_affect_later_calls():
     """the ctypes implementation keeps the setup of calls without scorer_kwargs"""
     scorer = process_py.make_native_scorer(Levenshtein.distance._RF_Scorer)
