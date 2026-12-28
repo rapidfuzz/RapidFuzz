@@ -118,7 +118,7 @@ line-length = 120
 
 [tool.pyrefly]
 project-includes = ["src/rapidfuzz"]
-project-excludes = ["**/*_py.py", "**/*_cpp.py"]
+project-excludes = ["**/*_py.py", "**/*_cpp.py", "**/_native_scorer.py"]
 
 [tool.mypy]
 files = ["src"]
