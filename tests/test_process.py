@@ -2400,3 +2400,43 @@ def test_same_iterator_as_queries_and_choices(module, scorer):
     assert (
         module.cpdist(values, values, scorer=scorer).tolist() == module.cpdist(strings, strings, scorer=scorer).tolist()
     )
+
+
+def _none_processor(s):
+    return None if s == "skip" else s
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_processor_returning_none(impl):
+    choices = ["skip", "abcd", None]
+    assert list(impl.extract_iter("abcd", choices, processor=_none_processor)) == [("abcd", 100, 1)]
+    assert list(impl.extract_iter("abcd", dict(enumerate(choices)), processor=_none_processor)) == [("abcd", 100, 1)]
+    assert impl.extractOne("abcd", choices, processor=_none_processor) == ("abcd", 100, 1)
+    assert impl.extract("abcd", choices, processor=_none_processor, limit=None) == [("abcd", 100, 1)]
+
+    assert list(impl.extract_iter("skip", choices, processor=_none_processor)) == []
+    assert impl.extractOne("skip", choices, processor=_none_processor) is None
+    assert impl.extract("skip", choices, processor=_none_processor) == []
+
+    queries = ["skip", "abcd"]
+    assert impl.cdist(queries, choices, processor=_none_processor, scorer=fuzz.ratio).tolist() == [
+        [0, 0, 0],
+        [0, 100, 0],
+    ]
+    assert impl.cpdist(queries, choices[:2], processor=_none_processor, scorer=fuzz.ratio).tolist() == [0, 100]
+
+    matcher = impl.Matcher(choices, fuzz.ratio, processor=_none_processor)
+    assert matcher.all(queries).tolist() == [[0, 0, 0], [0, 100, 0]]
+    assert matcher.topk(queries, k=3).indices.tolist() == [[-1, -1, -1], [1, -1, -1]]
+    assert list(matcher.within(queries, score_cutoff=0).indices) == [1]
+    assert list(matcher.best(queries).indices) == [1]
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_processor_returning_none_integer_scorer(impl):
+    """None is never matched by scorers without a worst score for it either"""
+    choices = ["skip", "abcd"]
+    scorer = Levenshtein.distance
+    assert impl.extractOne("abcd", choices, scorer=scorer, processor=_none_processor) == ("abcd", 0, 1)
+    matcher = impl.Matcher(choices, scorer, processor=_none_processor)
+    assert matcher.best(["skip", "abcd"]).indices.tolist() == [1]

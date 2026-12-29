@@ -215,6 +215,7 @@ def extract_iter(
     processor : Callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
+        When it returns None, the element is treated like a None element.
     score_cutoff : Any, optional
         Optional threshold in the units of the scorer. For a distance (including a normalized
         distance) it is the maximum accepted distance. For a similarity it is the minimum
@@ -273,6 +274,8 @@ def extract_iter(
     # preprocess the query
     if processor is not None:
         query = processor(query)
+        if is_none(query):
+            return
 
     score_func = partial(scorer, query, score_cutoff=score_cutoff, **scorer_kwargs)
 
@@ -282,7 +285,14 @@ def extract_iter(
             if choice is None or (type(choice) is not str and is_none(choice)):
                 continue
 
-            score = score_func(choice if processor is None else processor(choice))
+            if processor is None:
+                proc_choice = choice
+            else:
+                proc_choice = processor(choice)
+                if type(proc_choice) is not str and is_none(proc_choice):
+                    continue
+
+            score = score_func(proc_choice)
             if score >= score_cutoff:
                 yield (choice, score, key)
     else:
@@ -290,7 +300,14 @@ def extract_iter(
             if choice is None or (type(choice) is not str and is_none(choice)):
                 continue
 
-            score = score_func(choice if processor is None else processor(choice))
+            if processor is None:
+                proc_choice = choice
+            else:
+                proc_choice = processor(choice)
+                if type(proc_choice) is not str and is_none(proc_choice):
+                    continue
+
+            score = score_func(proc_choice)
             if score <= score_cutoff:
                 yield (choice, score, key)
 
@@ -324,6 +341,7 @@ def extractOne(
     processor : Callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
+        When it returns None, the element is treated like a None element.
     score_cutoff : Any, optional
         Optional threshold in the units of the scorer. For a distance (including a normalized
         distance) it is the maximum accepted distance. For a similarity it is the minimum
@@ -458,6 +476,8 @@ def extractOne(
     # preprocess the query
     if processor is not None:
         query = processor(query)
+        if is_none(query):
+            return None
 
     if scorer_kwargs:
         scorer = partial(scorer, **scorer_kwargs)
@@ -470,7 +490,14 @@ def extractOne(
             if choice is None or (type(choice) is not str and is_none(choice)):
                 continue
 
-            score = scorer(query, choice if processor is None else processor(choice), score_cutoff=score_cutoff)
+            if processor is None:
+                proc_choice = choice
+            else:
+                proc_choice = processor(choice)
+                if type(proc_choice) is not str and is_none(proc_choice):
+                    continue
+
+            score = scorer(query, proc_choice, score_cutoff=score_cutoff)
             if score >= score_cutoff and (result is None or score > result[1]):
                 score_cutoff = score
                 result = (choice, score, key)
@@ -481,7 +508,14 @@ def extractOne(
             if choice is None or (type(choice) is not str and is_none(choice)):
                 continue
 
-            score = scorer(query, choice if processor is None else processor(choice), score_cutoff=score_cutoff)
+            if processor is None:
+                proc_choice = choice
+            else:
+                proc_choice = processor(choice)
+                if type(proc_choice) is not str and is_none(proc_choice):
+                    continue
+
+            score = scorer(query, proc_choice, score_cutoff=score_cutoff)
             if score <= score_cutoff and (result is None or score < result[1]):
                 score_cutoff = score
                 result = (choice, score, key)
@@ -521,6 +555,7 @@ def extract(
     processor : Callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
+        When it returns None, the element is treated like a None element.
     limit : int, optional
         maximum amount of results to return. None can be passed to disable this behavior.
         Negative values raise a ValueError. Default is 5.
@@ -816,6 +851,7 @@ def cdist(
     processor : Callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
+        When it returns None, the element is treated like a None element.
     score_cutoff : Any, optional
         Optional argument for a score threshold to be passed to the scorer.
         Default is None, which deactivates this behaviour.
@@ -905,6 +941,7 @@ def cpdist(
     processor : Callable, optional
         Optional callable that is used to preprocess the strings before
         comparing them. Default is None, which deactivates this behaviour.
+        When it returns None, the element is treated like a None element.
     score_cutoff : Any, optional
         Optional argument for a score threshold to be passed to the scorer.
         Default is None, which deactivates this behaviour.
@@ -1107,6 +1144,7 @@ class Matcher:
     processor : Callable, optional
         Optional callable that is used to preprocess the choices and the queries before
         comparing them. Default is None, which deactivates this behaviour.
+        When it returns None, the element is treated like a None element.
     scorer_kwargs : dict[str, Any], optional
         keyword arguments passed to the scorer, e.g. ``{"weights": (1, 2, 1)}`` to pass
         weights to `Levenshtein.distance`

@@ -150,6 +150,8 @@ Fixed
 
 Changed
 ~~~~~~~
+* the ``processor`` of the ``process`` functions and ``process.Matcher`` can return ``None``. The element is then treated
+  like a ``None`` element. Previously most of them raised a ``TypeError``
 * update to unicode 18 for default_process
 * use x64-v3 instead of pure avx2 target
 

@@ -215,7 +215,12 @@ cdef inline vector[RF_StringWrapper] preprocess(
                     proc_queries.emplace_back()
                 else:
                     proc_query = processor(query)
-                    proc_queries.emplace_back(conv_sequence(proc_query), <PyObject*>proc_query)
+                    if not is_none(proc_query):
+                        proc_queries.emplace_back(conv_sequence(proc_query), <PyObject*>proc_query)
+                    elif none_allowed:
+                        proc_queries.emplace_back()
+                    else:
+                        raise ValueError(f"passed unsupported element {proc_query}")
 
     return move(proc_queries)
 
@@ -347,6 +352,8 @@ def extractOne(query, choices, *, scorer=WRatio, processor=None, score_cutoff=No
     # preprocess the query
     if callable(processor):
         query = processor(query)
+        if is_none(query):
+            return None
 
     result = extract_matches(query, choices, scorer_context, processor, 1, score_cutoff, score_hint,
         scorer_kwargs, workers)
@@ -375,6 +382,8 @@ def extract(query, choices, *, scorer=WRatio, processor=None, limit=5, score_cut
     # preprocess the query
     if callable(processor):
         query = processor(query)
+        if is_none(query):
+            return []
 
     return extract_matches(query, choices, scorer_context, processor, limit, score_cutoff, score_hint,
         scorer_kwargs, workers)
@@ -649,6 +658,9 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
     # preprocess the query
     if callable(processor):
         query = processor(query)
+        if is_none(query):
+            # finish generator
+            return
 
     kwargs_context = RF_KwargsWrapper()
     InitKwargs(scorer_context, &kwargs_context.kwargs, scorer_kwargs)
