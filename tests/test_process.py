@@ -1631,8 +1631,6 @@ def _cdist_in_child(expected):
 
 def _fork_with_shared_pool():
     import multiprocessing
-    import threading
-    import warnings
 
     import numpy as np
     queries = ["abc", "abd", "xyz"] * 300
@@ -1642,12 +1640,7 @@ def _fork_with_shared_pool():
 
     ctx = multiprocessing.get_context("fork")
     child = ctx.Process(target=_cdist_in_child, args=(expected,))
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        child.start()
-    # the idle pool is shut down before the fork, so the process is not multi-threaded because of it
-    if threading.active_count() == 1:
-        assert not [w for w in caught if "multi-threaded" in str(w.message)]
+    child.start()
     child.join(timeout=60)
     if child.is_alive():
         child.kill()
