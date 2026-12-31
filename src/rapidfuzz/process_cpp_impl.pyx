@@ -390,8 +390,8 @@ def extract(query, choices, *, scorer=WRatio, processor=None, limit=5, score_cut
 
 SetFuncAttrs(extract, process_py.extract)
 
-def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=None, score_hint=None, scorer_kwargs=None):
-    cdef RF_Scorer* scorer_context = get_capi_scorer(scorer)
+cdef extract_iter_matches(query, choices, RF_Scorer* scorer_context, processor, processor_capsule, score_cutoff,
+                          score_hint, scorer_kwargs):
     cdef RF_ScorerFlags scorer_flags
     cdef RF_Preprocessor* processor_context = NULL
     cdef RF_KwargsWrapper kwargs_context
@@ -642,6 +642,34 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
                 if score <= c_score_cutoff:
                     yield (choice, score, i)
 
+    kwargs_context = RF_KwargsWrapper()
+    InitKwargs(scorer_context, &kwargs_context.kwargs, scorer_kwargs)
+    GetScorerFlags(scorer_context, &kwargs_context.kwargs, &scorer_flags)
+
+    if PyCapsule_IsValid(processor_capsule, NULL):
+        processor_context = <RF_Preprocessor*>PyCapsule_GetPointer(processor_capsule, NULL)
+
+    if hasattr(choices, "items"):
+        if scorer_flags.flags & RF_SCORER_FLAG_RESULT_F64:
+            return extract_iter_dict_f64()
+        elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
+            return extract_iter_dict_size_t()
+        elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_I64:
+            return extract_iter_dict_i64()
+    else:
+        if scorer_flags.flags & RF_SCORER_FLAG_RESULT_F64:
+            return extract_iter_list_f64()
+        elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
+            return extract_iter_list_size_t()
+        elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_I64:
+            return extract_iter_list_i64()
+
+    raise ValueError("scorer does not properly use the C-API")
+
+
+def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=None, score_hint=None, scorer_kwargs=None):
+    cdef RF_Scorer* scorer_context = get_capi_scorer(scorer)
+
     if scorer_context == NULL:
         yield from process_py.extract_iter(query, choices, scorer=scorer, processor=processor,
             score_cutoff=score_cutoff, score_hint=score_hint, scorer_kwargs=scorer_kwargs)
@@ -662,36 +690,10 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
             # finish generator
             return
 
-    kwargs_context = RF_KwargsWrapper()
-    InitKwargs(scorer_context, &kwargs_context.kwargs, scorer_kwargs)
-    GetScorerFlags(scorer_context, &kwargs_context.kwargs, &scorer_flags)
-
     processor_capsule = getattr(processor, '_RF_Preprocess', processor)
-    if PyCapsule_IsValid(processor_capsule, NULL):
-        processor_context = <RF_Preprocessor*>PyCapsule_GetPointer(processor_capsule, NULL)
 
-    if hasattr(choices, "items"):
-        if scorer_flags.flags & RF_SCORER_FLAG_RESULT_F64:
-            yield from extract_iter_dict_f64()
-            return
-        elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
-            yield from extract_iter_dict_size_t()
-            return
-        elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_I64:
-            yield from extract_iter_dict_i64()
-            return
-    else:
-        if scorer_flags.flags & RF_SCORER_FLAG_RESULT_F64:
-            yield from extract_iter_list_f64()
-            return
-        elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_SIZE_T:
-            yield from extract_iter_list_size_t()
-            return
-        elif scorer_flags.flags & RF_SCORER_FLAG_RESULT_I64:
-            yield from extract_iter_list_i64()
-            return
-
-    raise ValueError("scorer does not properly use the C-API")
+    yield from extract_iter_matches(query, choices, scorer_context, processor, processor_capsule, score_cutoff,
+        score_hint, scorer_kwargs)
 
 SetFuncAttrs(extract_iter, process_py.extract_iter)
 
