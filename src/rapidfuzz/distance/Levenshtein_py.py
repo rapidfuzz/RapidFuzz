@@ -15,7 +15,15 @@ from rapidfuzz._common_py import (
 )
 from rapidfuzz._utils import is_none, setupPandas
 from rapidfuzz.distance import LCSseq_py as LCSseq
-from rapidfuzz.distance._initialize_py import Editop, Editops
+from rapidfuzz.distance._initialize_py import Editop, Editops, _to_size
+
+
+def _check_weights(weights):
+    if weights is None:
+        return (1, 1, 1)
+
+    insert, delete, replace = weights
+    return (_to_size(insert), _to_size(delete), _to_size(replace))
 
 
 def _levenshtein_maximum(s1, s2, weights):
@@ -196,6 +204,7 @@ def distance(
         s1 = processor(s1)
         s2 = processor(s2)
 
+    weights = _check_weights(weights)
     s1, s2 = conv_sequences(s1, s2)
     return _distance(s1, s2, weights=weights, score_cutoff=score_cutoff)
 
@@ -268,6 +277,7 @@ def similarity(
         s1 = processor(s1)
         s2 = processor(s2)
 
+    weights = _check_weights(weights)
     s1, s2 = conv_sequences(s1, s2)
     return _similarity(s1, s2, weights=weights, score_cutoff=score_cutoff)
 
@@ -338,6 +348,7 @@ def normalized_distance(
         s1 = processor(s1)
         s2 = processor(s2)
 
+    weights = _check_weights(weights)
     s1, s2 = conv_sequences(s1, s2)
     return _normalized_distance(s1, s2, weights=weights, score_cutoff=score_cutoff)
 
@@ -432,6 +443,7 @@ def normalized_similarity(
         s1 = processor(s1)
         s2 = processor(s2)
 
+    weights = _check_weights(weights)
     s1, s2 = conv_sequences(s1, s2)
     weights = weights or (1, 1, 1)
     maximum = _levenshtein_maximum(s1, s2, weights)
@@ -609,8 +621,9 @@ def editops(
         s1 = processor(s1)
         s2 = processor(s2)
 
+    weights = _check_weights(weights)
     s1, s2 = conv_sequences(s1, s2)
-    if weights is not None and tuple(weights) != (1, 1, 1):
+    if weights != (1, 1, 1):
         insert, delete, replace = weights
         if replace >= insert + delete:
             # substitutions are never optimal, so only insertions/deletions are used

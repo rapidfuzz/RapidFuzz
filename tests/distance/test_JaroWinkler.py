@@ -98,3 +98,11 @@ def test_at_exact_score_cutoff(prefix_weight):
         dist = JaroWinkler.normalized_distance(s1, s2, prefix_weight=prefix_weight)
         if 0 < dist < 1:
             assert JaroWinkler.normalized_distance(s1, s2, prefix_weight=prefix_weight, score_cutoff=dist) == dist
+
+
+@pytest.mark.parametrize(("s1", "s2"), [("martin", "marco"), ("abcdefghijk" + "y" * 4, "abcdefghijk" + "x" * 19)])
+def test_no_prefix_bonus_at_threshold(s1, s2):
+    """
+    both pairs have a Jaro similarity of exactly 0.7, which is rounded to different sides of it
+    """
+    assert JaroWinkler.similarity(s1, s2) == pytest.approx(0.7)

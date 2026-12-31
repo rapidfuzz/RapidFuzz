@@ -116,8 +116,9 @@ def jaro_similarity(pattern, text):
 
     Transpositions = Transpositions // 2
 
-    sim = CommonChars / len(pattern) + CommonChars / len(text) + (CommonChars - Transpositions) / CommonChars
-    return sim / 3
+    numerator = CommonChars * CommonChars * (len(pattern) + len(text))
+    numerator += (CommonChars - Transpositions) * len(pattern) * len(text)
+    return numerator / (3 * CommonChars * len(pattern) * len(text))
 
 
 def jaro_winkler_similarity(pattern, text, prefix_weight=0.1):

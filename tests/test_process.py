@@ -4,7 +4,7 @@ import gc
 import os
 import platform
 import random
-from collections import OrderedDict, defaultdict
+from collections import OrderedDict, defaultdict, deque
 import sys
 import weakref
 
@@ -2616,3 +2616,13 @@ def test_processor_returning_none_integer_scorer(impl):
     assert impl.extractOne("abcd", choices, scorer=scorer, processor=_none_processor) == ("abcd", 0, 1)
     matcher = impl.Matcher(choices, scorer, processor=_none_processor)
     assert matcher.best(["skip", "abcd"]).indices.tolist() == [1]
+
+
+def test_deque_and_reordered_sequence():
+    class Labeled(list):
+        def __getitem__(self, key):
+            return super().__getitem__(len(self) - 1 - key)
+
+    for impl in (process_cpp, process_py):
+        assert impl.cdist([deque("abc")], ["abc"], scorer=Levenshtein.distance)[0, 0] == 0
+    assert Levenshtein.distance(Labeled([1, 2, 3]), [1, 2, 3]) == 0

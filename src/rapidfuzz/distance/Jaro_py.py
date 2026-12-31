@@ -12,11 +12,9 @@ from rapidfuzz._utils import is_none, setupPandas
 
 def _jaro_calculate_similarity(pattern_len, text_len, common_chars, transpositions):
     transpositions //= 2
-    sim = 0.0
-    sim += common_chars / pattern_len
-    sim += common_chars / text_len
-    sim += (common_chars - transpositions) / common_chars
-    return sim / 3.0
+    numerator = common_chars * common_chars * (pattern_len + text_len)
+    numerator += (common_chars - transpositions) * pattern_len * text_len
+    return numerator / (3 * common_chars * pattern_len * text_len)
 
 
 def _jaro_length_filter(pattern_len, text_len, score_cutoff):

@@ -274,12 +274,18 @@ cdef extern from "metrics.hpp":
     RF_UncachedScorerFunc UncachedSmithWatermanNormalizedSimilarityFuncInit() nogil
 
 
+cdef (size_t, size_t, size_t) get_levenshtein_weights(weights) except *:
+    if weights is None:
+        return (1, 1, 1)
+
+    insertion, deletion, substitution = weights
+    return (index(insertion), index(deletion), index(substitution))
+
+
 def levenshtein_distance(s1, s2, *, weights=(1,1,1), processor=None, score_cutoff=None, score_hint=None):
     cdef RF_StringWrapper s1_proc, s2_proc
     cdef size_t insertion, deletion, substitution
-    insertion = deletion = substitution = 1
-    if weights is not None:
-        insertion, deletion, substitution = weights
+    insertion, deletion, substitution = get_levenshtein_weights(weights)
 
     cdef size_t c_score_cutoff = get_score_cutoff_size_t(score_cutoff, SIZE_MAX, 0)
     cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0, name="score_hint")
@@ -290,9 +296,7 @@ def levenshtein_distance(s1, s2, *, weights=(1,1,1), processor=None, score_cutof
 def levenshtein_similarity(s1, s2, *, weights=(1,1,1), processor=None, score_cutoff=None, score_hint=None):
     cdef RF_StringWrapper s1_proc, s2_proc
     cdef size_t insertion, deletion, substitution
-    insertion = deletion = substitution = 1
-    if weights is not None:
-        insertion, deletion, substitution = weights
+    insertion, deletion, substitution = get_levenshtein_weights(weights)
 
     cdef size_t c_score_cutoff = get_score_cutoff_size_t(score_cutoff, 0, SIZE_MAX)
     cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, 0, SIZE_MAX, name="score_hint")
@@ -307,9 +311,7 @@ def levenshtein_normalized_distance(s1, s2, *, weights=(1,1,1), processor=None, 
         return 1.0
 
     cdef size_t insertion, deletion, substitution
-    insertion = deletion = substitution = 1
-    if weights is not None:
-        insertion, deletion, substitution = weights
+    insertion, deletion, substitution = get_levenshtein_weights(weights)
 
     cdef double c_score_cutoff = get_score_cutoff_f64(score_cutoff, 1.0, 0.0)
     cdef double c_score_hint = get_score_cutoff_f64(score_hint, 1.0, 0.0, name="score_hint")
@@ -324,9 +326,7 @@ def levenshtein_normalized_similarity(s1, s2, *, weights=(1,1,1), processor=None
         return 0.0
 
     cdef size_t insertion, deletion, substitution
-    insertion = deletion = substitution = 1
-    if weights is not None:
-        insertion, deletion, substitution = weights
+    insertion, deletion, substitution = get_levenshtein_weights(weights)
 
     cdef double c_score_cutoff = get_score_cutoff_f64(score_cutoff, 0.0, 1.0)
     cdef double c_score_hint = get_score_cutoff_f64(score_hint, 0.0, 1.0, name="score_hint")
@@ -338,9 +338,7 @@ def levenshtein_editops(s1, s2, *, weights=(1,1,1), processor=None, score_hint=N
     cdef RF_StringWrapper s1_proc, s2_proc
     cdef Editops ops = Editops.__new__(Editops)
     cdef size_t insertion, deletion, substitution
-    insertion = deletion = substitution = 1
-    if weights is not None:
-        insertion, deletion, substitution = weights
+    insertion, deletion, substitution = get_levenshtein_weights(weights)
     cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0, name="score_hint")
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
@@ -352,9 +350,7 @@ def levenshtein_opcodes(s1, s2, *, weights=(1,1,1), processor=None, score_hint=N
     cdef RF_StringWrapper s1_proc, s2_proc
     cdef Editops ops = Editops.__new__(Editops)
     cdef size_t insertion, deletion, substitution
-    insertion = deletion = substitution = 1
-    if weights is not None:
-        insertion, deletion, substitution = weights
+    insertion, deletion, substitution = get_levenshtein_weights(weights)
     cdef size_t c_score_hint = get_score_cutoff_size_t(score_hint, SIZE_MAX, 0, name="score_hint")
 
     preprocess_strings(s1, s2, processor, &s1_proc, &s2_proc)
@@ -366,10 +362,7 @@ cdef bool LevenshteinKwargsInit(RF_Kwargs* self, dict kwargs) except False:
     cdef LevenshteinWeightTable* weights
 
     CheckKwargs(kwargs, ("weights",))
-    insertion = deletion = substitution = 1
-    py_weights = kwargs.get("weights")
-    if py_weights is not None:
-        insertion, deletion, substitution = py_weights
+    insertion, deletion, substitution = get_levenshtein_weights(kwargs.get("weights"))
 
     weights = <LevenshteinWeightTable*>malloc(sizeof(LevenshteinWeightTable))
     if not weights:

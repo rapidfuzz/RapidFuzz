@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from rapidfuzz import utils_cpp, utils_py
 from tests.distance.common import Levenshtein
 
@@ -181,3 +183,8 @@ def test_mbleven():
 def testCaseInsensitive():
     assert Levenshtein.distance("new york mets", "new YORK mets", processor=utils_cpp.default_process) == 0
     assert Levenshtein.distance("new york mets", "new YORK mets", processor=utils_py.default_process) == 0
+
+
+def test_non_integer_weights():
+    with pytest.raises(TypeError):
+        Levenshtein.distance("a", "b", weights=(0.5, 0.5, 1))

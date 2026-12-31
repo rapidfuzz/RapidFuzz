@@ -428,6 +428,7 @@ cdef inline bool hash_array(arr, RF_String* s_proc) except *:
 
 
 cdef inline bool hash_sequence(seq, RF_String* s_proc) except False:
+    cdef int64_t i = 0
     s_proc.length = <int64_t>len(seq)
 
     s_proc.data = malloc(s_proc.length * sizeof(uint64_t))
@@ -437,13 +438,18 @@ cdef inline bool hash_sequence(seq, RF_String* s_proc) except False:
 
     try:
         s_proc.kind = RF_StringType.RF_UINT64
-        for i in range(s_proc.length):
-            elem = seq[i]
+        for elem in seq:
+            if i == s_proc.length:
+                raise TypeError("len(seq) differs from the number of elements")
             # this is required so e.g. a list of char can be compared to a string
             if isinstance(elem, str) and len(elem) == 1:
                 (<uint64_t*>s_proc.data)[i] = <uint64_t><Py_UCS4>elem
             else:
                 (<uint64_t*>s_proc.data)[i] = hash_elem(elem)
+            i += 1
+
+        if i != s_proc.length:
+            raise TypeError("len(seq) differs from the number of elements")
     except BaseException:
         free(s_proc.data)
         s_proc.data = NULL
