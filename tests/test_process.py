@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import gc
 import os
+import platform
 import random
+import sys
+import weakref
 
 import pytest
 
@@ -156,6 +160,31 @@ def test_extract_iter_exceptions():
         next(process_cpp.extract_iter("", {1: 1}))
     with pytest.raises(TypeError):
         next(process_py.extract_iter("", {1: 1}))
+
+
+@pytest.mark.skipif(platform.python_implementation() != "CPython", reason="requires reference counting")
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+@pytest.mark.parametrize("scorer", [fuzz.ratio, Levenshtein.distance, Levenshtein_py.distance])
+@pytest.mark.parametrize("container", [list, dict])
+@pytest.mark.parametrize("query", ["a", None])
+@pytest.mark.parametrize("consume", [list, lambda matches: next(matches, None)])
+def test_extract_iter_releases_choices(impl, scorer, container, query, consume):
+    """
+    once the iterator is gone its arguments are freed by reference counting alone, without a garbage collection
+    """
+
+    class Choices(container):
+        pass
+
+    choices = Choices({"a": "a", "b": "b"})
+    ref = weakref.ref(choices)
+    gc.disable()
+    try:
+        consume(impl.extract_iter(query, choices, scorer=scorer))
+        del choices
+        assert ref() is None
+    finally:
+        gc.enable()
 
 
 def test_get_best_choice1():
@@ -1573,6 +1602,21 @@ def test_matcher_topk_edge_cases(impl):
     assert res.indices.tolist() == [[0, -1]]
     assert res.scores.tolist() == [[0, np.iinfo(np.uint64).max]]
     assert impl.Matcher(["a"], Levenshtein.similarity).topk(["b"], k=1).scores.dtype == np.uint64
+
+
+@pytest.mark.skipif(sys.maxsize > 2**32, reason="size_t has to be 32 bit wide")
+def test_result_matrix_size_overflow():
+    """
+    a result matrix with more bytes than size_t can count is refused
+    """
+    pytest.importorskip("numpy")
+    names = ["a"] * 2**15
+    with pytest.raises(MemoryError):
+        process_cpp.cdist(names, names)
+    with pytest.raises(MemoryError):
+        process_cpp.Matcher(names, fuzz.ratio).all()
+    with pytest.raises(MemoryError):
+        process_cpp.Matcher(names, fuzz.ratio).topk(k=len(names))
 
 
 @pytest.mark.parametrize("impl", [process_cpp, process_py])

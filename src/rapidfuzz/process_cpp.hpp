@@ -194,6 +194,9 @@ struct Matrix {
 
     Matrix(MatrixType dtype, size_t rows, size_t cols) : m_dtype(dtype), m_rows(rows), m_cols(cols)
     {
+        if (m_cols != 0 && m_rows > static_cast<size_t>(PY_SSIZE_T_MAX) / get_dtype_size() / m_cols)
+            throw std::bad_alloc();
+
         m_matrix = matrix_alloc(get_dtype_size() * m_rows * m_cols);
         if (m_matrix == nullptr) throw std::bad_alloc();
     }
