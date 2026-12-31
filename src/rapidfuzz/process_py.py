@@ -802,24 +802,29 @@ def _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multipli
     import numpy as np
 
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
+    rows = len(proc_queries)
+    cols = len(proc_queries if proc_choices is None else proc_choices)
     if out is not None:
-        _check_out_shape(out, len(proc_queries), len(proc_queries if proc_choices is None else proc_choices))
+        _check_out_shape(out, rows, cols)
     work_type, score_multiplier = _result_type_and_multiplier(score_multiplier, scorer, scorer_kwargs)
 
+    if out is None:
+        results = out = np.empty((rows, cols), dtype=dtype)
+    else:
+        results = np.asarray(out)
+
     if proc_choices is None:
-        results = out if out is not None else np.empty((len(proc_queries), len(proc_queries)), dtype=dtype)
         for i, proc_query in enumerate(proc_queries):
             score_func = partial(scorer, proc_query, score_cutoff=score_cutoff, **scorer_kwargs)
             row = _score_row(map(score_func, islice(proc_queries, i, None)), work_type, score_multiplier, dtype)
             results[i, i:] = row
             results[i:, i] = row
-        return results
+        return out
 
-    results = out if out is not None else np.empty((len(proc_queries), len(proc_choices)), dtype=dtype)
     for i, proc_query in enumerate(proc_queries):
         score_func = partial(scorer, proc_query, score_cutoff=score_cutoff, **scorer_kwargs)
         results[i] = _score_row(map(score_func, proc_choices), work_type, score_multiplier, dtype)
-    return results
+    return out
 
 
 def cdist(

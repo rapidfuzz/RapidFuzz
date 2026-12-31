@@ -7,7 +7,7 @@ from array import array
 
 import pytest
 
-from rapidfuzz import fuzz, process_py
+from rapidfuzz import fuzz, process, process_py
 from rapidfuzz._native_scorer import (
     SCORER_STRUCT_VERSION,
     RF_Error,
@@ -126,15 +126,17 @@ def test_wrapped_scorer_is_called_through_python(make_native_scorer):
     made = make_native_scorer(Levenshtein.distance._RF_Scorer)
     assert not process_cpp._supports_capi(functools.partial(made))
 
-    # functools.wraps copies the attributes, so the pure Python implementation still knows the scorer flags,
-    # e.g. that a lower distance is better
+    # the wrapper is not registered, so it is a similarity
     @functools.wraps(made)
     def wrapper(*args, **kwargs):
         return made(*args, **kwargs)
 
     assert not process_cpp._supports_capi(wrapper)
-    assert process_cpp.extractOne("kitten", ["sitting", "kitten"], scorer=wrapper) == ("kitten", 0, 1)
+    assert process_cpp.extractOne("kitten", ["sitting", "kitten"], scorer=wrapper) == ("sitting", 1, 0)
     assert process_py.extractOne("kitten", ["sitting", "kitten"], scorer=made) == ("kitten", 0, 1)
+
+    process.make_scorer(wrapper, optimal_score=0, worst_score=2**63 - 1, result_type=int)
+    assert process_cpp.extractOne("kitten", ["sitting", "kitten"], scorer=wrapper) == ("kitten", 0, 1)
 
 
 def test_invalid_capsules(make_native_scorer):

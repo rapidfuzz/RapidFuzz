@@ -2395,6 +2395,31 @@ def test_matrix_out_buffers(module, func, tmp_path):
 
 @pytest.mark.parametrize("module", [process_cpp, process_py])
 @pytest.mark.parametrize("func", [_call_cdist, _call_matcher_all])
+@pytest.mark.parametrize("scorer", [fuzz.ratio, _constant_scorer(50)])
+@pytest.mark.parametrize("self_comparison", [True, False])
+@pytest.mark.parametrize(
+    "make_out",
+    [
+        lambda np: np.full((3, 3), 7.0).view(np.matrix),
+        lambda np: np.ma.array(np.full((3, 3), 7.0), mask=np.eye(3, dtype=bool)),
+        lambda np: np.ma.array(np.full((3, 3), 7.0), mask=np.eye(3, dtype=bool), hard_mask=True),
+    ],
+)
+def test_matrix_out_subclass(module, func, scorer, self_comparison, make_out):
+    np = pytest.importorskip("numpy")
+    queries = ["new york", "new york city", "boston"]
+    choices = queries if self_comparison else queries[::-1]
+    expected = module.cdist(queries, choices, scorer=scorer, dtype=np.float64)
+
+    out = make_out(np)
+    mask = np.ma.getmaskarray(out).copy()
+    assert func(module, queries, choices, scorer=scorer, out=out) is out
+    np.testing.assert_array_equal(np.asarray(out), expected)
+    np.testing.assert_array_equal(np.ma.getmaskarray(out), mask)
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize("func", [_call_cdist, _call_matcher_all])
 def test_matrix_out_byte_order(module, func):
     """ctypes spells the native byte order in its format (e.g. "<f"), other byte orders are unsupported"""
     np = pytest.importorskip("numpy")
