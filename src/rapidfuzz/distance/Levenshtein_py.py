@@ -431,8 +431,9 @@ def normalized_similarity(
 
     s1, s2 = conv_sequences(s1, s2)
     weights = weights or (1, 1, 1)
-    norm_dist = _normalized_distance(s1, s2, weights=weights)
-    norm_sim = 1.0 - norm_dist
+    maximum = _levenshtein_maximum(s1, s2, weights)
+    dist = _distance(s1, s2, weights=weights)
+    norm_sim = (maximum - dist) / maximum if maximum else 1.0
     return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0.0
 
 

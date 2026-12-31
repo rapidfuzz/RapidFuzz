@@ -14,6 +14,8 @@ Fixed
   integers, e.g. ``Levenshtein.distance``. Previously they raised a ``ValueError``
 * the type hints of ``process.extractOne`` include ``None`` again when no ``score_cutoff`` is provided, since it is
   returned e.g. for empty choices
+* normalized similarities and the ``fuzz`` ratios no longer drop a score that is exactly equal to ``score_cutoff``
+  because of floating point rounding
 
 Changed
 ~~~~~

@@ -7,17 +7,13 @@ from sys import maxunicode
 
 from rapidfuzz._common_py import (
     conv_sequences,
-    cutoff_norm_dist_to_dist,
     cutoff_percent_to_dist,
-    cutoff_percent_to_norm_dist,
     cutoff_unscale,
 )
 from rapidfuzz._utils import ScorerFlag, is_none, set_scorer_attrs, setupPandas
 from rapidfuzz.distance._initialize_py import ScoreAlignment
 from rapidfuzz.distance.Indel_py import (
     _distance as indel_distance,
-    _normalized_distance as indel_normalized_distance,
-    normalized_similarity as indel_normalized_similarity,
 )
 
 fuzz_attribute = {
@@ -30,7 +26,7 @@ fuzz_attribute = {
 
 
 def _norm_distance(dist, lensum, score_cutoff):
-    score = (100 - 100 * dist / lensum) if lensum else 100
+    score = 100 * (lensum - dist) / lensum if lensum else 100
     return score if score >= score_cutoff else 0
 
 
@@ -113,14 +109,17 @@ def ratio(
     if score_cutoff is not None and score_cutoff > 100:
         return 0.0
 
-    score = indel_normalized_similarity(s1, s2, processor=processor) * 100
-    return score if score_cutoff is None or score >= score_cutoff else 0.0
+    if processor is not None:
+        s1 = processor(s1)
+        s2 = processor(s2)
+
+    s1, s2 = conv_sequences(s1, s2)
+    return _ratio(s1, s2, score_cutoff)
 
 
 def _ratio(s1, s2, score_cutoff):
     # s1 and s2 are already converted
-    score = (1.0 - indel_normalized_distance(s1, s2)) * 100
-    return score if score_cutoff is None or score >= score_cutoff else 0.0
+    return _norm_distance(indel_distance(s1, s2), len(s1) + len(s2), score_cutoff or 0)
 
 
 class _Section(Enum):
@@ -200,17 +199,7 @@ def _indel_normalized_similarity_from_lcs(lcs, lensum, score_cutoff):
     CachedIndel::normalized_similarity does for a given LCS, including the handling of score_cutoff.
     score_cutoff is in percent
     """
-    cutoff_score = cutoff_percent_to_norm_dist(score_cutoff)
-    cutoff_distance = cutoff_norm_dist_to_dist(lensum, cutoff_score)
-    dist = lensum - 2 * lcs
-    if dist > cutoff_distance:
-        dist = cutoff_distance + 1
-    norm_dist = dist / lensum if lensum else 0.0
-    if norm_dist > cutoff_score:
-        norm_dist = 1.0
-    norm_sim = 1.0 - norm_dist
-    score = norm_sim * 100
-    return score if score >= score_cutoff else 0.0
+    return _norm_distance(lensum - 2 * lcs, lensum, score_cutoff)
 
 
 def _partial_ratio_impl(s1, s2, _score_cutoff):
@@ -327,7 +316,7 @@ def _partial_ratio_alignment_impl(s1, s2, score_cutoff):
             windows = new_windows
 
         if best_dist is not None:
-            score = (1.0 - best_dist / maximum) * 100
+            score = _norm_distance(best_dist, maximum, score_cutoff)
             if score >= score_cutoff:
                 score_cutoff = res.score = score
 

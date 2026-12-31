@@ -318,8 +318,13 @@ def normalized_similarity(
         s1 = processor(s1)
         s2 = processor(s2)
 
-    norm_dist = normalized_distance(s1, s2, weights=weights)
-    norm_sim = 1.0 - norm_dist
+    s1, s2 = conv_sequences(s1, s2)
+    match, _, _ = _check_weights(weights)
+    maximum = _smith_waterman_maximum(len(s1), len(s2), match)
+    if maximum:
+        norm_sim = _similarity(s1, s2, weights=weights) / maximum
+    else:
+        norm_sim = 1.0 if len(s1) == len(s2) else 0.0
 
     return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0.0
 

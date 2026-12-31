@@ -241,8 +241,9 @@ def normalized_similarity(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
-    norm_dist = _normalized_distance(s1, s2)
-    norm_sim = 1.0 - norm_dist
+    maximum = len(s1) + len(s2)
+    dist = _distance(s1, s2)
+    norm_sim = (maximum - dist) / maximum if maximum else 1.0
     return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0.0
 
 
