@@ -1029,6 +1029,34 @@ def test_str_dtype():
     assert process.cpdist(["test"], ["test"], scorer=fuzz.ratio, dtype="uint8").dtype == np.uint8
 
 
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+@pytest.mark.parametrize(
+    "dtype", ["int32", "int64", "uint32", "uint64", "intc", "uintc", "l", "L", "longlong", "ulonglong", int]
+)
+def test_matrix_scalar_type(module, dtype):
+    """equally sized dtypes compare equal, only the scalar type tells them apart"""
+    np = pytest.importorskip("numpy")
+    expected = np.dtype(dtype).type
+    assert module.cdist(["a"], ["b"], dtype=dtype).dtype.type is expected
+    assert module.cpdist(["a"], ["b"], dtype=dtype).dtype.type is expected
+    assert module.Matcher(["b"], fuzz.ratio).all(["a"], dtype=dtype).dtype.type is expected
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
+def test_default_scalar_type(module):
+    np = pytest.importorskip("numpy")
+    assert module.cdist(["a"], ["b"], scorer=Levenshtein.distance).dtype.type is np.uint32
+    assert module.cpdist(["a"], ["b"], scorer=Levenshtein.distance).dtype.type is np.uint32
+
+    matcher = module.Matcher(["b"], Levenshtein.distance)
+    assert matcher.all(["a"]).dtype.type is np.uint32
+    for res in (matcher.topk(["a"]), matcher.best(["a"]), matcher.within(["a"], score_cutoff=1)):
+        assert res.indices.dtype.type is np.int64
+        assert res.scores.dtype.type is np.uint64
+    for res in (matcher.best(["a"]), matcher.within(["a"], score_cutoff=1)):
+        assert res.indptr.dtype.type is np.int64
+
+
 def test_generators():
     """
     We should be able to use a generators as choices in process.extract

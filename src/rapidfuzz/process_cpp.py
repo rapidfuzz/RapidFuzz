@@ -62,6 +62,16 @@ def _dtype_to_type_num(dtype):
     raise TypeError(msg)
 
 
+def _result_to_array(result, dtype):
+    import numpy as np
+
+    if isinstance(result, np.ndarray):
+        return result
+
+    array = np.asarray(result)
+    return array if dtype is None else array.view(dtype)
+
+
 def cdist(
     queries,
     choices,
@@ -76,8 +86,6 @@ def cdist(
     scorer_kwargs=None,
     out=None,
 ):
-    import numpy as np
-
     if not _supports_capi(scorer):
         return process_py.cdist(
             queries,
@@ -107,7 +115,7 @@ def cdist(
         out=out,
     )
 
-    return result if isinstance(result, np.ndarray) else np.asarray(result)
+    return _result_to_array(result, dtype)
 
 
 cdist.__doc__ = _cdist.__doc__
@@ -126,8 +134,6 @@ def cpdist(
     workers=1,
     scorer_kwargs=None,
 ):
-    import numpy as np
-
     if not _supports_capi(scorer):
         return process_py.cpdist(
             queries,
@@ -142,7 +148,6 @@ def cpdist(
             scorer_kwargs=scorer_kwargs,
         )
 
-    dtype = _dtype_to_type_num(dtype)
     distance_matrix = _cpdist(
         queries,
         choices,
@@ -151,11 +156,11 @@ def cpdist(
         score_cutoff=score_cutoff,
         score_hint=score_hint,
         score_multiplier=score_multiplier,
-        dtype=dtype,
+        dtype=_dtype_to_type_num(dtype),
         workers=workers,
         scorer_kwargs=scorer_kwargs,
     )
-    return np.asarray(distance_matrix)
+    return _result_to_array(distance_matrix, dtype)
 
 
 cpdist.__doc__ = _cpdist.__doc__
@@ -198,8 +203,6 @@ class Matcher:
     def all(
         self, queries=None, *, score_cutoff=None, score_hint=None, score_multiplier=1, dtype=None, workers=1, out=None
     ):
-        import numpy as np
-
         if not self._uses_capi:
             return self._impl.all(
                 queries,
@@ -221,7 +224,7 @@ class Matcher:
             out=out,
         )
 
-        return result if isinstance(result, np.ndarray) else np.asarray(result)
+        return _result_to_array(result, dtype)
 
     def topk(self, queries=None, k=1, *, score_cutoff=None, score_hint=None, exclude_self=False, workers=1):
         import numpy as np

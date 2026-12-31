@@ -259,12 +259,12 @@ struct Matrix {
         case MatrixType::FLOAT64: return "d";
         case MatrixType::INT8: return "b";
         case MatrixType::INT16: return "h";
-        case MatrixType::INT32: return "i";
-        case MatrixType::INT64: return "q";
+        case MatrixType::INT32: return sizeof(long) == 4 ? "l" : "i";
+        case MatrixType::INT64: return sizeof(long) == 8 ? "l" : "q";
         case MatrixType::UINT8: return "B";
         case MatrixType::UINT16: return "H";
-        case MatrixType::UINT32: return "I";
-        case MatrixType::UINT64: return "Q";
+        case MatrixType::UINT32: return sizeof(long) == 4 ? "L" : "I";
+        case MatrixType::UINT64: return sizeof(long) == 8 ? "L" : "Q";
         default: throw std::invalid_argument("invalid dtype");
         }
     }

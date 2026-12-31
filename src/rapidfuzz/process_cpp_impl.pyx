@@ -35,6 +35,7 @@ from cpython.buffer cimport (
     PyBuffer_Release,
     PyObject_GetBuffer,
 )
+from cpython.exc cimport PyErr_CheckSignals
 from cpython.object cimport PyObject, PyObject_LengthHint
 from cpython.number cimport PyNumber_Index
 from libcpp.cmath cimport floor, isnan
@@ -290,6 +291,7 @@ cdef list extract_topk(
         scorer_flags, scorer_kwargs, move(RF_StringWrapper(conv_sequence(query))), k, k == choices_len,
         score_cutoff, optimal_score, worst_score))
     while offset < choices_len:
+        PyErr_CheckSignals()
         end = min(offset + chunk_size, choices_len)
         proc_chunk = preprocess(scorer_flags, values[offset:end], processor, workers, True)
         topk.get().add(scorer_kwargs, scorer, proc_chunk, workers, score_hint)
