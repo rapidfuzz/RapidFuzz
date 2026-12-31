@@ -614,16 +614,21 @@ def editops(
     col = len(s1)
     row = len(s2)
     while row != 0 and col != 0:
+        col_bit = 1 << (col - 1)
+
         # deletion
-        if VP[row - 1] & (1 << (col - 1)):
-            dist -= 1
-            col -= 1
-            editop_list[dist] = Editop("delete", col + prefix_len, row + prefix_len)
+        if VP[row - 1] & col_bit:
+            # each bit test is O(len(s1)), so a whole run of deletions is taken from one look at the row
+            run_start = (~VP[row - 1] & ((1 << col) - 1)).bit_length()
+            while col > run_start:
+                dist -= 1
+                col -= 1
+                editop_list[dist] = Editop("delete", col + prefix_len, row + prefix_len)
         else:
             row -= 1
 
             # insertion
-            if row and (VN[row - 1] & (1 << (col - 1))):
+            if row and (VN[row - 1] & col_bit):
                 dist -= 1
                 editop_list[dist] = Editop("insert", col + prefix_len, row + prefix_len)
             else:
