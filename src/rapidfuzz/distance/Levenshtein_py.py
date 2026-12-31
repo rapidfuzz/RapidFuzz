@@ -587,7 +587,8 @@ def editops(
         comparing them. Default is None, which deactivates this behaviour.
     score_hint : int, optional
         Expected distance between s1 and s2. This is used to select a
-        faster implementation. Default is None, which deactivates this behaviour.
+        faster implementation. When there are several optimal alignments, it can change
+        which one is returned. Default is None, which deactivates this behaviour.
 
     Returns
     -------
@@ -728,7 +729,8 @@ def opcodes(
         comparing them. Default is None, which deactivates this behaviour.
     score_hint : int, optional
         Expected distance between s1 and s2. This is used to select a
-        faster implementation. Default is None, which deactivates this behaviour.
+        faster implementation. When there are several optimal alignments, it can change
+        which one is returned. Default is None, which deactivates this behaviour.
 
     Returns
     -------

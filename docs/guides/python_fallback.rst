@@ -2,10 +2,7 @@ Pure Python fallback differences
 ================================
 
 Every algorithm in RapidFuzz exists twice: as a C++ extension and as a pure Python fallback that is used when the
-extension is not available. For valid input, scores, editops, opcodes and result types are identical, with one
-exception: the Unicode data used by the processors, see below. For invalid input (wrong types, out-of-range
-arguments) the two implementations make a best effort to behave the same where that is possible with reasonable
-effort, but exceptions and messages can differ, see :ref:`fallback-invalid-input`.
+extension is not available. For valid input, both are meant to behave the same. The differences are listed below.
 
 Checking and selecting the implementation
 -----------------------------------------
@@ -52,6 +49,13 @@ Pickling
 Pickles can be loaded with either implementation: all public objects are pickled by their public name (e.g.
 ``rapidfuzz.fuzz.ratio``), so the implementation available when loading is used. ``process.Matcher`` is recreated
 from its arguments, so its ``scorer`` and ``processor`` must be available too.
+
+Edit operations with a score_hint
+---------------------------------
+
+Scores, editops, opcodes and result types are identical in both implementations. The one exception is ``score_hint``:
+when there are several optimal alignments, passing it can change which ``editops`` and ``opcodes`` the C++ extension
+returns for long strings. The distance stays the same.
 
 .. _fallback-invalid-input:
 
