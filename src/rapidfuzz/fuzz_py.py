@@ -31,7 +31,9 @@ def _norm_distance(dist, lensum, score_cutoff):
 
 
 def _split_sequence(seq):
-    if isinstance(seq, (str, bytes)):
+    if isinstance(seq, bytes):
+        seq = bytes.decode(seq, "latin-1")
+    if isinstance(seq, str):
         return seq.split()
 
     splitted_seq = [[]]
@@ -50,8 +52,6 @@ def _join_splitted_sequence(seq_list):
         return ""
     if isinstance(next(iter(seq_list)), str):
         return " ".join(seq_list)
-    if isinstance(next(iter(seq_list)), bytes):
-        return b" ".join(seq_list)
 
     joined = []
     for seq in seq_list:

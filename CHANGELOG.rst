@@ -20,6 +20,7 @@ Fixed
   garbage collection. They are released as soon as the iterator is exhausted or dropped
 * fix a bunch of minor issues
 * handle wrapped preprocessors
+* the pure Python fallback splits ``bytes`` on the same whitespace characters as the C++ implementation
 
 Changed
 ~~~~~

@@ -176,6 +176,25 @@ def test_mixed_byte_tokens(scorer, other):
     assert scorer(b"red apple", other) == scorer(b"red apple", b"apple red juice")
 
 
+@pytest.mark.parametrize(
+    "scorer",
+    [
+        fuzz.token_sort_ratio,
+        fuzz.token_set_ratio,
+        fuzz.token_ratio,
+        fuzz.partial_token_sort_ratio,
+        fuzz.partial_token_set_ratio,
+        fuzz.partial_token_ratio,
+        fuzz.WRatio,
+    ],
+)
+def test_byte_tokens_split_like_latin1(scorer):
+    # 0x1C-0x1F, 0x85 and 0xA0 separate words as well, which bytes.split() misses
+    for sep in map(chr, range(256)):
+        s1 = f"new{sep}york"
+        assert scorer(s1.encode("latin-1"), b"york new") == scorer(s1, "york new")
+
+
 @pytest.mark.parametrize("typecode", ["f", "d"])
 def test_float_array_is_hashed(typecode):
     # float arrays are hashed like list elements, so both must compare equal
