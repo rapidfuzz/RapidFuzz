@@ -38,7 +38,9 @@ from cpython.buffer cimport (
 from cpython.exc cimport PyErr_CheckSignals
 from cpython.object cimport PyObject, PyObject_LengthHint
 from cpython.number cimport PyNumber_Index
+from cpython.ref cimport Py_CLEAR
 from libcpp.cmath cimport floor, isnan
+from libc.stdlib cimport free
 from libc.stdint cimport int32_t, int64_t, uint8_t, uint64_t, SIZE_MAX, INT64_MAX
 from libcpp cimport bool
 from libcpp.memory cimport unique_ptr
@@ -225,6 +227,13 @@ cdef inline vector[RF_StringWrapper] preprocess(
                         raise ValueError(f"passed unsupported element {proc_query}")
 
     return move(proc_queries)
+
+cdef void release_copied_objects(vector[RF_StringWrapper]& strings) noexcept:
+    # the garbage collector can not see these references, so only keep the ones the data is borrowed from
+    cdef size_t i
+    for i in range(strings.size()):
+        if strings[i].string.release_context == free and strings[i].string.context == strings[i].string.data:
+            Py_CLEAR(strings[i].obj)
 
 cdef RF_Scorer* get_capi_scorer(scorer) except? NULL:
     """the C-API of scorer, or NULL when it has to be called through Python"""
@@ -1209,6 +1218,7 @@ cdef class Matcher:
         GetScorerFlags(self._scorer_context, &self._kwargs_context.kwargs, &self._scorer_flags)
         # topk, within and best never match None, so only all has to reject it
         self._proc_choices = preprocess(&self._scorer_flags, self.choices, processor, 1, skip_none=True)
+        release_copied_objects(self._proc_choices)
 
     def __len__(self):
         return self._proc_choices.size()
