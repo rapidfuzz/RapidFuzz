@@ -756,6 +756,20 @@ def test_cdist_wrapped_scorer_not_symmetric():
     assert np.array_equal(process.cdist(strings, strings, scorer=prefix_ratio), [[100, 100], [50, 100]])
 
 
+@pytest.mark.parametrize("module", [Levenshtein, Levenshtein_py])
+def test_extractOne_wrapped_scorer_score_range(module):
+    from functools import wraps
+
+    @wraps(module.normalized_similarity)
+    def percent(query, choice, **kwargs):
+        return round(100 * module.normalized_similarity(query, choice))
+
+    query = "a" * 100
+    assert percent(query, "a") == 1
+    assert process.extractOne(query, ["a", query], scorer=percent) == (query, 100, 1)
+    assert process.extract(query, ["a", query], scorer=percent, limit=1) == [(query, 100, 1)]
+
+
 def test_cdist_not_symmetric():
     np = pytest.importorskip("numpy")
     strings = ["test", "test2"]

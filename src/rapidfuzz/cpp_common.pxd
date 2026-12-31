@@ -557,11 +557,9 @@ cdef inline bool preprocess_strings(s1, s2, processor, RF_StringWrapper* s1_proc
         s1_proc[0] = RF_StringWrapper(conv_sequence(s1))
         s2_proc[0] = RF_StringWrapper(conv_sequence(s2))
     else:
-        processor_capsule = getattr(processor, '_RF_Preprocess', processor)
-        if PyCapsule_IsValid(processor_capsule, NULL):
-            preprocess_context = <RF_Preprocessor*>PyCapsule_GetPointer(processor_capsule, NULL)
+        preprocess_context = get_processor_context(processor)
 
-        if preprocess_context != NULL and preprocess_context.version == PREPROCESSOR_STRUCT_VERSION:
+        if preprocess_context != NULL:
             preprocess_context.preprocess(s1, &(s1_proc[0].string))
             preprocess_context.preprocess(s2, &(s2_proc[0].string))
         else:
@@ -654,9 +652,14 @@ cdef inline RF_Preprocessor CreateProcessorContext(RF_Preprocess preprocess, RF_
     context.preprocess_raw = preprocess_raw
     return context
 
+cdef inline get_processor_capsule(processor):
+    if getattr(processor, '_RF_OriginalProcessor', None) is not processor:
+        return processor
+    return getattr(processor, '_RF_Preprocess', processor)
+
 cdef inline RF_Preprocessor* get_processor_context(processor) except? NULL:
     cdef RF_Preprocessor* context = NULL
-    processor_capsule = getattr(processor, '_RF_Preprocess', processor)
+    processor_capsule = get_processor_capsule(processor)
     if PyCapsule_IsValid(processor_capsule, NULL):
         context = <RF_Preprocessor*>PyCapsule_GetPointer(processor_capsule, NULL)
 
@@ -672,3 +675,5 @@ cdef inline RF_PreprocessRaw get_processor_raw(const RF_Preprocessor* context) n
 cdef inline void SetProcessorAttrs(cpp_func, py_func, RF_Preprocessor* context) except *:
     SetFuncAttrs(cpp_func, py_func)
     cpp_func._RF_Preprocess = PyCapsule_New(context, NULL, NULL)
+
+    cpp_func._RF_OriginalProcessor = cpp_func

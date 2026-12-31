@@ -23,6 +23,9 @@ __all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"
 
 
 def _get_scorer_flags_py(scorer, scorer_kwargs):
+    if getattr(scorer, "_RF_OriginalScorer", None) is not scorer:
+        return (0, 100)
+
     flags = get_scorer_flags_py(scorer, scorer_kwargs)
     if flags is not None:
         return (flags["worst_score"], flags["optimal_score"])

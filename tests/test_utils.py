@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import sys
 import unicodedata
 
@@ -15,6 +16,7 @@ from rapidfuzz import (
     utils_cpp,
     utils_py,
 )
+from rapidfuzz.distance import Levenshtein
 
 
 def test_fullProcess():
@@ -113,6 +115,29 @@ def test_default_process_with_marks_is_native():
     """
     assert utils_cpp.default_process_with_marks is not utils_py.default_process_with_marks
     assert hasattr(utils_cpp.default_process_with_marks, "_RF_Preprocess")
+
+
+@pytest.mark.parametrize("processor", [utils_cpp.default_process, utils_cpp.default_process_with_marks])
+def test_wrapped_processor(processor):
+    @functools.wraps(processor)
+    def wrapper(sentence):
+        return processor(sentence).removesuffix(" inc")
+
+    s1 = "Acme Inc"
+    s2 = "ACME"
+    assert fuzz_cpp.ratio(s1, s2, processor=wrapper) == 100
+    assert Levenshtein.distance(s1, s2, processor=wrapper) == 0
+
+    kwargs = {"scorer": fuzz_cpp.ratio, "processor": wrapper}
+    assert process_cpp.extractOne(s1, [s1], **kwargs) == (s1, 100, 0)
+    assert process_cpp.extract(s1, [s1], **kwargs) == [(s1, 100, 0)]
+    assert list(process_cpp.extract_iter(s1, [s1], **kwargs)) == [(s1, 100, 0)]
+    assert list(process_cpp.extract_iter(s1, {"key": s1}, **kwargs)) == [(s1, 100, "key")]
+
+    pytest.importorskip("numpy")
+    assert process_cpp.cdist([s1], [s2], **kwargs)[0, 0] == 100
+    assert process_cpp.cpdist([s1], [s2], **kwargs)[0] == 100
+    assert process_cpp.Matcher([s2], **kwargs).all([s1])[0, 0] == 100
 
 
 def _assigned_code_points():

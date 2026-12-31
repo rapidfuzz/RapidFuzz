@@ -2,7 +2,8 @@ Sequences of hashables
 ======================
 
 All scorers accept any ``Sequence[Hashable]``, not only ``str`` and ``bytes``. A string is compared
-character by character, every other sequence element by element.
+character by character, every other sequence element by element. ``bytes`` are treated as Latin-1 text,
+so data in a different encoding such as UTF-8 should be decoded before it is passed in.
 
 Elements are compared by their hash
 -----------------------------------

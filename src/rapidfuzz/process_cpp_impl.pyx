@@ -13,6 +13,7 @@ from cpp_common cimport (
     conv_sequence_with_none,
     conv_sequence,
     convert_string,
+    get_processor_capsule,
     get_processor_context,
     get_processor_raw,
     get_score_cutoff_f64,
@@ -690,7 +691,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
             # finish generator
             return
 
-    processor_capsule = getattr(processor, '_RF_Preprocess', processor)
+    processor_capsule = get_processor_capsule(processor)
 
     yield from extract_iter_matches(query, choices, scorer_context, processor, processor_capsule, score_cutoff,
         score_hint, scorer_kwargs)
