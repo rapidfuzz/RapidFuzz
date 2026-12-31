@@ -930,14 +930,28 @@ static inline int64_t multi_string_longest_len(int64_t str_count, const RF_Strin
     return length;
 }
 
-/* scorers for strings of any length, which have to know the longest string when they are created */
+/* scorers for strings of any length. Some of them have to know the longest string when they are created */
+template <typename CachedScorer, typename... Args>
+static inline CachedScorer* new_multi_long_scorer(std::true_type, int64_t str_count, const RF_String* strings,
+                                                  Args... args)
+{
+    return new CachedScorer(static_cast<size_t>(str_count),
+                            static_cast<size_t>(multi_string_longest_len(str_count, strings)), args...);
+}
+
+template <typename CachedScorer, typename... Args>
+static inline CachedScorer* new_multi_long_scorer(std::false_type, int64_t str_count, const RF_String*,
+                                                  Args... args)
+{
+    return new CachedScorer(static_cast<size_t>(str_count), args...);
+}
+
 template <typename CachedScorer, typename T, typename... Args>
 static inline RF_ScorerFunc get_MultiLongScorerContext(int64_t str_count, const RF_String* strings,
                                                        Args... args)
 {
-    std::unique_ptr<CachedScorer> scorer(
-        new CachedScorer(static_cast<size_t>(str_count),
-                         static_cast<size_t>(multi_string_longest_len(str_count, strings)), args...));
+    std::unique_ptr<CachedScorer> scorer(new_multi_long_scorer<CachedScorer>(
+        std::is_constructible<CachedScorer, size_t, size_t, Args...>{}, str_count, strings, args...));
     for (int64_t i = 0; i < str_count; ++i)
         visit(strings[i], [&](auto s) {
             scorer->insert(s);
