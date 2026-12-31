@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import math
+from collections import deque
 
 from rapidfuzz._common_py import (
     common_affix,
     conv_sequences,
+    hirschberg_pos,
+    row_scores,
     validate_int_score_cutoff,
     validate_score_cutoff,
 )
@@ -257,11 +260,11 @@ def normalized_similarity(
     return norm_sim if (score_cutoff is None or norm_sim >= score_cutoff) else 0.0
 
 
-def _matrix(s1, s2):
-    if not s1:
-        return (0, [])
-
-    S = (1 << len(s1)) - 1
+def _rows(s1, s2, max_dist):
+    """
+    yields (S, lo, hi, base): the bit vector, a set bit adds one to the Indel distance, of every row. Only the columns lo to hi within max_dist of the diagonal are calculated, so bit 0
+    belongs to s1[lo]. base is the score in column lo.
+    """
     block = {}
     block_get = block.get
     x = 1
@@ -269,16 +272,38 @@ def _matrix(s1, s2):
         block[ch1] = block_get(ch1, 0) | x
         x <<= 1
 
-    matrix = []
-    for ch2 in s2:
-        Matches = block_get(ch2, 0)
-        u = S & Matches
-        S = (S + u) | (S - u)
-        matrix.append(S)
+    len1 = len(s1)
+    # two columns more than needed, so every cell read by the backtrace or a transposition is computed
+    band = max_dist + 2
+    lo = 0
+    hi = min(len1, band)
+    mask = S = (1 << hi) - 1
+    base = 0
 
-    # calculate the equivalent of popcount(~S) in C. This breaks for len(s1) == 0
-    sim = bin(S)[-len(s1) :].count("0")
-    return (sim, matrix)
+    for row, ch2 in enumerate(s2, 1):
+        if row - band - 1 > lo:
+            base += 1 if S & 1 else -1
+            S >>= 1
+            mask >>= 1
+            lo += 1
+        if row + band <= len1:
+            bit = 1 << (hi - lo)
+            S |= bit
+            mask |= bit
+            hi += 1
+
+        u = S & (block_get(ch2, 0) >> lo)
+        S = ((S + u) | (S - u)) & mask
+
+        base += 1
+        yield (S, lo, hi, base)
+
+
+def _last_row(s1, s2, max_dist):
+    """Indel distance of each prefix of s1 to s2, or a larger value where it exceeds max_dist"""
+    S, lo, hi, base = deque(_rows(s1, s2, max_dist), maxlen=1)[0]
+    far = len(s1) + len(s2)
+    return [far] * lo + row_scores(S, ~S, hi - lo, base) + [far] * (len(s1) - hi)
 
 
 def editops(
@@ -324,40 +349,70 @@ def editops(
 
 
 def _editops(s1, s2):
+    editops = Editops([], 0, 0)
+    editops._src_len = len(s1)
+    editops._dest_len = len(s2)
+    _align(editops._editops, s1, s2, 0, 0, len(s1) + len(s2))
+    return editops
+
+
+def _align(ops, s1, s2, src_pos, dest_pos, max_dist):
+    """
+    Appends an optimal alignment of at most max_dist operations to ops. Which one of several optimal
+    alignments is returned depends on where long strings are split by Hirschbergs algorithm, so they are
+    split under the same conditions as in the C++ implementation.
+    """
+    # prefix and suffix are no-ops, which do not need to be added to the editops
     prefix_len, suffix_len = common_affix(s1, s2)
+    src_pos += prefix_len
+    dest_pos += prefix_len
     s1 = s1[prefix_len : len(s1) - suffix_len]
     s2 = s2[prefix_len : len(s2) - suffix_len]
-    sim, matrix = _matrix(s1, s2)
+    len1 = len(s1)
+    len2 = len(s2)
 
-    editops = Editops([], 0, 0)
-    editops._src_len = len(s1) + prefix_len + suffix_len
-    editops._dest_len = len(s2) + prefix_len + suffix_len
+    band_words = min((len1 + 63) // 64, (max_dist + 1) // 64 + 2)
+    matrix_size = 8 * band_words * len2
+    if len1 >= 65 and len2 >= 10 and matrix_size >= 1024 * 1024:
+        s2_mid = len2 // 2
+        s1_mid, left, right = hirschberg_pos(_last_row(s1, s2[:s2_mid], max_dist), _last_row(s1[::-1], s2[s2_mid:][::-1], max_dist))
 
-    dist = len(s1) + len(s2) - 2 * sim
+        _align(ops, s1[:s1_mid], s2[:s2_mid], src_pos, dest_pos, left)
+        _align(ops, s1[s1_mid:], s2[s2_mid:], src_pos + s1_mid, dest_pos + s2_mid, right)
+        return
+
+    matrix = list(_rows(s1, s2, max_dist)) if s1 and s2 else []
+    if matrix:
+        S, lo, hi, base = matrix[-1]
+        dist = base + 2 * bin(S).count("1") - (hi - lo)
+    else:
+        dist = len1 + len2
     if dist == 0:
-        return editops
+        return
 
     editop_list = [None] * dist
     col = len(s1)
     row = len(s2)
     while row != 0 and col != 0:
-        col_bit = 1 << (col - 1)
+        S, lo, _, _ = matrix[row - 1]
 
         # deletion
-        if matrix[row - 1] & col_bit:
+        if S & (1 << (col - 1 - lo)):
             # each bit test is O(len(s1)), so a whole run of deletions is taken from one look at the row
-            run_start = (~matrix[row - 1] & ((1 << col) - 1)).bit_length()
+            run_start = lo + (~S & ((1 << (col - lo)) - 1)).bit_length()
             while col > run_start:
                 dist -= 1
                 col -= 1
-                editop_list[dist] = Editop("delete", col + prefix_len, row + prefix_len)
+                editop_list[dist] = Editop("delete", col + src_pos, row + dest_pos)
         else:
             row -= 1
 
             # insertion
-            if row and not (matrix[row - 1] & col_bit):
+            if row:
+                S, lo, _, _ = matrix[row - 1]
+            if row and not (S & (1 << (col - 1 - lo))):
                 dist -= 1
-                editop_list[dist] = Editop("insert", col + prefix_len, row + prefix_len)
+                editop_list[dist] = Editop("insert", col + src_pos, row + dest_pos)
             # match
             else:
                 col -= 1
@@ -365,15 +420,14 @@ def _editops(s1, s2):
     while col != 0:
         dist -= 1
         col -= 1
-        editop_list[dist] = Editop("delete", col + prefix_len, row + prefix_len)
+        editop_list[dist] = Editop("delete", col + src_pos, row + dest_pos)
 
     while row != 0:
         dist -= 1
         row -= 1
-        editop_list[dist] = Editop("insert", col + prefix_len, row + prefix_len)
+        editop_list[dist] = Editop("insert", col + src_pos, row + dest_pos)
 
-    editops._editops = editop_list
-    return editops
+    ops.extend(editop_list)
 
 
 def opcodes(

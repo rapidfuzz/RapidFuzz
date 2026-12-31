@@ -22,6 +22,8 @@ Fixed
 * handle wrapped preprocessors
 * properly handle out parameter on pure python cdist / Matcher.all
 * the pure Python fallback splits ``bytes`` on the same whitespace characters as the C++ implementation
+* the pure Python implementation of ``editops`` and ``opcodes`` returns the same alignment as C++ for long strings
+  This can unfortunately be quite a bit slower, but does reduce worst case memory usage
 
 Changed
 ~~~~~

@@ -6,6 +6,7 @@ from __future__ import annotations
 import operator
 from array import array
 from collections.abc import Hashable, Sequence
+from itertools import accumulate
 from math import floor, inf, nextafter
 
 _UINT64_MASK = (1 << 64) - 1
@@ -84,6 +85,20 @@ def common_affix(s1: Sequence[Hashable], s2: Sequence[Hashable]) -> tuple[int, i
     prefix_len = common_prefix(s1, s2)
     suffix_len = common_suffix(s1[prefix_len:], s2[prefix_len:])
     return (prefix_len, suffix_len)
+
+
+def row_scores(VP: int, VN: int, len1: int, score: int) -> list[int]:
+    """scores of one matrix row: the first one is score, each bit in VP adds one and each bit in VN subtracts one"""
+    mask = (1 << len1) - 1
+    pos, neg = (f"{x & mask:0{len1}b}"[::-1].encode() for x in (VP, VN))
+    return list(accumulate(map(operator.sub, pos, neg), initial=score))
+
+
+def hirschberg_pos(left: list[int], right: list[int]) -> tuple[int, int, int]:
+    """first position where the left and the reversed right scores add up to the lowest sum, and these two scores"""
+    scores = list(map(operator.add, left, reversed(right)))
+    pos = scores.index(min(scores))
+    return (pos, left[pos], right[-1 - pos])
 
 
 def validate_score_cutoff(score_cutoff, worst_score, optimal_score):

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import random
 import sys
 from array import array
 
 import pytest
 
 from tests.common import FalseyProcessor, requires_double_precision
+from rapidfuzz.distance import LCSseq_py, Levenshtein_py, OSA_py, metrics_cpp, metrics_py
 from tests.distance.common import all_scorer_modules
 
 
@@ -157,3 +159,66 @@ def test_score_cutoff_equal_to_score(scorer):
         assert scorer.normalized_similarity(s1, s2, score_cutoff=sim) == sim
         dist = scorer.normalized_distance(s1, s2)
         assert scorer.normalized_distance(s1, s2, score_cutoff=dist) == dist
+
+
+def _mutate(rng, s, edits, alphabet):
+    s = list(s)
+    for _ in range(edits):
+        i = rng.randrange(len(s) + 1)
+        op = rng.randrange(4)
+        if op == 0 and i < len(s):
+            s[i] = rng.choice(alphabet)
+        elif op == 1 and i < len(s):
+            del s[i]
+        elif op == 2 and i + 1 < len(s):
+            s[i], s[i + 1] = s[i + 1], s[i]
+        else:
+            s.insert(i, rng.choice(alphabet))
+    return "".join(s)
+
+
+def _long_editops_pairs():
+    # long strings with many optimal alignments, and random ones
+    for length in (1100, 3500, 9000):
+        half = "a" * (length // 2)
+        for mid1, mid2 in (("", "a"), ("fg", "gf"), ("fga", "gfaa")):
+            yield "b" + half + mid1 + half + "d", "c" + half + mid2 + half + "e"
+    yield "\u0101" + "a" * 3500 + "d", "\U00010101" + "a" * 3501 + "e"
+    rng = random.Random(1)
+    for alphabet in ("ab", "acgt", "abcdefghijklmnopqrstuvwxyz"):
+        s1 = "".join(rng.choices(alphabet, k=3000))
+        yield s1, "".join(rng.choices(alphabet, k=3100))
+        # similar strings, so only a band of the matrix is calculated after splitting
+        yield s1, _mutate(rng, s1, 60, alphabet)
+        yield s1, s1[300:] + s1[:300]
+
+
+@pytest.mark.parametrize(
+    ("scorer", "kwargs"),
+    [("Levenshtein", {}), ("Levenshtein", {"weights": (1, 1, 2)}), ("OSA", {}), ("Indel", {}), ("LCSseq", {})],
+)
+def test_long_editops_match_between_implementations(scorer, kwargs):
+    """
+    long strings are split by Hirschbergs algorithm, which selects one of several optimal alignments
+    """
+    name = f"{scorer.lower() if scorer != 'LCSseq' else 'lcs_seq'}_editops"
+    for s1, s2 in _long_editops_pairs():
+        ops = getattr(metrics_py, name)(s1, s2, **kwargs)
+        assert ops.as_list() == getattr(metrics_cpp, name)(s1, s2, **kwargs).as_list()
+        assert ops.apply(s1, s2) == s2
+
+
+@pytest.mark.parametrize(("name", "module"), [("levenshtein", Levenshtein_py), ("osa", OSA_py), ("lcs_seq", LCSseq_py)])
+def test_banded_editops(name, module):
+    """
+    after splitting the matrix is only calculated within the known distance of the diagonal
+    """
+    distance = getattr(metrics_cpp, "indel_distance" if name == "lcs_seq" else f"{name}_distance")
+    rng = random.Random(1)
+    for _ in range(2000):
+        s1 = "".join(rng.choices("abc", k=rng.randrange(2, 90)))
+        s2 = _mutate(rng, s1, rng.randrange(8), "abc")
+        ops = []
+        module._align(ops, s1, s2, 0, 0, distance(s1, s2))
+        expected = getattr(metrics_cpp, f"{name}_editops")(s1, s2)
+        assert module.Editops(ops, len(s1), len(s2)).as_list() == expected.as_list()
