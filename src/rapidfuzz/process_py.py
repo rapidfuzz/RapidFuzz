@@ -23,9 +23,6 @@ __all__ = ["Matcher", "cdist", "cpdist", "extract", "extractOne", "extract_iter"
 
 
 def _get_scorer_flags_py(scorer, scorer_kwargs):
-    if getattr(scorer, "_RF_OriginalScorer", None) is not scorer:
-        return (0, 100)
-
     flags = get_scorer_flags_py(scorer, scorer_kwargs)
     if flags is not None:
         return (flags["worst_score"], flags["optimal_score"])
@@ -708,11 +705,6 @@ def _result_type_and_multiplier(score_multiplier, scorer, scorer_kwargs):
 
 
 def _is_symmetric(scorer, scorer_kwargs):
-    # functools.wraps copies the original scorer's flags, but the wrapper
-    # need not preserve its symmetry.
-    if getattr(scorer, "_RF_OriginalScorer", scorer) is not scorer:
-        return False
-
     flags = get_scorer_flags_py(scorer, scorer_kwargs)
     return flags is not None and bool(flags["flags"] & ScorerFlag.SYMMETRIC)
 

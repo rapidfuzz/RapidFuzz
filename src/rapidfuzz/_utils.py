@@ -61,7 +61,7 @@ def get_scorer_flags_py(scorer: Any, scorer_kwargs: dict[str, Any]) -> dict[str,
     None for scorers without description.
     """
     params = getattr(scorer, "_RF_ScorerPy", None)
-    if params is None:
+    if params is None or getattr(scorer, "_RF_OriginalScorer", None) is not scorer:
         return None
     get_scorer_flags = params.get("get_scorer_flags")
     if get_scorer_flags is not None:

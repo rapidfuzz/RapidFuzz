@@ -1325,6 +1325,22 @@ def test_matrix_multiplier_out_of_range_for_result_type(module, method, score_mu
         call(*args, **kwargs)
 
 
+def test_wrapped_integer_scorer_returning_floats():
+    """
+    functools.wraps copies the integer result type of the scorer, which may not hold the scores of the wrapper
+    """
+    from functools import wraps
+
+    np = pytest.importorskip("numpy")
+
+    @wraps(Levenshtein.distance)
+    def edits_per_char(s1, s2, **kwargs):
+        return Levenshtein.distance(s1, s2) / max(len(s1), len(s2))
+
+    result = process.cdist(["abcd"], ["abcd", "abcx", "axyz"], scorer=edits_per_char, dtype=np.float64)
+    assert result.tolist() == [[0, 0.25, 0.75]]
+
+
 @pytest.mark.parametrize("module", [process_cpp, process_py])
 @pytest.mark.parametrize("scorer", [fuzz.ratio, _constant_scorer(50)])
 @pytest.mark.parametrize("dtype", ["bool", "float16", "longdouble", "complex64", "object", "S"])

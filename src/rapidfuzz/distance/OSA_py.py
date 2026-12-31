@@ -21,7 +21,8 @@ def _osa_distance_hyrroe2003(s1, s2):
     if len(s1) == 0:
         return len(s2)
 
-    VP = (1 << len(s1)) - 1
+    all_bits = (1 << len(s1)) - 1
+    VP = all_bits
     VN = 0
     D0 = 0
     PM_j_old = 0
@@ -53,8 +54,8 @@ def _osa_distance_hyrroe2003(s1, s2):
         # Step 4: Computing Vp and VN
         HP = (HP << 1) | 1
         HN = HN << 1
-        VP = HN | ~(D0 | HP)
-        VN = HP & D0
+        VP = (HN | ~(D0 | HP)) & all_bits
+        VN = HP & D0 & all_bits
         PM_j_old = PM_j
 
     return currDist

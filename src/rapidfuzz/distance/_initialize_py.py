@@ -7,18 +7,31 @@ import operator
 from rapidfuzz._utils import rebuild
 
 
-def _is_opcode_list(ops, ambiguous_is_opcodes):
+def _to_op_list(ops):
+    if ops is None:
+        return []
+
+    ops_len = len(ops)
+    op_list = list(ops)
+    if len(op_list) != ops_len:
+        msg = "Expected list of 3-tuples, or a list of 5-tuples"
+        raise TypeError(msg)
+
+    return op_list
+
+
+def _is_opcode_list(ops):
     for op in ops:
         length = len(op)
-        if length == 3:
+        if length == 3 or isinstance(op, Editop):
             return False
         if length != 5:
             msg = "Expected list of 3-tuples, or a list of 5-tuples"
             raise TypeError(msg)
-        if op[0] != "transpose":
+        if isinstance(op, Opcode) or op[0] != "transpose" or op[3] == 0:
             return True
 
-    return ambiguous_is_opcodes
+    return False
 
 
 def _to_size(value):
@@ -40,7 +53,7 @@ def _list_to_editops(
     if not ops:
         return []
 
-    if _is_opcode_list(ops, False):
+    if _is_opcode_list(ops):
         return Opcodes(ops, src_len, dest_len).as_editops()._editops
 
     blocks = []
@@ -106,7 +119,7 @@ def _list_to_opcodes(
     src_len,
     dest_len,
 ):
-    if not ops or not _is_opcode_list(ops, True):
+    if not ops or not _is_opcode_list(ops):
         return Editops(ops, src_len, dest_len).as_opcodes()._opcodes
 
     blocks = []
@@ -126,7 +139,10 @@ def _list_to_opcodes(
             msg = "List of edit operations invalid"
             raise ValueError(msg)
 
-        if edit_type in {"equal", "replace"} and (src_end - src_start != dest_end - dest_start or src_start == src_end):
+        if edit_type == "equal" and src_start == src_end and dest_start == dest_end:
+            msg = "List of edit operations invalid"
+            raise ValueError(msg)
+        if edit_type == "replace" and (src_end - src_start != dest_end - dest_start or src_start == src_end):
             msg = "List of edit operations invalid"
             raise ValueError(msg)
         if edit_type == "insert" and (src_start != src_end or dest_start == dest_end):
@@ -309,7 +325,7 @@ class Editops:
         dest_len = _to_size(dest_len)
         self._src_len = src_len
         self._dest_len = dest_len
-        self._editops = _list_to_editops(editops, src_len, dest_len)
+        self._editops = _list_to_editops(_to_op_list(editops), src_len, dest_len)
 
     @classmethod
     def from_opcodes(cls, opcodes):
@@ -650,6 +666,9 @@ class Editops:
 
         def skip_source():
             nonlocal pending, src_pos
+            if src_pos >= len(source_string):
+                msg = "editops do not fit the source string"
+                raise IndexError(msg)
             if pending and src_pos == pending_src2:
                 pending = False
             src_pos += 1
@@ -856,7 +875,7 @@ class Opcodes:
         dest_len = _to_size(dest_len)
         self._src_len = src_len
         self._dest_len = dest_len
-        self._opcodes = _list_to_opcodes(opcodes, src_len, dest_len)
+        self._opcodes = _list_to_opcodes(_to_op_list(opcodes), src_len, dest_len)
 
     @classmethod
     def from_editops(cls, editops):
@@ -1019,10 +1038,11 @@ class Opcodes:
         res_str = ""
 
         for op in self._opcodes:
+            if op.src_end > len(source_string):
+                msg = "opcodes do not fit the source string"
+                raise IndexError(msg)
+
             if op.tag == "equal":
-                if op.src_end > len(source_string):
-                    msg = "opcodes do not fit the source string"
-                    raise IndexError(msg)
                 res_str += source_string[op.src_start : op.src_end]
             elif op.tag in {"replace", "insert", "transpose"}:
                 if op.dest_end > len(destination_string):

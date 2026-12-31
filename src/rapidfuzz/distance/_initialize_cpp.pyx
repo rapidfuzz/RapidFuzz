@@ -51,19 +51,30 @@ cdef EditType str_to_edit_type(edit_type) except *:
     else:
         raise ValueError("Invalid Edit Type")
 
-cdef bint is_opcode_list(ops, bint ambiguous_is_opcodes) except *:
+cdef list to_op_list(ops):
+    if ops is None:
+        return []
+
+    ops_len = len(ops)
+    cdef list op_list = list(ops)
+    if len(op_list) != ops_len:
+        raise TypeError("Expected list of 3-tuples, or a list of 5-tuples")
+
+    return op_list
+
+cdef bint is_opcode_list(list ops) except *:
     for op in ops:
         length = len(op)
-        if length == 3:
+        if length == 3 or isinstance(op, Editop):
             return False
         if length != 5:
             raise TypeError("Expected list of 3-tuples, or a list of 5-tuples")
-        if op[0] != "transpose":
+        if isinstance(op, Opcode) or op[0] != "transpose" or op[3] == 0:
             return True
 
-    return ambiguous_is_opcodes
+    return False
 
-cdef RfEditops list_to_editops(ops, size_t src_len, size_t dest_len) except *:
+cdef RfEditops list_to_editops(list ops, size_t src_len, size_t dest_len) except *:
     cdef RfEditops result
     cdef size_t i
     cdef EditType edit_type
@@ -77,7 +88,7 @@ cdef RfEditops list_to_editops(ops, size_t src_len, size_t dest_len) except *:
     if not ops_len:
         return result
 
-    if is_opcode_list(ops, False):
+    if is_opcode_list(ops):
         return RfEditops(list_to_opcodes(ops, src_len, dest_len))
 
     result.reserve(ops_len)
@@ -132,13 +143,13 @@ cdef RfEditops list_to_editops(ops, size_t src_len, size_t dest_len) except *:
     result.shrink_to_fit()
     return result
 
-cdef RfOpcodes list_to_opcodes(ops, size_t src_len, size_t dest_len) except *:
+cdef RfOpcodes list_to_opcodes(list ops, size_t src_len, size_t dest_len) except *:
     cdef RfOpcodes result
     cdef size_t i
     cdef EditType edit_type
     cdef size_t src_start, src_end, dest_start, dest_end
     cdef size_t ops_len = len(ops)
-    if not ops_len or not is_opcode_list(ops, True):
+    if not ops_len or not is_opcode_list(ops):
         return RfOpcodes(list_to_editops(ops, src_len, dest_len))
 
     result.set_src_len(src_len)
@@ -159,10 +170,13 @@ cdef RfOpcodes list_to_opcodes(ops, size_t src_len, size_t dest_len) except *:
         elif src_end < src_start or dest_end < dest_start:
             raise ValueError("List of edit operations invalid")
 
-        if edit_type == EditType.None or edit_type == EditType.Replace:
+        if edit_type == EditType.None:
+            if src_start == src_end and dest_start == dest_end:
+                raise ValueError("List of edit operations invalid")
+        elif edit_type == EditType.Replace:
             if src_end - src_start != dest_end - dest_start or src_start == src_end:
                 raise ValueError("List of edit operations invalid")
-        if edit_type == EditType.Insert:
+        elif edit_type == EditType.Insert:
             if src_start != src_end or dest_start == dest_end:
                 raise ValueError("List of edit operations invalid")
         elif edit_type == EditType.Delete:
@@ -270,6 +284,11 @@ cdef class MatchingBlock:
     def __repr__(self):
         return f"MatchingBlock(a={self.a}, b={self.b}, size={self.size})"
 
+cdef inline size_t matching_block_len(size_t src_begin, size_t src_end, size_t dest_begin, size_t dest_end) noexcept:
+    if src_end <= src_begin or dest_end <= dest_begin:
+        return 0
+    return min(src_end - src_begin, dest_end - dest_begin)
+
 cdef list editops_to_matching_blocks(const RfEditops& ops):
     cdef MatchingBlock result_item
     cdef Py_ssize_t block_num = 0
@@ -284,7 +303,7 @@ cdef list editops_to_matching_blocks(const RfEditops& ops):
         if ops[i].type != EditType.Transpose and ops[i].src_pos < skip_src_end and ops[i].dest_pos < skip_dest_end:
             continue
         if src_pos < ops[i].src_pos or dest_pos < ops[i].dest_pos:
-            if min(ops[i].src_pos - src_pos, ops[i].dest_pos - dest_pos) > 0:
+            if matching_block_len(src_pos, ops[i].src_pos, dest_pos, ops[i].dest_pos) > 0:
                 block_num += 1
             src_pos = ops[i].src_pos
             dest_pos = ops[i].dest_pos
@@ -303,7 +322,7 @@ cdef list editops_to_matching_blocks(const RfEditops& ops):
             skip_dest_end = dest_pos
 
     if src_pos < ops.get_src_len() or dest_pos < ops.get_dest_len():
-        if min(ops.get_src_len() - src_pos, ops.get_dest_len() - dest_pos) > 0:
+        if matching_block_len(src_pos, ops.get_src_len(), dest_pos, ops.get_dest_len()) > 0:
             block_num += 1
 
     cdef list result_list = PyList_New(block_num + 1)
@@ -316,7 +335,7 @@ cdef list editops_to_matching_blocks(const RfEditops& ops):
         if ops[i].type != EditType.Transpose and ops[i].src_pos < skip_src_end and ops[i].dest_pos < skip_dest_end:
             continue
         if src_pos < ops[i].src_pos or dest_pos < ops[i].dest_pos:
-            length = min(ops[i].src_pos - src_pos, ops[i].dest_pos - dest_pos)
+            length = matching_block_len(src_pos, ops[i].src_pos, dest_pos, ops[i].dest_pos)
             if length > 0:
                 result_item = MatchingBlock(src_pos, dest_pos, length)
                 Py_INCREF(result_item)
@@ -339,7 +358,7 @@ cdef list editops_to_matching_blocks(const RfEditops& ops):
             skip_dest_end = dest_pos
 
     if src_pos < ops.get_src_len() or dest_pos < ops.get_dest_len():
-        length = min(ops.get_src_len() - src_pos, ops.get_dest_len() - dest_pos)
+        length = matching_block_len(src_pos, ops.get_src_len(), dest_pos, ops.get_dest_len())
         if length > 0:
             result_item = MatchingBlock(src_pos, dest_pos, length)
             Py_INCREF(result_item)
@@ -358,13 +377,13 @@ cdef list opcodes_to_matching_blocks(const RfOpcodes& ops):
     cdef size_t j = 0
     for i in range(ops.size()):
         if ops[i].type == EditType.None:
-            if min(ops[i].src_end - ops[i].src_begin, ops[i].dest_end - ops[i].dest_begin) > 0:
+            if matching_block_len(ops[i].src_begin, ops[i].src_end, ops[i].dest_begin, ops[i].dest_end) > 0:
                 block_num += 1
 
     cdef list result_list = PyList_New(block_num + 1)
     for i in range(ops.size()):
         if ops[i].type == EditType.None:
-            length = min(ops[i].src_end - ops[i].src_begin, ops[i].dest_end - ops[i].dest_begin)
+            length = matching_block_len(ops[i].src_begin, ops[i].src_end, ops[i].dest_begin, ops[i].dest_end)
             if length > 0:
                 result_item = MatchingBlock(ops[i].src_begin, ops[i].dest_begin, length)
                 Py_INCREF(result_item)
@@ -481,7 +500,7 @@ cdef class Editops:
     """
 
     def __init__(self, editops=None, src_len=0, dest_len=0):
-        self.editops = list_to_editops(() if editops is None else editops, src_len, dest_len)
+        self.editops = list_to_editops(to_op_list(editops), src_len, dest_len)
 
     @classmethod
     def from_opcodes(cls, Opcodes opcodes not None):
@@ -789,7 +808,7 @@ cdef class Opcodes:
     """
 
     def __init__(self, opcodes=None, src_len=0, dest_len=0):
-        self.opcodes = list_to_opcodes(() if opcodes is None else opcodes, src_len, dest_len)
+        self.opcodes = list_to_opcodes(to_op_list(opcodes), src_len, dest_len)
 
     @classmethod
     def from_editops(cls, Editops editops not None):

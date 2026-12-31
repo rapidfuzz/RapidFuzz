@@ -99,8 +99,9 @@ def test_containers_roundtrip(module):
     ops = Levenshtein.editops("kitten", "sitting")
     editops = module.Editops(ops.as_list(), ops.src_len, ops.dest_len)
     opcodes = editops.as_opcodes()
+    partial_opcodes = editops[:-1].as_opcodes()
     block = module.MatchingBlock(1, 2, 3)
-    for obj in (editops, opcodes, block):
+    for obj in (editops, opcodes, partial_opcodes, module.Opcodes([], 0, 3), block):
         restored = pickle.loads(pickle.dumps(obj))
         # unpickling uses the implementation available in the loading interpreter,
         # which can differ from the one that created the object

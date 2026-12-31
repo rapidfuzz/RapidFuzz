@@ -422,6 +422,23 @@ def test_empty_matching_blocks(module):
     assert module.Opcodes([], 3, 0).as_matching_blocks() == [module.MatchingBlock(a=3, b=0, size=0)]
 
 
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+def test_overlapping_matching_blocks(module):
+    """
+    an operation that starts inside the part consumed by earlier ones does not create a matching block
+    """
+    ops = module.Editops([("delete", 0, 0), ("insert", 0, 3)], 1, 4)
+    assert ops.as_matching_blocks() == [module.MatchingBlock(a=1, b=4, size=0)]
+    assert ops.inverse().as_matching_blocks() == [module.MatchingBlock(a=4, b=1, size=0)]
+
+    ops = module.Editops([("replace", 0, 0), ("delete", 0, 1)], 1, 4)
+    assert ops.as_matching_blocks() == [module.MatchingBlock(a=1, b=4, size=0)]
+
+    ops = module.Editops([("replace", 0, 0)], 3, 3)
+    ops.src_len = 0
+    assert ops.as_matching_blocks() == [module.MatchingBlock(a=0, b=3, size=0)]
+
+
 @given(s1=st.text(), s2=st.text())
 @settings(max_examples=100, deadline=None)
 def test_editops_reversible(s1, s2):
@@ -433,7 +450,40 @@ def test_editops_reversible(s1, s2):
     while ops:
         del ops[random.randrange(len(ops))]
         assert Opcodes(ops.as_list(), ops.src_len, ops.dest_len) == ops.as_opcodes()
+        assert Opcodes(ops.as_opcodes().as_list(), ops.src_len, ops.dest_len) == ops.as_opcodes()
         assert ops == ops.as_opcodes().as_editops()
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+@pytest.mark.parametrize(
+    "ops",
+    [
+        [("equal", 0, 3, 0, 2), ("insert", 3, 3, 2, 3), ("replace", 3, 4, 3, 4)],
+        [("delete", 0, 1, 0, 0), ("equal", 1, 4, 0, 4)],
+        [("delete", 0, 4, 0, 0), ("equal", 4, 4, 0, 4)],
+        [("equal", 0, 4, 0, 0), ("insert", 4, 4, 0, 4)],
+    ],
+)
+def test_opcodes_of_partial_editops(module, ops):
+    """
+    equal blocks of partial editops do not need to cover the same amount of characters in both strings
+    """
+    opcodes = module.Opcodes(ops, 4, 4)
+    assert opcodes.as_list() == ops
+    assert module.Editops(ops, 4, 4).as_opcodes() == opcodes
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
+@pytest.mark.parametrize(
+    "ops",
+    [
+        [("equal", 0, 0, 0, 0), ("replace", 0, 4, 0, 4)],
+        [("replace", 0, 3, 0, 2), ("equal", 3, 4, 2, 4)],
+    ],
+)
+def test_invalid_opcode_ranges(module, ops):
+    with pytest.raises(ValueError, match="List of edit operations invalid"):
+        module.Opcodes(ops, 4, 4)
 
 
 @pytest.mark.parametrize("module", [distance_py, distance_cpp])
@@ -574,6 +624,27 @@ def test_opcodes_apply_out_of_range(module, operations, src_len, dest_len):
 
 
 @pytest.mark.parametrize("module", [distance_py, distance_cpp])
+@pytest.mark.parametrize("kind", ["Editops", "Opcodes"])
+@pytest.mark.parametrize(
+    ("operations", "source", "destination"),
+    [
+        ([("replace", 4, 4), ("replace", 5, 5)], "abcdef", "abcdXY"),
+        ([("delete", 0, 0), ("delete", 1, 0)], "ab", ""),
+        ([("transpose", 0, 0, 1, 1)], "ab", "ba"),
+        ([("replace", 0, 0), ("insert", 1, 1)], "a", "bc"),
+    ],
+)
+def test_apply_source_too_short(module, kind, operations, source, destination):
+    edits = module.Editops(operations, len(source), len(destination))
+    if kind == "Opcodes":
+        edits = edits.as_opcodes()
+    assert edits.apply(source, destination) == destination
+    for length in range(len(source)):
+        with pytest.raises(IndexError, match="do not fit the source string"):
+            edits.apply(source[:length], destination)
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
 @pytest.mark.parametrize(
     ("src", "dest", "ops", "opcodes"),
     [
@@ -649,10 +720,25 @@ def test_transpose_editop_access(module):
 
 @pytest.mark.parametrize("module", [distance_py, distance_cpp])
 def test_transpose_list_ambiguity(module):
-    """a list that only contains transpositions is Editops for Editops and Opcodes for Opcodes"""
+    """a list that only contains transpositions is read by its own format, whichever class is constructed"""
     lst = [("transpose", 0, 0, 1, 1)]
     assert module.Editops(lst, 2, 2).as_list() == lst
     assert module.Opcodes([("transpose", 0, 2, 0, 2)], 2, 2).as_list() == [("transpose", 0, 2, 0, 2)]
+    for editops in (
+        module.Editops(lst, 2, 2),
+        module.Editops([("transpose", 1, 1, 2, 2)], 4, 4),
+        module.Editops([("transpose", 0, 0, 1, 1), ("transpose", 2, 2, 3, 3)], 4, 4),
+        module.Editops([("transpose", 0, 0, 2, 1), ("delete", 1, 1)], 3, 2),
+    ):
+        opcodes = editops.as_opcodes()
+        for convert in (list, lambda ops: ops.as_list()):
+            assert module.Opcodes(convert(editops), editops.src_len, editops.dest_len) == opcodes
+            assert module.Editops(convert(opcodes), editops.src_len, editops.dest_len) == editops
+    for cls in (module.Editops, module.Opcodes):
+        with pytest.raises(ValueError):  # noqa: PT011
+            cls([module.Editop("transpose", 0, 2, 0, 2)], 2, 2)
+        with pytest.raises(ValueError):  # noqa: PT011
+            cls([module.Opcode("transpose", 0, 2, 1, 3)], 4, 5)
     # 5-tuples with other tags are still opcodes
     ops = module.Editops([("replace", 0, 1, 0, 1), ("transpose", 1, 3, 1, 3)], 3, 3)
     assert ops.as_list() == [("replace", 0, 0), ("transpose", 1, 1, 2, 2)]
