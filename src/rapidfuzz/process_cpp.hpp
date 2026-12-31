@@ -1852,7 +1852,7 @@ struct BestSink {
                 if (!res.found || sink->is_better(score, res.score)) {
                     res.found = true;
                     res.score = score;
-                    res.cols = std::move(local);
+                    res.cols = std::vector<int64_t>(local.begin(), local.end());
                 }
                 else if (score == res.score) {
                     res.cols.insert(res.cols.end(), local.begin(), local.end());
