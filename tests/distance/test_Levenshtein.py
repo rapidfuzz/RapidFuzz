@@ -86,6 +86,13 @@ def test_simple_unicode_tests():
     assert Levenshtein.distance(s1, s1, weights=(3, 7, 5)) == 0
 
 
+def test_weights_none():
+    """
+    weights=None behaves like the default weights, for direct calls and for scorer_kwargs
+    """
+    assert Levenshtein.distance("lewenstein", "levenshtein", weights=None) == 2
+
+
 def test_Editops():
     """
     basic test for Levenshtein.editops
@@ -145,6 +152,14 @@ def test_Editops_weights():
     assert sorted(tag for tag, _, _ in ops.as_list()) == ["delete", "insert"]
     # free insertions
     assert Levenshtein.editops("", "abc", weights=(0, 1, 1)).apply("", "abc") == "abc"
+
+
+def test_Editops_weights_are_not_rehashed():
+    """
+    the uint64 key of -1 must not be hashed a second time, since it would then equal another element
+    """
+    ops = Levenshtein.editops([-1], [hash((1 << 64) - 1)], weights=(1, 1, 2))
+    assert sorted(tag for tag, _, _ in ops.as_list()) == ["delete", "insert"]
 
 
 def test_Opcodes():

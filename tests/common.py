@@ -34,6 +34,14 @@ def is_none(s):
     return isinstance(s, float) and isnan(s)
 
 
+class FalseyProcessor:
+    def __call__(self, value):
+        return value.lower()
+
+    def __bool__(self):
+        return False
+
+
 def call_and_maybe_catch(call, *args, catch_exceptions=False, **kwargs):
     if not catch_exceptions:
         return call(*args, **kwargs)

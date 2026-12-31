@@ -18,6 +18,7 @@ Fixed
   because of floating point rounding
 * ``process.extract_iter`` no longer keeps ``query`` and ``choices`` alive through a reference cycle until the next
   garbage collection. They are released as soon as the iterator is exhausted or dropped
+* fix a bunch of minor issues
 
 Changed
 ~~~~~

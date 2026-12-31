@@ -11,7 +11,7 @@ from rapidfuzz import fuzz_cpp, fuzz_py, utils_cpp, utils_py
 from rapidfuzz._feature_detector import X86_64_V3, supports
 from rapidfuzz.distance import ScoreAlignment
 
-from .common import requires_double_precision, symmetric_scorer_tester
+from .common import FalseyProcessor, requires_double_precision, symmetric_scorer_tester
 
 # every implementation, the first one is the pure Python reference
 fuzz_modules = [fuzz_py, fuzz_cpp]
@@ -487,6 +487,7 @@ def test_simple_unicode_tests(scorer):
         lambda s: utils_cpp.default_process(s),  # noqa: PLW0108
         utils_py.default_process,
         lambda s: utils_py.default_process(s),  # noqa: PLW0108
+        FalseyProcessor(),
     ],
 )
 @pytest.mark.parametrize("scorer", scorers)

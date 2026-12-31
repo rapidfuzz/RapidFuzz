@@ -15,6 +15,7 @@ from typing import cast
 from weakref import finalize
 
 from rapidfuzz._common_py import conv_sequence
+from rapidfuzz._utils import is_none, setupPandas
 
 SCORER_STRUCT_VERSION = 5
 
@@ -269,8 +270,9 @@ class NativeScorer:
     def __call__(self, s1, s2, *, score_cutoff=None, score_hint=None, **scorer_kwargs):
         setup = self._setup(scorer_kwargs) if scorer_kwargs else self._setup_without_kwargs()
         kwargs, flags, member, optimal, worst = setup
+        setupPandas()
         try:
-            if (s1 is None or s2 is None) and flags & _NONE_IS_WORST_SCORE:
+            if flags & _NONE_IS_WORST_SCORE and (is_none(s1) or is_none(s2)):
                 return worst
 
             str1 = _to_string(s1)

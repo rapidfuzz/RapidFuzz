@@ -96,7 +96,7 @@ LCSseq = create_generic_scorer("lcs_seq", get_scorer_flags_lcs_seq)
 
 
 def get_scorer_flags_levenshtein(s1, s2, weights=(1, 1, 1), **kwargs):
-    insert_cost, delete_cost, replace_cost = weights
+    insert_cost, delete_cost, replace_cost = weights or (1, 1, 1)
 
     if is_none(s1) or is_none(s2):
         return {"maximum": None, "symmetric": insert_cost == delete_cost}

@@ -4,6 +4,7 @@ import gc
 import os
 import platform
 import random
+from collections import OrderedDict, defaultdict
 import sys
 import weakref
 
@@ -763,6 +764,26 @@ def test_cdist_not_symmetric():
         process.cdist(strings, strings, scorer=Levenshtein.distance, scorer_kwargs={"weights": (1, 2, 1)}),
         expected_res,
     )
+
+
+@pytest.mark.parametrize(
+    ("module", "scorer", "scorer_kwargs"),
+    [
+        (process_cpp, custom_scorer, None),
+        (process_py, custom_scorer, None),
+        (process_py, Levenshtein.distance, {"weights": (1, 2, 1)}),
+    ],
+)
+@pytest.mark.parametrize("processor", [None, default_process])
+def test_cdist_self_compare_iterator(module, scorer, scorer_kwargs, processor):
+    """
+    an iterator used for both queries and choices was read a second time when the scorer is not symmetric
+    """
+    np = pytest.importorskip("numpy")
+    strings = ["Test", "test2", "tes"]
+    kwargs = {"scorer": scorer, "processor": processor, "scorer_kwargs": scorer_kwargs}
+    it = iter(strings)
+    assert np.array_equal(module.cdist(it, it, **kwargs), module.cdist(strings, list(strings), **kwargs))
 
 
 @pytest.mark.parametrize("processor", [None, default_process])
@@ -1772,6 +1793,21 @@ def test_scorer_kwargs_reject_reserved_keys(impl, scorer, key):
         impl.Matcher(["abd"], scorer, scorer_kwargs=kwargs)
 
 
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+@pytest.mark.parametrize("kwargs", [OrderedDict(weights=(1, 1, 2)), defaultdict(list, weights=(1, 1, 2))])
+def test_scorer_kwargs_dict_subclass(impl, kwargs):
+    """scorer_kwargs can be a dict subclass, even one whose copy() keeps the subclass type"""
+    scorer = Levenshtein.distance
+    assert impl.extractOne("abcd", ["abce"], scorer=scorer, scorer_kwargs=kwargs) == ("abce", 2, 0)
+    assert impl.extract("abcd", ["abce"], scorer=scorer, scorer_kwargs=kwargs) == [("abce", 2, 0)]
+    assert list(impl.extract_iter("abcd", ["abce"], scorer=scorer, scorer_kwargs=kwargs)) == [("abce", 2, 0)]
+
+    pytest.importorskip("numpy")
+    assert impl.cdist(["abcd"], ["abce"], scorer=scorer, scorer_kwargs=kwargs).tolist() == [[2]]
+    assert impl.cpdist(["abcd"], ["abce"], scorer=scorer, scorer_kwargs=kwargs).tolist() == [2]
+    assert impl.Matcher(["abce"], scorer, scorer_kwargs=kwargs).all(["abcd"]).tolist() == [[2]]
+
+
 def test_custom_scorer_accepts_any_kwargs():
     def scorer(s1, s2, *, processor=None, score_cutoff=None, **kwargs):  # noqa: ARG001
         return 100 if processor is None else 50
@@ -1965,6 +2001,19 @@ def test_matcher_result_helpers(impl):
     assert triples == [(0, 0), (0, 1), (0, 3), (2, 2)]
     assert impl.Matcher([], fuzz.ratio).within([], score_cutoff=0).query_indices.tolist() == []
     assert repr(res).startswith("WithinResult(indptr=")
+
+
+@pytest.mark.parametrize("impl", [process_cpp, process_py])
+def test_within_result_matches_numpy_index(impl):
+    """a numpy integer index returns the row of the equal int, also at the limits of a narrow dtype"""
+    np = pytest.importorskip("numpy")
+    res = impl.Matcher([f"name {i}" for i in range(300)], fuzz.ratio).within(score_cutoff=100)
+
+    assert res.matches(np.int8(127))[0].tolist() == [127]
+    assert res.matches(np.uint8(255))[0].tolist() == [255]
+    assert res.matches(np.int8(-1))[0].tolist() == [299]
+    with pytest.raises(TypeError):
+        res.matches(1.0)
 
 
 def _best_reference(np, queries, choices, scorer, score_cutoff=None, exclude_self=False, scorer_kwargs=None):

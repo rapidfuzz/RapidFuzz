@@ -69,7 +69,7 @@ def similarity(
     if score_cutoff is None:
         score_cutoff = 0
 
-    if prefix_weight > 1.0 or prefix_weight < 0.0:
+    if not 0.0 <= prefix_weight <= 1.0:
         msg = "prefix_weight has to be in the range 0.0 - 1.0"
         raise ValueError(msg)
 

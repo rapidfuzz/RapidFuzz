@@ -320,6 +320,10 @@ def editops(
         s2 = processor(s2)
 
     s1, s2 = conv_sequences(s1, s2)
+    return _editops(s1, s2)
+
+
+def _editops(s1, s2):
     prefix_len, suffix_len = common_affix(s1, s2)
     s1 = s1[prefix_len : len(s1) - suffix_len]
     s2 = s2[prefix_len : len(s2) - suffix_len]

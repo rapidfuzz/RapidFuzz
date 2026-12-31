@@ -311,7 +311,7 @@ cdef list extract_matches(query, choices, RF_Scorer* scorer, processor, limit, s
     cdef RF_ScorerFlags flags
     cdef int c_workers = PyNumber_Index(workers)
     kwargs_context = RF_KwargsWrapper()
-    InitKwargs(scorer, &kwargs_context.kwargs, scorer_kwargs.copy() if scorer_kwargs else {})
+    InitKwargs(scorer, &kwargs_context.kwargs, dict(scorer_kwargs) if scorer_kwargs else {})
     GetScorerFlags(scorer, &kwargs_context.kwargs, &flags)
 
     if flags.flags & RF_SCORER_FLAG_RESULT_F64:
@@ -675,7 +675,7 @@ def extract_iter(query, choices, *, scorer=WRatio, processor=None, score_cutoff=
             score_cutoff=score_cutoff, score_hint=score_hint, scorer_kwargs=scorer_kwargs)
         return
 
-    scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
+    scorer_kwargs = dict(scorer_kwargs) if scorer_kwargs else {}
 
     setupPandas()
 
@@ -983,7 +983,7 @@ def cdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None, 
     setupPandas()
     workers = PyNumber_Index(workers)
 
-    scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
+    scorer_kwargs = dict(scorer_kwargs) if scorer_kwargs else {}
 
     kwargs_context = RF_KwargsWrapper()
     InitKwargs(scorer_context, &kwargs_context.kwargs, scorer_kwargs)
@@ -1017,7 +1017,7 @@ def cpdist(queries, choices, *, scorer=ratio, processor=None, score_cutoff=None,
     setupPandas()
     workers = PyNumber_Index(workers)
 
-    scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
+    scorer_kwargs = dict(scorer_kwargs) if scorer_kwargs else {}
 
     kwargs_context = RF_KwargsWrapper()
     InitKwargs(scorer_context, &kwargs_context.kwargs, scorer_kwargs)
@@ -1088,7 +1088,8 @@ class _CapsuleScorer:
         InitKwargs(scorer, &kwargs_context.kwargs, scorer_kwargs)
         GetScorerFlags(scorer, &kwargs_context.kwargs, &flags)
 
-        none_is_worst = (s1 is None or s2 is None) and (flags.flags & RF_SCORER_NONE_IS_WORST_SCORE)
+        setupPandas()
+        none_is_worst = (flags.flags & RF_SCORER_NONE_IS_WORST_SCORE) and (is_none(s1) or is_none(s2))
         if not none_is_worst:
             s1_proc = RF_StringWrapper(conv_sequence(s1))
             s2_proc = RF_StringWrapper(conv_sequence(s2))
@@ -1200,7 +1201,7 @@ cdef class Matcher:
         self.choices = tuple(choices)
 
         self._processor = processor
-        self._scorer_kwargs = scorer_kwargs.copy() if scorer_kwargs else {}
+        self._scorer_kwargs = dict(scorer_kwargs) if scorer_kwargs else {}
         InitKwargs(self._scorer_context, &self._kwargs_context.kwargs, self._scorer_kwargs)
         GetScorerFlags(self._scorer_context, &self._kwargs_context.kwargs, &self._scorer_flags)
         # topk, within and best never match None, so only all has to reject it

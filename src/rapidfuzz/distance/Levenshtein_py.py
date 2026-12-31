@@ -594,7 +594,7 @@ def editops(
         insert, delete, replace = weights
         if replace >= insert + delete:
             # substitutions are never optimal, so only insertions/deletions are used
-            return LCSseq.editops(s1, s2)
+            return LCSseq._editops(s1, s2)
         if not (insert == delete == replace):
             return _generic_editops(s1, s2, (insert, delete, replace))
 

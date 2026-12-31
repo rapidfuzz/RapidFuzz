@@ -5,7 +5,7 @@ from array import array
 
 import pytest
 
-from tests.common import requires_double_precision
+from tests.common import FalseyProcessor, requires_double_precision
 from tests.distance.common import all_scorer_modules
 
 
@@ -134,6 +134,14 @@ def test_custom_hashable(scorer):
         )
         != 1.0
     )
+
+
+@pytest.mark.parametrize("scorer", all_scorer_modules)
+def test_falsey_processor(scorer):
+    """
+    a processor is applied whatever its truth value is, preprocessing is only skipped for None
+    """
+    assert scorer.normalized_similarity("new york mets", "new YORK mets", processor=FalseyProcessor()) == 1.0
 
 
 @requires_double_precision

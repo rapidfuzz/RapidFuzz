@@ -5,7 +5,7 @@ from math import nextafter
 
 import pytest
 
-from rapidfuzz import utils_cpp, utils_py
+from rapidfuzz import process_cpp, utils_cpp, utils_py
 from tests.common import requires_double_precision
 from tests.distance.common import JaroWinkler
 
@@ -25,6 +25,19 @@ def test_invalid_prefix_weight():
 
     with pytest.raises(ValueError, match=r"prefix_weight has to be in the range 0\.0 - 1\.0"):
         JaroWinkler.similarity("milyarder", "milyarderlik", prefix_weight=1.1)
+
+
+@pytest.mark.parametrize("scorer", JaroWinkler.scorers)
+@pytest.mark.parametrize("func", ["distance", "similarity", "normalized_distance", "normalized_similarity"])
+def test_nan_prefix_weight(scorer, func):
+    scorer = getattr(scorer, func)
+    kwargs = {"prefix_weight": float("nan")}
+
+    with pytest.raises(ValueError, match=r"prefix_weight has to be in the range 0\.0 - 1\.0"):
+        scorer("milyarder", "milyarderlik", **kwargs)
+
+    with pytest.raises(ValueError, match=r"prefix_weight has to be in the range 0\.0 - 1\.0"):
+        process_cpp.extractOne("milyarder", ["milyarderlik"], scorer=scorer, scorer_kwargs=kwargs)
 
 
 def test_edge_case_lengths():

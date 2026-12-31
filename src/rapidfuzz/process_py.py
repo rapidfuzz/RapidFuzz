@@ -1077,6 +1077,7 @@ class WithinResult:
         tuple[ndarray, ndarray]
             indices of the matched choices and their scores, ordered by the index
         """
+        query = operator.index(query)
         query_count = len(self.indptr) - 1
         if query < 0:
             query += query_count

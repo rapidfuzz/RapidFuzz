@@ -366,7 +366,10 @@ cdef bool LevenshteinKwargsInit(RF_Kwargs* self, dict kwargs) except False:
     cdef LevenshteinWeightTable* weights
 
     CheckKwargs(kwargs, ("weights",))
-    insertion, deletion, substitution = kwargs.get("weights", (1, 1, 1))
+    insertion = deletion = substitution = 1
+    py_weights = kwargs.get("weights")
+    if py_weights is not None:
+        insertion, deletion, substitution = py_weights
 
     weights = <LevenshteinWeightTable*>malloc(sizeof(LevenshteinWeightTable))
     if not weights:
@@ -1082,7 +1085,7 @@ def jaro_winkler_distance(s1, s2, *, double prefix_weight=0.1, processor=None, s
     if is_none(s1) or is_none(s2):
         return 1.0
 
-    if prefix_weight > 1.0 or prefix_weight < 0.0:
+    if not 0.0 <= prefix_weight <= 1.0:
         msg = "prefix_weight has to be in the range 0.0 - 1.0"
         raise ValueError(msg)
 
@@ -1096,7 +1099,7 @@ def jaro_winkler_similarity(s1, s2, *, double prefix_weight=0.1, processor=None,
     if is_none(s1) or is_none(s2):
         return 0.0
 
-    if prefix_weight > 1.0 or prefix_weight < 0.0:
+    if not 0.0 <= prefix_weight <= 1.0:
         msg = "prefix_weight has to be in the range 0.0 - 1.0"
         raise ValueError(msg)
 
@@ -1110,7 +1113,7 @@ def jaro_winkler_normalized_distance(s1, s2, *, double prefix_weight=0.1, proces
     if is_none(s1) or is_none(s2):
         return 1.0
 
-    if prefix_weight > 1.0 or prefix_weight < 0.0:
+    if not 0.0 <= prefix_weight <= 1.0:
         msg = "prefix_weight has to be in the range 0.0 - 1.0"
         raise ValueError(msg)
 
@@ -1124,7 +1127,7 @@ def jaro_winkler_normalized_similarity(s1, s2, *, double prefix_weight=0.1, proc
     if is_none(s1) or is_none(s2):
         return 0.0
 
-    if prefix_weight > 1.0 or prefix_weight < 0.0:
+    if not 0.0 <= prefix_weight <= 1.0:
         msg = "prefix_weight has to be in the range 0.0 - 1.0"
         raise ValueError(msg)
 
@@ -1138,7 +1141,7 @@ cdef bool JaroWinklerKwargsInit(RF_Kwargs * self, dict kwargs) except False:
 
     CheckKwargs(kwargs, ("prefix_weight",))
     _prefix_weight = kwargs.get("prefix_weight", 0.1)
-    if _prefix_weight > 1.0 or _prefix_weight < 0.0:
+    if not 0.0 <= _prefix_weight <= 1.0:
         msg = "prefix_weight has to be in the range 0.0 - 1.0"
         raise ValueError(msg)
 

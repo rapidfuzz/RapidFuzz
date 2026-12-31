@@ -776,15 +776,14 @@ static inline bool multi_normalized_distance_func_wrapper(const RF_ScorerFunc* s
 template <typename CachedScorer, typename T, typename... Args>
 static inline RF_ScorerFunc get_MultiScorerContext(int64_t str_count, const RF_String* strings, Args... args)
 {
-    CachedScorer* scorer = new CachedScorer(str_count, args...);
-    RF_ScorerFunc context;
-    context.context = (void*)scorer;
-
+    std::unique_ptr<CachedScorer> scorer(new CachedScorer(str_count, args...));
     for (int64_t i = 0; i < str_count; ++i)
         visit(strings[i], [&](auto s) {
             scorer->insert(s);
         });
 
+    RF_ScorerFunc context;
+    context.context = (void*)scorer.release();
     context.release_context = scorer_release<CachedScorer>;
     return context;
 }

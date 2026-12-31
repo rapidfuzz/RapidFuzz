@@ -26,8 +26,8 @@ fuzz_attribute = {
 
 
 def _norm_distance(dist, lensum, score_cutoff):
-    score = 100 * (lensum - dist) / lensum if lensum else 100
-    return score if score >= score_cutoff else 0
+    score = 100 * (lensum - dist) / lensum if lensum else 100.0
+    return score if score >= score_cutoff else 0.0
 
 
 def _split_sequence(seq):

@@ -686,9 +686,11 @@ cdef class Editops:
             raise TypeError("Expected index or slice")
 
     def __iter__(self):
-        cdef size_t i
-        for i in range(self.editops.size()):
+        # handle deletions during iteration
+        cdef size_t i = 0
+        while i < self.editops.size():
             yield make_editop(self.editops[i])
+            i += 1
 
     def __repr__(self):
         return "Editops([" + ", ".join(repr(op) for op in self) + f"], src_len={self.editops.get_src_len()}, dest_len={self.editops.get_dest_len()})"
@@ -944,8 +946,9 @@ cdef class Opcodes:
             raise TypeError("Expected index")
 
     def __iter__(self):
-        cdef size_t i
-        for i in range(self.opcodes.size()):
+        # handles deletions during iteration
+        cdef size_t i = 0
+        while i < self.opcodes.size():
             yield Opcode(
                 edit_type_to_str(self.opcodes[i].type),
                 self.opcodes[i].src_begin,
@@ -953,6 +956,7 @@ cdef class Opcodes:
                 self.opcodes[i].dest_begin,
                 self.opcodes[i].dest_end
             )
+            i += 1
 
     def __repr__(self):
         return "Opcodes([" + ", ".join(repr(op) for op in self) + f"], src_len={self.opcodes.get_src_len()}, dest_len={self.opcodes.get_dest_len()})"

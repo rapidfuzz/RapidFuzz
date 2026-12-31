@@ -154,6 +154,24 @@ def test_editops_del_slice(module):
 
 
 @pytest.mark.parametrize("module", [distance_py, distance_cpp])
+@pytest.mark.parametrize("key", [-1, 0, slice(None), slice(2, None), slice(None, None, 2)])
+def test_editops_del_while_iterating(module, key):
+    """
+    a loop over Editops that deletes from it visits the same items as the same loop over a list
+    """
+    ops_list = [("replace", i, i) for i in range(6)]
+
+    def iterate(seq):
+        seen = []
+        for op in seq:
+            seen.append(tuple(op))
+            del seq[key]
+        return seen
+
+    assert iterate(module.Editops(ops_list, 6, 6)) == iterate(ops_list[::])
+
+
+@pytest.mark.parametrize("module", [distance_py, distance_cpp])
 def test_editops_inversion(module):
     """
     test correct inversion of Editops

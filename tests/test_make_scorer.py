@@ -77,10 +77,22 @@ def test_attributes(make_native_scorer):
     assert make_native_scorer(capsule).__name__ == "scorer"
 
 
-def test_none_is_worst_score(make_native_scorer):
-    assert make_native_scorer(fuzz.ratio._RF_Scorer)(None, "a") == 0
+def check_missing_is_worst_score(make_native_scorer, missing):
+    assert make_native_scorer(fuzz.ratio._RF_Scorer)(missing, "a") == 0
+    assert make_native_scorer(fuzz.ratio._RF_Scorer)("a", missing) == 0
+    assert make_native_scorer(Indel.normalized_distance._RF_Scorer)("a", missing) == 1
     with pytest.raises(TypeError):
-        make_native_scorer(Levenshtein.distance._RF_Scorer)(None, "a")
+        make_native_scorer(Levenshtein.distance._RF_Scorer)(missing, "a")
+
+
+@pytest.mark.parametrize("missing", [None, float("nan")])
+def test_none_is_worst_score(make_native_scorer, missing):
+    check_missing_is_worst_score(make_native_scorer, missing)
+
+
+def test_pandas_na_is_worst_score(make_native_scorer):
+    pd = pytest.importorskip("pandas")
+    check_missing_is_worst_score(make_native_scorer, pd.NA)
 
 
 def test_unexpected_scorer_kwargs(make_native_scorer):

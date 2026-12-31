@@ -337,7 +337,7 @@ cdef inline void unsigned_ints_to_keys(unsigned_int_t* src, Py_ssize_t n, uint64
     for i in range(n):
         dst[i] = uint64_key(<uint64_t>src[i])
 
-cdef inline void floats_to_keys(floating_t* src, Py_ssize_t n, uint64_t* dst) noexcept:
+cdef inline bool floats_to_keys(floating_t* src, Py_ssize_t n, uint64_t* dst) except False:
     cdef Py_ssize_t i
     cdef double v
     cdef Py_hash_t h
@@ -347,6 +347,7 @@ cdef inline void floats_to_keys(floating_t* src, Py_ssize_t n, uint64_t* dst) no
         if h == -2 and v == -1.0: # see hash_elem
             h = -1
         dst[i] = <uint64_t>h
+    return True
 
 cdef inline bool hash_array(arr, RF_String* s_proc) except *:
     # Converts an array.array into hashed keys. Returns False without touching s_proc
@@ -552,7 +553,7 @@ cdef inline size_t get_score_cutoff_size_t(score_cutoff, size_t worst_score, siz
 cdef inline bool preprocess_strings(s1, s2, processor, RF_StringWrapper* s1_proc, RF_StringWrapper* s2_proc) except False:
     cdef RF_Preprocessor* preprocess_context = NULL
 
-    if not processor:
+    if processor is None:
         s1_proc[0] = RF_StringWrapper(conv_sequence(s1))
         s2_proc[0] = RF_StringWrapper(conv_sequence(s2))
     else:
