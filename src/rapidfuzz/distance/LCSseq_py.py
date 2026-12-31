@@ -250,6 +250,7 @@ def normalized_similarity(
         s1 = processor(s1)
         s2 = processor(s2)
 
+    s1, s2 = conv_sequences(s1, s2)
     maximum = max(len(s1), len(s2))
     sim = _similarity(s1, s2)
     norm_sim = sim / maximum if maximum else 1.0
