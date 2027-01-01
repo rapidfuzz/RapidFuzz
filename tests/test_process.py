@@ -2594,6 +2594,7 @@ def test_processor_returning_none(impl):
     assert impl.extractOne("skip", choices, processor=_none_processor) is None
     assert impl.extract("skip", choices, processor=_none_processor) == []
 
+    pytest.importorskip("numpy")
     queries = ["skip", "abcd"]
     assert impl.cdist(queries, choices, processor=_none_processor, scorer=fuzz.ratio).tolist() == [
         [0, 0, 0],
@@ -2614,6 +2615,8 @@ def test_processor_returning_none_integer_scorer(impl):
     choices = ["skip", "abcd"]
     scorer = Levenshtein.distance
     assert impl.extractOne("abcd", choices, scorer=scorer, processor=_none_processor) == ("abcd", 0, 1)
+
+    pytest.importorskip("numpy")
     matcher = impl.Matcher(choices, scorer, processor=_none_processor)
     assert matcher.best(["skip", "abcd"]).indices.tolist() == [1]
 
@@ -2623,6 +2626,8 @@ def test_deque_and_reordered_sequence():
         def __getitem__(self, key):
             return super().__getitem__(len(self) - 1 - key)
 
+    assert Levenshtein.distance(Labeled([1, 2, 3]), [1, 2, 3]) == 0
+
+    pytest.importorskip("numpy")
     for impl in (process_cpp, process_py):
         assert impl.cdist([deque("abc")], ["abc"], scorer=Levenshtein.distance)[0, 0] == 0
-    assert Levenshtein.distance(Labeled([1, 2, 3]), [1, 2, 3]) == 0
