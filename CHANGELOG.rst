@@ -1,7 +1,7 @@
 Changelog
 ---------
-[Unreleased]
-^^^^^^^^^^^^
+[4.1.0] - 2027-01-01
+^^^^^^^^^^^^^^^^^^^^
 Breaking Changes
 ~~~~~~~~~~~~~~~~
 * ``SCORER_STRUCT_VERSION`` is now 5, scorers using older versions are called through Python.
