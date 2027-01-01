@@ -12,6 +12,7 @@ from rapidfuzz._utils import (
     default_normalized_distance_attribute as norm_dist_attr,
     default_normalized_similarity_attribute as norm_sim_attr,
     default_similarity_attribute as sim_attr,
+    set_public_module,
     set_scorer_attrs,
 )
 
@@ -329,3 +330,19 @@ __all__ += [
     "smith_waterman_normalized_similarity",
     "smith_waterman_similarity",
 ]
+
+set_public_module(
+    osa_editops,
+    osa_opcodes,
+    damerau_levenshtein_editops,
+    damerau_levenshtein_opcodes,
+    levenshtein_editops,
+    levenshtein_opcodes,
+    lcs_seq_editops,
+    lcs_seq_opcodes,
+    indel_editops,
+    indel_opcodes,
+    hamming_editops,
+    hamming_opcodes,
+    smith_waterman_alignment,
+)

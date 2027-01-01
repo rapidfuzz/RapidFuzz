@@ -167,3 +167,16 @@ def _run(implementation, mode, data=None):
 def test_unpickle_with_other_implementation(creator, loader):
     """objects are pickled by their public name, so they load into the implementation available when unpickling"""
     _run(loader, "load", _run(creator, "dump"))
+
+
+def test_functions_pickled_by_public_name():
+    for obj in (
+        process.make_scorer,
+        process.make_native_scorer,
+        fuzz.partial_ratio_alignment,
+        Levenshtein.editops,
+        Levenshtein.opcodes,
+    ):
+        data = pickle.dumps(obj)
+        assert b"_py" not in data
+        assert b"_cpp" not in data

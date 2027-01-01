@@ -1524,4 +1524,15 @@ class Matcher:
         )
 
 
-set_public_module(extract_iter, extractOne, extract, cdist, cpdist, Matcher, TopKResult, WithinResult)
+set_public_module(
+    extract_iter,
+    extractOne,
+    extract,
+    cdist,
+    cpdist,
+    make_scorer,
+    make_native_scorer,
+    Matcher,
+    TopKResult,
+    WithinResult,
+)

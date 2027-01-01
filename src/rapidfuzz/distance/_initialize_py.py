@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import operator
 
-from rapidfuzz._utils import rebuild
+from rapidfuzz._utils import rebuild, set_public_module
 
 
 def _to_op_list(ops):
@@ -1163,3 +1163,6 @@ class ScoreAlignment:
             f"ScoreAlignment(score={self.score}, src_start={self.src_start}, "
             f"src_end={self.src_end}, dest_start={self.dest_start}, dest_end={self.dest_end})"
         )
+
+
+set_public_module(Editop, Editops, MatchingBlock, Opcode, Opcodes, ScoreAlignment)

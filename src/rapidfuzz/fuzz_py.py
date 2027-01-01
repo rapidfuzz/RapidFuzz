@@ -10,7 +10,7 @@ from rapidfuzz._common_py import (
     cutoff_percent_to_dist,
     cutoff_unscale,
 )
-from rapidfuzz._utils import ScorerFlag, is_none, set_scorer_attrs, setupPandas
+from rapidfuzz._utils import ScorerFlag, is_none, set_public_module, set_scorer_attrs, setupPandas
 from rapidfuzz.distance._initialize_py import ScoreAlignment
 from rapidfuzz.distance.Indel_py import (
     _distance as indel_distance,
@@ -1043,3 +1043,4 @@ set_scorer_attrs(partial_token_set_ratio, fuzz_attribute)
 set_scorer_attrs(partial_token_ratio, fuzz_attribute)
 set_scorer_attrs(WRatio, fuzz_attribute)
 set_scorer_attrs(QRatio, fuzz_attribute)
+set_public_module(partial_ratio_alignment)

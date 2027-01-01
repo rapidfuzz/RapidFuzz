@@ -89,7 +89,7 @@ def set_public_module(*objs: Any) -> None:
         module = obj.__module__
         for suffix in ("_py", "_cpp"):
             if module.endswith(suffix):
-                obj.__module__ = module[: -len(suffix)]
+                obj.__module__ = module[: -len(suffix)].removesuffix("._initialize")
 
 
 def rebuild(module: str, name: str, args: tuple[Any, ...], kwargs: dict[str, Any] | None = None) -> Any:
