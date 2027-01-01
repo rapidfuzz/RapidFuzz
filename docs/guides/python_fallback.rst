@@ -49,6 +49,8 @@ Pickling
 Pickles can be loaded with either implementation: all public objects are pickled by their public name (e.g.
 ``rapidfuzz.fuzz.ratio``), so the implementation available when loading is used. ``process.Matcher`` is recreated
 from its arguments, so its ``scorer`` and ``processor`` must be available too.
+The ``processor`` runs again while a ``Matcher`` is loaded, so it must not depend on state which is restored after the
+``Matcher``, e.g. attributes of the object holding it.
 
 Edit operations with a score_hint
 ---------------------------------
