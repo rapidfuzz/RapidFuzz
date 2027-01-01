@@ -84,6 +84,13 @@ def test_simple():
     assert SmithWaterman.similarity(team, typo, weights=(1, -5, -5)) == 10
 
 
+def test_cutoff_reachable_on_last_row():
+    # A new alignment can still reach the cutoff exactly after a bad prefix.
+    weights = (3, -2, -1)
+    assert smith_waterman_alignment("abxy", "zzab", weights=weights, score_cutoff=6) == ScoreAlignment(6, 0, 2, 2, 4)
+    assert smith_waterman_alignment("abxy", "zzab", weights=weights, score_cutoff=7) is None
+
+
 def test_score_cutoff():
     team = "new york mets"
     typo = "the nev york mets vs atlanta"

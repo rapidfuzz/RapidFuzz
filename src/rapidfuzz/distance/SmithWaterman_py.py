@@ -179,7 +179,7 @@ def _similarity(s1, s2, *, weights=(1, -1, -1), score_cutoff=None):
     # best score of an alignment that ends at the current character of s2 and each character of s1
     cache = [0] * len(s1)
     sim = 0
-    for ch2 in s2:
+    for row, ch2 in enumerate(s2, 1):
         diag = 0
         left = 0
         for i, ch1 in enumerate(s1):
@@ -192,6 +192,10 @@ def _similarity(s1, s2, *, weights=(1, -1, -1), score_cutoff=None):
             cache[i] = score
             diag = up
             left = score
+
+        # Each remaining row can add at most one match, even for a new alignment.
+        if score_cutoff is not None and sim + (len(s2) - row) * match < score_cutoff:
+            return 0
 
     return sim if (score_cutoff is None or sim >= score_cutoff) else 0
 
@@ -438,6 +442,9 @@ def alignment(
                 # The traversal order already selects the first alignment at a given score.
                 if score == maximum:
                     return res
+
+        if score_cutoff is not None and res.score + (len(s2) - s2_pos - 1) * match < score_cutoff:
+            return None
 
     if score_cutoff is None or res.score >= score_cutoff:
         return res
