@@ -855,7 +855,7 @@ template <typename T, typename Sink>
 static void cdist_kernel(const RF_Kwargs* kwargs, RF_Scorer* scorer,
                          const std::vector<RF_StringWrapper>& queries,
                          const std::vector<RF_StringWrapper>* choices, const CdistBlocks& blocks, int workers,
-                         T score_hint, const RF_InitHints& hints, Sink& sink)
+                         T score_hint, const RF_InitHints& hints, Sink& sink, int64_t min_claim = 1)
 {
     const bool triangle = (choices == nullptr);
     int64_t rows = static_cast<int64_t>(queries.size());
@@ -891,6 +891,7 @@ static void cdist_kernel(const RF_Kwargs* kwargs, RF_Scorer* scorer,
                 .count();
         const double max_claim_ns = std::chrono::duration<double, std::nano>(cdist_max_claim_time).count();
         int64_t step = 1;
+        const int64_t step_floor = std::clamp<int64_t>(cols / (4 * workers), 1, std::max<int64_t>(min_claim, 1));
         Clock::time_point claim_start = Clock::now();
         /* the scorer writes results for multiples of the batch size */
         std::vector<T> scores(
@@ -944,6 +945,9 @@ static void cdist_kernel(const RF_Kwargs* kwargs, RF_Scorer* scorer,
                                                        cdist_min_claim_columns);
                 step = std::clamp<int64_t>(static_cast<int64_t>(claim_ns / ns_per_col), min_step,
                                            std::max<int64_t>(step * 4, min_step));
+                /* limited by time to keep interrupt checks frequent */
+                int64_t floor_limit = static_cast<int64_t>(10 * max_claim_ns / ns_per_col);
+                step = std::max(step, std::min(step_floor, floor_limit));
 
                 int64_t previous_end = end;
                 if (stop() || !claim()) {
@@ -1475,7 +1479,7 @@ static void topk_impl(const RF_ScorerFlags* scorer_flags, const RF_Kwargs* kwarg
                              index_data);
     RF_InitHints hints = make_init_hints<T>(score_cutoff, cdist_longest_len(choices));
     CdistBlocks blocks = cdist_build_blocks(queries, scorer_flags, kwargs, hints);
-    cdist_kernel<T>(kwargs, scorer, queries, &choices, blocks, workers, score_hint, hints, sink);
+    cdist_kernel<T>(kwargs, scorer, queries, &choices, blocks, workers, score_hint, hints, sink, k / 64);
 }
 
 template <typename ScoreT>
@@ -1678,7 +1682,8 @@ struct ExtractTopK {
             all_sink.chunks.clear();
         }
         else {
-            cdist_kernel<T>(kwargs, scorer, query, &choices, blocks, workers, score_hint, hints, sink);
+            cdist_kernel<T>(kwargs, scorer, query, &choices, blocks, workers, score_hint, hints, sink,
+                            sink.k / 64);
             sink.col_offset += static_cast<int64_t>(choices.size());
         }
         col_offset += static_cast<int64_t>(choices.size());
