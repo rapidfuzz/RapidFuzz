@@ -30,6 +30,7 @@ class ScorerFlag:
     RESULT_I64 = 1 << 6
     RESULT_SIZE_T = 1 << 7
     SYMMETRIC = 1 << 11
+    NONE_IS_WORST_SCORE = 1 << 13
 
 
 _DISTANCE_FLAGS: dict[str, Any] = {
@@ -45,12 +46,12 @@ _SIMILARITY_FLAGS: dict[str, Any] = {
 _NORMALIZED_DISTANCE_FLAGS: dict[str, Any] = {
     "optimal_score": 0,
     "worst_score": 1,
-    "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC,
+    "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC | ScorerFlag.NONE_IS_WORST_SCORE,
 }
 _NORMALIZED_SIMILARITY_FLAGS: dict[str, Any] = {
     "optimal_score": 1,
     "worst_score": 0,
-    "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC,
+    "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC | ScorerFlag.NONE_IS_WORST_SCORE,
 }
 
 

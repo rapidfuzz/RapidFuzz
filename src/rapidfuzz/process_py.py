@@ -43,6 +43,24 @@ def _check_scorer_kwargs(scorer, scorer_kwargs):
         raise TypeError(msg, ", ".join(map(str, unexpected)))
 
 
+def _reject_none(scorer, scorer_kwargs, *collections):
+    """
+    Reject None elements for scorers without a worst score for them, like the C++
+    implementation does when preprocessing. Scorers without a description are called
+    with the None element, so they can handle it themselves.
+    """
+    flags = get_scorer_flags_py(scorer, scorer_kwargs)
+    if flags is None or flags["flags"] & ScorerFlag.NONE_IS_WORST_SCORE:
+        return
+    for collection in collections:
+        if collection is None:
+            continue
+        for elem in collection:
+            if is_none(elem):
+                msg = f"passed unsupported element {elem}"
+                raise ValueError(msg)
+
+
 def make_scorer(
     scorer,
     *,
@@ -793,6 +811,7 @@ def _cdist_impl(proc_queries, proc_choices, scorer, score_cutoff, score_multipli
     """
     import numpy as np
 
+    _reject_none(scorer, scorer_kwargs, proc_queries, proc_choices)
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
     rows = len(proc_queries)
     cols = len(proc_queries if proc_choices is None else proc_choices)
@@ -993,6 +1012,7 @@ def cpdist(
     _ = score_hint
     scorer_kwargs = scorer_kwargs or {}
     _check_scorer_kwargs(scorer, scorer_kwargs)
+    _reject_none(scorer, scorer_kwargs, proc_queries, proc_choices)
     dtype = _dtype_to_type_num(dtype, scorer, scorer_kwargs)
     work_type, score_multiplier = _result_type_and_multiplier(score_multiplier, scorer, scorer_kwargs)
     results = np.empty((len_queries,), dtype=dtype)

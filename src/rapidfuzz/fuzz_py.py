@@ -20,7 +20,7 @@ fuzz_attribute = {
     "scorer_flags": {
         "optimal_score": 100,
         "worst_score": 0,
-        "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC,
+        "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC | ScorerFlag.NONE_IS_WORST_SCORE,
     }
 }
 

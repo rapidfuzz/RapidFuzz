@@ -2536,6 +2536,22 @@ def test_matrix_out_unsupported_element_keeps_out():
 
 
 @pytest.mark.parametrize("module", [process_cpp, process_py])
+def test_matrix_none_with_integer_scorer(module):
+    """None has no worst score for integer scorers, so cdist/cpdist/Matcher.all reject it like the cpp implementation"""
+    np = pytest.importorskip("numpy")
+    out = np.full((2, 2), 7, dtype=np.uint32)
+    with pytest.raises(ValueError, match="passed unsupported element None"):
+        module.cdist(["hello", None], ["hello", "world"], scorer=Levenshtein.distance, out=out)
+    assert (out == 7).all()
+    with pytest.raises(ValueError, match="passed unsupported element None"):
+        module.cpdist([None], ["hello"], scorer=Levenshtein.distance)
+    with pytest.raises(ValueError, match="passed unsupported element None"):
+        module.Matcher(["hello", None], Levenshtein.distance).all()
+    # normalized scorers assign the worst score to None instead
+    assert module.cdist([None], ["hello"], scorer=Levenshtein.normalized_distance).tolist() == [[1.0]]
+
+
+@pytest.mark.parametrize("module", [process_cpp, process_py])
 @pytest.mark.parametrize("processor", [None, default_process, str.lower])
 def test_iterators(module, processor):
     pytest.importorskip("numpy")
