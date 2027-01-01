@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import platform
 import random
 import sys
 from array import array
@@ -191,6 +192,9 @@ def test_mixed_byte_tokens(scorer, other):
 def test_byte_tokens_split_like_latin1(scorer):
     # 0x1C-0x1F, 0x85 and 0xA0 separate words as well, which bytes.split() misses
     for sep in map(chr, range(256)):
+        # PyPy bug: str.split() does not split on 0x1C-0x1F, which breaks the pure Python implementation
+        if platform.python_implementation() == "PyPy" and "\x1c" <= sep <= "\x1f":
+            continue
         s1 = f"new{sep}york"
         assert scorer(s1.encode("latin-1"), b"york new") == scorer(s1, "york new")
 
