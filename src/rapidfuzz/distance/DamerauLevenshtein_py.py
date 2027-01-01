@@ -18,7 +18,7 @@ def _damerau_levenshtein_distance_bitparallel(s1, s2):
     """
     Bit-parallel unrestricted Damerau-Levenshtein distance, based on
     "An O(N) bit-parallel algorithm for the unrestricted Damerau-Levenshtein distance"
-    from Heikki Vesalainen (2026, https://doi.org/10.5281/zenodo.19255200).
+    from Heikki Vesalainen (2026, https://doi.org/10.5281/zenodo.19255199).
     The whole of s1 is stored in a single Python integer, so no blocks are required.
     """
     prefix_len, suffix_len = common_affix(s1, s2)
