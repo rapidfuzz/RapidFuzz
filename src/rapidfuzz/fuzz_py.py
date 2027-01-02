@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum, auto
+from math import isnan
 from sys import maxunicode
 
 from rapidfuzz._common_py import (
@@ -10,7 +11,13 @@ from rapidfuzz._common_py import (
     cutoff_percent_to_dist,
     cutoff_unscale,
 )
-from rapidfuzz._utils import ScorerFlag, is_none, set_public_module, set_scorer_attrs, setupPandas
+from rapidfuzz._utils import (
+    ScorerFlag,
+    is_none,
+    set_public_module,
+    set_scorer_attrs,
+    setupPandas,
+)
 from rapidfuzz.distance._initialize_py import ScoreAlignment
 from rapidfuzz.distance.Indel_py import (
     _distance as indel_distance,
@@ -23,6 +30,18 @@ fuzz_attribute = {
         "flags": ScorerFlag.RESULT_F64 | ScorerFlag.SYMMETRIC,
     }
 }
+
+
+def _validate_score_cutoff(score_cutoff):
+    try:
+        is_nan = isnan(score_cutoff)
+    except (TypeError, OverflowError):
+        # Leave non-convertible cutoffs (e.g. very large integers) to the scorer.
+        return
+
+    if is_nan:
+        msg = "score_cutoff must not be NaN"
+        raise ValueError(msg)
 
 
 def _norm_distance(dist, lensum, score_cutoff):
@@ -102,6 +121,8 @@ def ratio(
     >>> fuzz.ratio("this is a test", "this is a test!")
     96.55172413793103
     """
+    if score_cutoff is not None:
+        _validate_score_cutoff(score_cutoff)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
@@ -348,6 +369,8 @@ def _partial_ratio_alignment_impl(s1, s2, score_cutoff):
 
 
 def _partial_ratio_search(s1, s2, processor, score_cutoff, impl):
+    if score_cutoff is not None:
+        _validate_score_cutoff(score_cutoff)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return None
@@ -532,6 +555,8 @@ def token_sort_ratio(
     >>> fuzz.token_sort_ratio("fuzzy wuzzy was a bear", "wuzzy fuzzy was a bear")
     100.0
     """
+    if score_cutoff is not None:
+        _validate_score_cutoff(score_cutoff)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
@@ -597,6 +622,8 @@ def token_set_ratio(
     >>> fuzz.token_set_ratio("fuzzy was a bear but not a dog", "fuzzy was a bear but not a cat")
     92.3076923076923
     """
+    if score_cutoff is not None:
+        _validate_score_cutoff(score_cutoff)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
@@ -698,6 +725,8 @@ def token_ratio(
     -----
     .. image:: img/token_ratio.svg
     """
+    if score_cutoff is not None:
+        _validate_score_cutoff(score_cutoff)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
@@ -746,6 +775,8 @@ def partial_token_sort_ratio(
     -----
     .. image:: img/partial_token_sort_ratio.svg
     """
+    if score_cutoff is not None:
+        _validate_score_cutoff(score_cutoff)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
@@ -794,6 +825,8 @@ def partial_token_set_ratio(
     -----
     .. image:: img/partial_token_set_ratio.svg
     """
+    if score_cutoff is not None:
+        _validate_score_cutoff(score_cutoff)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
@@ -857,6 +890,8 @@ def partial_token_ratio(
     -----
     .. image:: img/partial_token_ratio.svg
     """
+    if score_cutoff is not None:
+        _validate_score_cutoff(score_cutoff)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
@@ -939,6 +974,8 @@ def WRatio(
     -----
     .. image:: img/WRatio.svg
     """
+    if score_cutoff is not None:
+        _validate_score_cutoff(score_cutoff)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
@@ -1018,6 +1055,8 @@ def QRatio(
     >>> fuzz.QRatio("this is a test", "this is a test!")
     96.55172413793103
     """
+    if score_cutoff is not None:
+        _validate_score_cutoff(score_cutoff)
     setupPandas()
     if is_none(s1) or is_none(s2):
         return 0.0
