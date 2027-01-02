@@ -32,6 +32,16 @@ a description it is treated as a similarity between 0 and 100, so a distance wou
    >>> process.extractOne("a", ["aaaa", "a", "aa"], scorer=scorer)
    ('a', 0, 1)
 
+It can be used as a decorator as well:
+
+.. code-block:: pycon
+
+   >>> @process.make_scorer(optimal_score=1.0, worst_score=0.0)
+   ... def same_name(s1, s2, *, score_cutoff=None):
+   ...     return float(s1.casefold() == s2.casefold())
+   >>> process.extractOne("anna", ["Bob", "Anna"], scorer=same_name)
+   ('Anna', 1.0, 1)
+
 Compiled scorers
 ----------------
 

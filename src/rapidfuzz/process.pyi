@@ -335,6 +335,7 @@ def extract_iter(
     score_hint: _ResultType | None = None,
     scorer_kwargs: dict[str, Any] | None = None,
 ) -> Generator[tuple[_UnprocessedType2, _ResultType, int]]: ...
+@overload
 def make_scorer(
     scorer: _CallableType,
     *,
@@ -343,6 +344,15 @@ def make_scorer(
     result_type: type[int] | type[float] = float,
     symmetric: bool = False,
 ) -> _CallableType: ...
+@overload
+def make_scorer(
+    scorer: None = None,
+    *,
+    optimal_score: float,
+    worst_score: float,
+    result_type: type[int] | type[float] = float,
+    symmetric: bool = False,
+) -> Callable[[_CallableType], _CallableType]: ...
 def make_native_scorer(
     capsule: CapsuleType, *, name: str | None = None, doc: str | None = None
 ) -> Callable[..., Any]: ...

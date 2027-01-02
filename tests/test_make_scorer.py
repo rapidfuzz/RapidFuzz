@@ -200,6 +200,16 @@ def test_ctypes_layout():
 
 
 @pytest.mark.parametrize("impl", IMPLEMENTATIONS, ids=["cpp", "py"])
+def test_make_scorer_as_decorator(impl):
+    @impl.make_scorer(optimal_score=0, worst_score=2**63 - 1, result_type=int)
+    def length_difference(s1, s2, *, score_cutoff=None):  # noqa: ARG001
+        return abs(len(s1) - len(s2))
+
+    assert length_difference("a", "aaa") == 2
+    assert impl.extractOne("a", ["aaaa", "a", "aa"], scorer=length_difference) == ("a", 0, 1)
+
+
+@pytest.mark.parametrize("impl", IMPLEMENTATIONS, ids=["cpp", "py"])
 def test_capsule_passed_to_make_scorer_is_deprecated(impl):
     capsule = Levenshtein.distance._RF_Scorer
     with pytest.warns(DeprecationWarning, match="make_native_scorer") as record:

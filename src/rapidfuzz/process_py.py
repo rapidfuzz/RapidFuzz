@@ -44,7 +44,7 @@ def _check_scorer_kwargs(scorer, scorer_kwargs):
 
 
 def make_scorer(
-    scorer,
+    scorer=None,
     *,
     optimal_score=None,
     worst_score=None,
@@ -57,11 +57,11 @@ def make_scorer(
     Describe a scorer implemented in Python to the functions in :mod:`rapidfuzz.process`
 
     Without this description the process functions treat a custom scorer as a similarity returning floats
-    between 0 and 100. This can be used as a decorator in combination with :func:`functools.partial`.
+    between 0 and 100. Without ``scorer`` a decorator is returned, which adds the description to the function.
 
     Parameters
     ----------
-    scorer : Callable
+    scorer : Callable, optional
         called as ``scorer(s1, s2, *, score_cutoff=None, **scorer_kwargs)``
     optimal_score : float | int
         score of a perfect match. A higher score is better when it is larger than ``worst_score``
@@ -78,7 +78,8 @@ def make_scorer(
     Returns
     -------
     scorer : Callable
-        the function passed in, which is annotated with the description
+        the function passed in, which is annotated with the description. Without ``scorer`` a decorator
+        doing this
 
     Raises
     ------
@@ -88,7 +89,27 @@ def make_scorer(
     Notes
     -----
     Passing the capsule of a compiled scorer is deprecated, use :func:`make_native_scorer`.
+
+    Examples
+    --------
+    >>> from rapidfuzz import process
+    >>> @process.make_scorer(optimal_score=0, worst_score=2**63 - 1, result_type=int)
+    ... def length_difference(s1, s2, *, score_cutoff=None):
+    ...     return abs(len(s1) - len(s2))
+    >>> process.extractOne("a", ["aaaa", "a", "aa"], scorer=length_difference)
+    ('a', 0, 1)
     """
+    if scorer is None:
+        return partial(
+            make_scorer,
+            optimal_score=optimal_score,
+            worst_score=worst_score,
+            result_type=result_type,
+            symmetric=symmetric,
+            name=name,
+            doc=doc,
+        )
+
     description = (optimal_score, worst_score)
 
     if type(scorer).__name__ == "PyCapsule":
