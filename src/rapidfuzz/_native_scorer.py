@@ -121,9 +121,6 @@ def _score_bound(value, member, worst, optimal, name):
 
     if member == "f64":
         value = float(value)
-        if isnan(value):
-            msg = f"{name} must not be NaN"
-            raise ValueError(msg)
     else:
         value = index(value)
         lower, upper = (0, 2**64) if member == "sizet" else (-(2**63), 2**63)

@@ -107,12 +107,13 @@ def validate_score_cutoff(score_cutoff, worst_score, optimal_score):
 
     if optimal_score > worst_score:
         # e.g. 0.0 - 100.0
-        if score_cutoff < worst_score or score_cutoff > optimal_score:
-            msg = f"score_cutoff has to be in the range of {worst_score} - {optimal_score}"
-            raise ValueError(msg)
-    # e.g. DBL_MAX - 0
-    elif score_cutoff > worst_score or score_cutoff < optimal_score:
-        msg = f"score_cutoff has to be in the range of {optimal_score} - {worst_score}"
+        low, high = worst_score, optimal_score
+    else:
+        # e.g. DBL_MAX - 0
+        low, high = optimal_score, worst_score
+
+    if not (low <= score_cutoff <= high):
+        msg = f"score_cutoff has to be in the range of {low} - {high}"
         raise ValueError(msg)
 
 

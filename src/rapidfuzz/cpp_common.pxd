@@ -505,54 +505,43 @@ cdef inline double get_fuzz_score_cutoff(score_cutoff) except *:
 
 cdef inline double get_score_cutoff_f64(score_cutoff, double worst_score, double optimal_score, name="score_cutoff") except *:
     cdef double c_score_cutoff = worst_score
+    # e.g. 0.0 - 100.0 or DBL_MAX - 0
+    cdef double low = worst_score if optimal_score > worst_score else optimal_score
+    cdef double high = optimal_score if optimal_score > worst_score else worst_score
 
     if score_cutoff is not None:
         c_score_cutoff = score_cutoff
-        if c_score_cutoff != c_score_cutoff:
-            raise ValueError(f"{name} must not be NaN")
-        if optimal_score > worst_score:
-            # e.g. 0.0 - 100.0
-            if c_score_cutoff < worst_score or c_score_cutoff > optimal_score:
-                raise ValueError("%s has to be in the range of %s - %s" % (name, worst_score, optimal_score))
-        else:
-            # e.g. DBL_MAX - 0
-            if c_score_cutoff > worst_score or c_score_cutoff < optimal_score:
-                raise ValueError(f"{name} has to be in the range of {optimal_score} - {worst_score}")
+        if not (low <= c_score_cutoff <= high):
+            raise ValueError(f"{name} has to be in the range of {low} - {high}")
 
     return c_score_cutoff
 
 cdef inline int64_t get_score_cutoff_i64(score_cutoff, int64_t worst_score, int64_t optimal_score, name="score_cutoff") except *:
     cdef int64_t c_score_cutoff = worst_score
+    # e.g. 0 - 100 or INT64_MAX - 0
+    cdef int64_t low = worst_score if optimal_score > worst_score else optimal_score
+    cdef int64_t high = optimal_score if optimal_score > worst_score else worst_score
 
     if score_cutoff is not None:
         c_score_cutoff = PyNumber_Index(score_cutoff)
-        if optimal_score > worst_score:
-            # e.g. 0.0 - 100.0
-            if c_score_cutoff < worst_score or c_score_cutoff > optimal_score:
-                raise ValueError(f"{name} has to be in the range of {worst_score} - {optimal_score}")
-        else:
-            # e.g. DBL_MAX - 0
-            if c_score_cutoff > worst_score or c_score_cutoff < optimal_score:
-                raise ValueError(f"{name} has to be in the range of {optimal_score} - {worst_score}")
+        if not (low <= c_score_cutoff <= high):
+            raise ValueError(f"{name} has to be in the range of {low} - {high}")
 
     return c_score_cutoff
 
 cdef inline size_t get_score_cutoff_size_t(score_cutoff, size_t worst_score, size_t optimal_score, name="score_cutoff") except *:
     cdef uint64_t c_score_cutoff = worst_score
+    # e.g. 0 - 100 or SIZE_MAX - 0
+    cdef size_t low = worst_score if optimal_score > worst_score else optimal_score
+    cdef size_t high = optimal_score if optimal_score > worst_score else worst_score
 
     if score_cutoff is not None:
         c_score_cutoff = PyNumber_Index(score_cutoff)
         if c_score_cutoff > SIZE_MAX:
             c_score_cutoff = SIZE_MAX
 
-        if optimal_score > worst_score:
-            # e.g. 0.0 - 100.0
-            if c_score_cutoff < worst_score or c_score_cutoff > optimal_score:
-                raise ValueError(f"{name} has to be in the range of {worst_score} - {optimal_score}")
-        else:
-            # e.g. DBL_MAX - 0
-            if c_score_cutoff > worst_score or c_score_cutoff < optimal_score:
-                raise ValueError(f"{name} has to be in the range of {optimal_score} - {worst_score}")
+        if not (low <= c_score_cutoff <= high):
+            raise ValueError(f"{name} has to be in the range of {low} - {high}")
 
     return <size_t>c_score_cutoff
 
