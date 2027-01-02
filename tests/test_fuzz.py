@@ -118,6 +118,14 @@ SCORERS = [
 ]
 
 
+@pytest.mark.parametrize("module", fuzz_modules)
+@pytest.mark.parametrize("scorer", [*SCORERS, "partial_ratio_alignment"])
+@pytest.mark.parametrize("s1", ["abc def", None])
+def test_nan_score_cutoff(module, scorer, s1):
+    with pytest.raises(ValueError, match="score_cutoff"):
+        getattr(module, scorer)(s1, "abc def", score_cutoff=float("nan"))
+
+
 @requires_double_precision
 @pytest.mark.parametrize("module", fuzz_modules)
 @pytest.mark.parametrize("scorer", SCORERS)
